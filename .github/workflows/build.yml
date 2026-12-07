@@ -3,7 +3,7 @@ name: Rakenna Sorsa Bridge ja overlay
 on:
   push:
     branches: [main]
-    paths: ['bridge/**', 'overlay/**', 'planner/**', '.github/workflows/build.yml']
+    paths: ['bridge/**', 'overlay/**', 'planner/**', 'core/**', '.github/workflows/build.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - name: Asenna riippuvuudet
         run: pip install pyirsdk pyyaml pyinstaller
       - name: Rakenna exe
-        run: pyinstaller --onefile --name SorsaBridge --add-data "planner/index.html;planner" --hidden-import yaml bridge/sorsa_bridge.py
+        run: pyinstaller --onefile --name SorsaBridge --add-data "planner/index.html;planner" --add-data "core;core" --hidden-import yaml bridge/sorsa_bridge.py
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'

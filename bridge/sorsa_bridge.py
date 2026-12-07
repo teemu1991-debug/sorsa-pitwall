@@ -15,6 +15,7 @@ import json
 import math
 import mmap
 import os
+import re
 import socket
 import statistics
 import struct
@@ -1489,7 +1490,17 @@ class Handler(BaseHTTPRequestHandler):
             with STATE["lock"]:
                 body = json.dumps(STATE["payload"]).encode()
             return self.send_body(200, body, "application/json")
-        if path in ("/", "/index.html"):
+        if path.startswith("/core/"):                  # Sorsa-ydin Plannerille (vain tunnetut tiedostot)
+            rel = path[len("/core/"):]
+            if re.fullmatch(r"(sorsa-core\.js|sorsa\.css|tracks/\d+\.json)", rel):
+                for base in (os.path.join(BUNDLE, "core"), os.path.join(HERE, "..", "core"), os.path.join(HERE, "core")):
+                    f = os.path.join(base, *rel.split("/"))
+                    if os.path.exists(f):
+                        with open(f, "rb") as fh:
+                            ct = {"js": "application/javascript", "css": "text/css", "json": "application/json"}[rel.rsplit(".", 1)[1]]
+                            return self.send_body(200, fh.read(), ct + "; charset=utf-8")
+            return self.send_body(404, b"not found", "text/plain")
+        if path in ("/", "/index.html", "/planner/", "/planner/index.html"):
             try:
                 # Sorsa Planner: exen vieressä oleva planner.html korvaa sisäänrakennetun
                 cands = [os.path.join(HERE, "planner.html"), os.path.join(BUNDLE, "planner", "index.html"),

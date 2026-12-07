@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<script src="https://teemu1991-debug.github.io/sorsa-pitwall/core/sorsa-core.js?v=3.2"></script>
+<script src="../core/sorsa-core.js?v=3.3"></script>
 <style>
 :root{--bg:#0e1113;--panel:#171b1f;--ink:#eef1f3;--mute:#8c979f;--line:#2b3238;--in:#ffe94d;--inInk:#16191c;--ok:#3ddc84;--bad:#ff5a5a;--acc:#3ddc84;--hl:#3a3520;--hov:#1e2328;
 --trk:#1e2328;--st1:#3c4853;--st2:#4a5763;--stInk:#eef1f3;--save:#8a6420;--scb:#ffc53d;color-scheme:dark;
@@ -152,7 +152,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <main>
 <div class="top">
 <div><h1 class="brand">SORSA <b>PLANNER</b></h1><p class="sub">Endurance-kisan taktiikat iRacingiin. Keltaiset kentät ovat syötettäviä, arvot tallentuvat tähän selaimeen.</p></div>
-<div class="btns"><a class="navl" id="lnkPw" href="https://teemu1991-debug.github.io/sorsa-pitwall/" target="_blank" rel="noopener">Sorsa Pitwall</a><a class="navl" id="lnkCo" href="https://teemu1991-debug.github.io/sorsa-pitwall/coach/" target="_blank" rel="noopener">Sorsa Coach</a><button class="link" id="setdef" type="button">Tallenna nykyiset oletusarvoiksi</button><button class="link" id="reset" type="button">Palauta oletusarvot</button></div>
+<div class="btns"><a class="navl" id="lnkPw" href="../" target="_blank" rel="noopener">Sorsa Pitwall</a><a class="navl" id="lnkCo" href="../coach/" target="_blank" rel="noopener">Sorsa Coach</a><button class="link" id="setdef" type="button">Tallenna nykyiset oletusarvoiksi</button><button class="link" id="reset" type="button">Palauta oletusarvot</button></div>
 </div>
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
@@ -740,7 +740,7 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dat
 const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const FB=!LOCAL&&!!(window.Sorsa&&Sorsa.KEY);   // GitHub Pages + kisan avain: live-data Firebasesta (Bridge lähettää ajavan auton tiedot)
 const LIVE=LOCAL||FB;
-if(window.Sorsa&&Sorsa.KEY){$("lnkPw").href=Sorsa.link("");$("lnkCo").href=Sorsa.link("coach/")}
+if(window.Sorsa){$("lnkPw").href=Sorsa.link("");$("lnkCo").href=Sorsa.link("coach/")}
 let LD=null,liveLast={lap:-1,t:0};
 // iRacingin omat termit (TrackWetness), ei käännetä
 const WET=["?","Dry","Mostly Dry","Very Lightly Wet","Lightly Wet","Moderately Wet","Very Wet","Extremely Wet"];

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorsa Standings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../core/sorsa.css?v=3.3">
+<script src="../core/sorsa-core.js?v=3.3"></script>
+<style>
+/* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
+html,body{height:100%}
+body{display:flex;flex-direction:column;font-size:clamp(15px,1.15vw,24px);overflow:hidden}
+.top{position:static;gap:8px 2.2vw}
+.top .clock{font-size:2.2em}
+.stat strong{font-size:1.35em}
+.stat span{font-size:.75em}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,27vw);gap:1.2vw;padding:1vw max(1.4vw,12px);min-height:0}
+.board{display:flex;flex-direction:column;min-height:0}
+.ctabs{display:flex;gap:.5em;align-items:center;margin-bottom:.6em;flex-wrap:wrap}
+.ctab{border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:.3em .8em;font:600 1em/1.2 "Barlow Condensed",sans-serif;display:inline-flex;align-items:center;gap:.4em;min-height:40px}
+.ctab i{width:.7em;height:.7em;border-radius:2px;display:inline-block}
+.ctab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctabs .sp{flex:1}
+.cyc{font-size:.8em;color:var(--mute)}
+.cbar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:.5em}.cbar div{height:100%;background:var(--acc);width:0}
+.tw{flex:1;overflow:hidden;min-height:0}
+table.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.st th{font:500 .72em/1.2 Barlow,sans-serif;color:var(--mute);text-align:right;padding:.3em .5em;border-bottom:1px solid var(--line);white-space:nowrap}
+.st td{text-align:right;padding:.32em .4em;border-bottom:1px solid var(--line);white-space:nowrap;font:600 1.05em/1.15 "Barlow Condensed",sans-serif}
+.st .l{text-align:left}
+.st td.team{font:500 .95em/1.15 Barlow,sans-serif;max-width:13vw;overflow:hidden;text-overflow:ellipsis}
+.st td.drv{font:400 .85em/1.15 Barlow,sans-serif;color:var(--mute);max-width:10vw;overflow:hidden;text-overflow:ellipsis}
+.st td.pos{font-size:1.3em;width:2.2em}
+.st td.num{width:3.2em}
+.st td.num span{display:inline-block;min-width:2.6em;text-align:center;border-radius:4px;padding:.05em .3em;color:#111}
+.st tr.own td{background:var(--own)}
+.st tr.own td.pos{box-shadow:inset 5px 0 0 var(--acc)}
+.st tr.own td.drv{color:var(--ink)}
+.pit{background:var(--warn);color:#111;border-radius:4px;padding:.05em .4em;font-weight:700}
+.soon{color:var(--warn)}
+.best{color:#c58bff}
+aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.8em 1em}
+.panel h2{font-size:.8em;color:var(--mute);font-family:Barlow,sans-serif;font-weight:500;margin-bottom:.4em;text-transform:uppercase;letter-spacing:.06em}
+#map{width:100%;aspect-ratio:1;display:block}
+.al{display:flex;flex-direction:column;gap:.35em;font-size:.95em}
+.al div{display:flex;gap:.5em;align-items:baseline}
+.al b{font-family:"Barlow Condensed",sans-serif;font-size:1.1em}
+.al .ic{width:1.3em;text-align:center;flex:none;font-weight:700}
+.al .w .ic{color:var(--warn)}.al .i .ic{color:var(--mute)}.al .g .ic{color:var(--ok)}
+.wx{display:grid;grid-template-columns:1fr 1fr;gap:.4em 1em}
+.wx span{display:block;font-size:.72em;color:var(--mute)}.wx b{font:600 1.25em/1.1 "Barlow Condensed",sans-serif}
+.empty{padding:3em 1em;text-align:center;color:var(--mute)}
+@media (max-width:900px){body{overflow:auto}main{grid-template-columns:1fr}.st td.drv,.st th.drv{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><div class="brand">SORSA <b>STANDINGS</b></div><span class="rname" id="rname"></span></div>
+  <span class="stype" id="stype" hidden></span>
+  <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain">--:--:--</strong></div>
+  <div class="stat" id="rtcBox"><span>Kello</span><strong id="rtc">--:--</strong></div>
+  <div class="stat"><span>Kellonaika radalla</span><strong id="tod">--:--</strong></div>
+  <span class="sp"></span>
+  <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
+</header>
+<div class="demo" id="demoBar" hidden>Demo: Okayaman kisan data. Avaa Pitwallin "Jaa kisa" -linkillä oikeaa kisaa varten.</div>
+<main>
+  <section class="board" aria-label="Standings">
+    <div class="ctabs" id="ctabs" role="group" aria-label="Luokka"></div>
+    <div class="cbar" aria-hidden="true"><div id="cbar"></div></div>
+    <div class="tw" id="tw"><table class="st"><thead><tr><th>P</th><th>#</th><th class="l">Tiimi</th><th class="l drv">Kuski</th><th>Krs</th><th>Ero</th><th>Väli</th><th>Viimeisin</th><th>Ka 3 krs</th><th>Paras</th><th>Pitit</th><th>Stintti</th><th>Ed.</th><th>Pitti</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+  <aside>
+    <div class="panel"><h2>Tiimi</h2><div class="al" id="alerts"></div></div>
+    <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column"><h2>Rata</h2><svg id="map" viewBox="0 0 1000 1000" role="img" aria-label="Ratakartta"></svg></div>
+    <div class="panel"><h2>Olosuhteet</h2><div class="wx" id="wx"></div></div>
+  </aside>
+</main>
+<script>
+const $=id=>document.getElementById(id), esc=Sorsa.esc;
+const P=new URLSearchParams(location.search);
+const CYCLE=+(P.get('kierto')||15)*1000;      // luokan vaihto TV:llä, ?kierto=0 lukitsee
+let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0, cycAt=Date.now(), live=false;
+const R=()=>Sorsa.rulesOf(S.config);
+const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
+function clsColor(name){const c=Sorsa.classInfo(R(),name).color;if(c)return c;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]}
+const own=()=>new Set(Object.keys(S.config?.cars||{}));
+const isRace=()=>!S.session?.type||/race/i.test(S.session.type);
+function classes(){const rows=S.field?.rows||[],o=own(),seen=[...new Set(rows.map(r=>r.cls).filter(Boolean))];
+  const ord=Sorsa.classNames(R());seen.sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
+  return seen.length?seen:['Kaikki']}
+function rowsOf(c){let rows=(S.field?.rows||[]).slice();
+  if(!isRace())rows.sort((a,b)=>(a.best||1e9)-(b.best||1e9));
+  return c==='Kaikki'?rows:rows.filter(r=>r.cls===c)}
+
+function render(){
+  const ss=S.session||{};
+  $('rname').textContent=S.config?.name||'';
+  $('stype').hidden=!ss.type;$('stype').textContent=ss.type||'';$('stype').classList.toggle('race',isRace());
+  $('remain').textContent=Sorsa.hms(ss.remain);
+  $('tod').textContent=ss.tod!=null?Sorsa.hms(ss.tod).slice(0,-3):'--:--';$('tod').parentElement.hidden=ss.tod==null;
+  $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
+  const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
+  $('ctabs').innerHTML=cl.map(c=>`<button class="ctab" aria-pressed="${c===cls}" data-c="${esc(c)}"><i style="background:${clsColor(c)}"></i>${esc(c)}</button>`).join('')+
+    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Lukittu':'Kierto '+CYCLE/1000+' s'}</button>`;
+  renderRows();renderAlerts();renderMap();renderWx();
+}
+function renderRows(){
+  const list=rowsOf(cls),o=own(),race=isRace(),best=Math.min(...list.map(r=>r.best||1e9));
+  if(!list.length){$('rows').innerHTML=`<tr><td colspan="14" class="empty">Odotetaan kenttädataa Sorsa Bridgeltä.</td></tr>`;return}
+  const n=Math.max(1,Math.floor(($('tw').clientHeight-40)/($('tw').querySelector('tr')?.offsetHeight||34)));
+  // pidä tiimin autot näkyvissä: jos luokassa on enemmän autoja kuin mahtuu, näytetään kärki ja oman auton ympäristö
+  let show=list.map((r,i)=>i);if(list.length>n){const keep=new Set();const head=Math.max(3,n-(o.size*3));for(let i=0;i<head&&i<list.length;i++)keep.add(i);
+    list.forEach((r,i)=>{if(o.has(String(r.num)))[i-1,i,i+1].forEach(k=>k>=0&&k<list.length&&keep.add(k))});show=[...keep].sort((a,b)=>a-b).slice(0,n)}
+  let prev=-1;
+  $('rows').innerHTML=show.map(i=>{const r=list[i],me=o.has(String(r.num));
+    const gp=i?(race?Sorsa.gap(list[0],r):(r.best&&list[0].best?{t:r.best-list[0].best}:null)):null,iv=i?(race?Sorsa.gap(list[i-1],r):(r.best&&list[i-1].best?{t:r.best-list[i-1].best}:null)):null;
+    const pi=Sorsa.pitIn(S,r);
+    const sep=prev>=0&&i-prev>1?`<tr><td colspan="14" class="mute" style="text-align:center;font-size:.7em;padding:.1em">⋯</td></tr>`:'';prev=i;
+    const drv=me?Sorsa.driverAt(S.drivers?.[r.num]?.swaps||[],r.laps,r.driver||''):(r.driver||'');
+    return sep+`<tr class="${me?'own':''}"><td class="pos">${i+1}</td><td class="num"><span style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td><td class="l team">${esc(r.team||'')}</td><td class="l drv">${esc(drv)}</td><td>${r.laps??''}</td><td>${Sorsa.gapTxt(gp)}</td><td>${Sorsa.gapTxt(iv)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best===best?'best':''}">${Sorsa.lap(r.best)}</td><td>${r.pits??''}</td><td>${r.stint??''}</td><td class="mute">${r.prevStint??'–'}</td><td>${r.onPit?'<span class="pit">PIT</span>':pi==null?'<span class="mute">–</span>':`<span class="${pi<=3?'soon':''}">~${pi}</span>`}</td></tr>`}).join('');
+}
+function renderAlerts(){
+  const out=[],rows=S.field?.rows||[],o=own(),now=Date.now()/1000;
+  [...o].forEach(num=>{const r=rows.find(x=>String(x.num)===num);if(!r)return;const cl=rows.filter(x=>x.cls===r.cls),k=cl.indexOf(r),c=S.cars?.[num]||{};
+    const pi=Sorsa.pitIn(S,r);
+    out.push(['g','■',`<b>#${esc(num)}</b> P${k+1} ${esc(r.cls||'')}${r.onPit?' · <span class="pit">PIT</span>':pi!=null?` · pittiin ~${pi} krs`:''}${c.fuel!=null?` · ${Sorsa.dec(c.fuel,1)} l`:''}`]);
+    const a=cl[k-1],b=cl[k+1];
+    if(a)out.push([a.onPit?'w':'i',a.onPit?'!':'↑',`Edellä #${esc(a.num)} ${Sorsa.gapTxt(Sorsa.gap(a,r))}${a.onPit?' · PIT':''}`]);
+    if(b)out.push([b.onPit?'w':'i',b.onPit?'!':'↓',`Takana #${esc(b.num)} ${Sorsa.gapTxt(Sorsa.gap(r,b))}${b.onPit?' · PIT':''}`]);
+    const br=Object.values(S.bridges||{}).some(x=>x&&String(x.car)===num&&x.driving&&now-(x.ts||0)<30);
+    if(live&&S.session?.ts&&now-S.session.ts<60&&!br)out.push(['w','!',`#${esc(num)}: ei ajavaa Bridgeä`]);
+  });
+  if(!o.size)out.push(['i','i','Tiimin autot valitaan Pitwallin Asetuksista.']);
+  $('alerts').innerHTML=out.map(([k,ic,t])=>`<div class="${k}"><span class="ic">${ic}</span><span>${t}</span></div>`).join('');
+}
+function renderMap(){
+  const M=Sorsa.trackMap(S,render);if(!M){$('map').innerHTML=`<text x="500" y="500" text-anchor="middle" font-size="40" fill="var(--mute)">Ratakartta puuttuu</text>`;return}
+  const rows=S.field?.rows||[],info={};rows.forEach(r=>info[r.num]=r);const o=own();
+  const d='M'+M.pts.map(p=>p.join(',')).join(' L')+' Z';
+  const cars=(S.pos?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
+  const dot=([num,pct,pit])=>{const r=info[num]||{},P=M.pts[Math.min(999,Math.max(0,Math.floor(pct*1000)))],me=o.has(String(num)),dim=cls!=='Kaikki'&&r.cls!==cls&&!me;
+    return`<g opacity="${pit?.4:dim?.35:1}"><circle cx="${P[0]}" cy="${P[1]}" r="${me?22:13}" fill="${clsColor(r.cls)}" stroke="${me?'var(--ink)':'#0009'}" stroke-width="${me?6:3}"/>${me?`<text x="${P[0]+28}" y="${P[1]+12}" font-size="40" font-weight="700" fill="var(--ink)" font-family="Barlow Condensed" paint-order="stroke" stroke="var(--panel)" stroke-width="8">#${esc(num)}</text>`:''}</g>`};
+  const sorted=cars.slice().sort((a,b)=>o.has(String(a[0]))-o.has(String(b[0])));
+  $('map').innerHTML=`<path d="${d}" fill="none" stroke="var(--line)" stroke-width="22" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--panel2)" stroke-width="12" stroke-linejoin="round"/>`+sorted.map(dot).join('');
+}
+function renderWx(){const s=S.session||{},f=v=>v!=null?Sorsa.dec(v,1)+' °C':'–';
+  const wet=['–','Dry','Mostly Dry','Very Lightly Wet','Lightly Wet','Moderately Wet','Very Wet','Extremely Wet'][s.wet]||'–';
+  $('wx').innerHTML=`<div><span>Rata</span><b>${f(s.track)}</b></div><div><span>Ilma</span><b>${f(s.air)}</b></div><div><span>Radan pinta</span><b>${wet}</b></div><div><span>Taivas</span><b>${esc(s.sky||'–')}</b></div>`}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cls=b.dataset.c;cycAt=Date.now();render();return}
+  if(e.target.closest('#lockBtn')){locked=!locked;cycAt=Date.now();render()}});
+document.addEventListener('keydown',e=>{const cl=classes(),i=cl.indexOf(cls);
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){cls=cl[(i+(e.key==='ArrowRight'?1:cl.length-1))%cl.length];cycAt=Date.now();render()}
+  if(e.key==='l'||e.key==='L'){locked=!locked;render()}});
+setInterval(()=>{const cl=classes();
+  if(!locked&&cl.length>1){const f=(Date.now()-cycAt)/CYCLE;$('cbar').style.width=Math.min(100,f*100)+'%';if(f>=1){cls=cl[(cl.indexOf(cls)+1)%cl.length];cycAt=Date.now();render()}}
+  else $('cbar').style.width='0';
+  $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
+  if(live&&S.session?.remain!=null&&S.session.ts){$('remain').textContent=Sorsa.hms(S.session.remain-(Date.now()/1000-S.session.ts))}
+},500);
+addEventListener('resize',()=>renderRows());
+function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
+
+if(Sorsa.KEY){let t=0;Sorsa.stream('',st=>{S=st||{};clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
+else{
+  $('demoBar').hidden=false;status(false,'Demo');
+  Promise.all([fetch('../templates/rt24h.json').then(r=>r.json()),fetch('../coach/okayama_demo.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([tpl,demo])=>{
+    S=demoState(tpl,demo);render()});
+}
+function demoState(tpl,demo){
+  /* Okayaman kisa 100 min kohdalla; tiimin autot #54 ja #44 */
+  const cfg={name:'Okayama demo',...tpl,cars:{'54':{drivers:['Teemu Korhonen']},'44':{drivers:['Antti']}}},rules=Sorsa.rulesOf(cfg),T=6000;
+  const st={config:cfg,session:{type:'Race',remain:0,ts:0,tod:null,air:19.4,track:22.2,wet:1,sky:'Dynamic',tid:166}};
+  st.session.remain=(demo?.tend||14800)-T;
+  const rows=[];
+  Object.entries(demo?.cars||{}).forEach(([num,c])=>{
+    const L=(c.laps||[]).filter(l=>l[1]<=T),n=L.length;if(!n)return;
+    const nxt=(c.laps||[])[n],frac=nxt?Math.min(.99,(T-L[n-1][1])/nxt[2]):0;
+    const pitL=L.filter(l=>l[4]&&l[0]>1).map(l=>l[0]),ins=pitL.filter((x,k)=>!pitL.includes(x-1));
+    const ln=L[n-1][0],lastPit=ins.length?Math.max(...pitL):0,prevIn=ins.length?ins[ins.length-1]-(ins.length>1?ins[ins.length-2]+1:0):null;
+    const lt=L.filter(l=>!l[4]).map(l=>l[2]);
+    rows.push({num,team:c.team,driver:(c.drivers||[])[L[n-1][3]||0]||'',cls:Sorsa.classOf(rules,num,''),laps:ln,prog:ln+frac,last:L[n-1][2],avg3:Sorsa.mean(lt.slice(-3)),best:Math.min(...lt),
+      pits:ins.length,stint:ln-lastPit,prevStint:prevIn,onPit:!!(nxt&&nxt[4]&&!L[n-1][4])})});
+  rows.sort((a,b)=>b.prog-a.prog);rows.forEach((r,i)=>r.pos=i+1);
+  st.field={rows};st.pos={cars:rows.map(r=>[r.num,r.prog%1,r.onPit?1:0])};
+  st.cars={'54':{fuel:24.6,fpl:1.09}};return st;
+}
+</script>
+</body>
+</html>

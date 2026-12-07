@@ -2,7 +2,7 @@ SORSA BRIDGE v3.2 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
-1. Lataa SorsaBridge.exe: https://github.com/teemu1991-debug/sorsa-pitwall/releases/latest
+1. Lataa SorsaBridge.exe: https://github.com/thiimu/sorsa-pitwall/releases/latest
 2. Laita se omaan kansioon, esim. Dokumentit\SorsaBridge, ja tuplaklikkaa.
    Windows voi varoittaa tuntemattomasta julkaisijasta: "Lisätietoja" > "Suorita silti".
 3. Avaa Chromessa  http://localhost:8765  (Sorsa Planner live-datalla).
@@ -68,7 +68,7 @@ v2.0: osuusajat kaikille autoille Sorsa Coachiin
 - Ajavalla koneella Bridge laskee lisäksi oman auton understeer-suhteen joka kierrokselta.
 - Osuusrajat: Okayamalle valmiina. Muilla radoilla rajat tunnistetaan ajavan auton
   ensimmäisestä puhtaasta kierroksesta ja jaetaan muille Bridgeille Firebasen kautta.
-- Sorsa Coach: https://teemu1991-debug.github.io/sorsa-pitwall/coach/#k=TIIMIN_AVAIN
+- Sorsa Coach: https://thiimu.github.io/sorsa-pitwall/coach/#k=TIIMIN_AVAIN
   (sama avain kuin Pitwallissa).
 
 v2.1: sessiot

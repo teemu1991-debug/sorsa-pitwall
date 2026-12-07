@@ -81,6 +81,30 @@
   /* swapMode: 'auto' = Bridge kirjaa kuskinvaihdot iRacingin kuljettajanimestä (online), 'manual' = Pitwallin napista (LAN).
      Oletus kisatyypin mukaan, mutta asetuksista voi valita kumman tahansa. */
   const rulesOf = cfg => { const r = cfg && cfg.rules || {}; return { ...DEFAULT_RULES, swapMode: cfg && cfg.type === 'online' ? 'auto' : 'manual', ...r, coach: { ...DEFAULT_RULES.coach, ...(r.coach || {}) } } };
+  /* Ratakartta: Bridgen tekemä (trackmap/{TrackID}) tai repon valmis kartta core/tracks/{TrackID}.json. */
+  const _maps = {};
+  function trackMap(st, cb) {
+    const tid = st && st.session && st.session.tid, m = tid != null && st.trackmap && st.trackmap[tid];
+    if (m && Array.isArray(m.pts) && m.pts.length === 1000) return m;
+    const id = tid == null ? 166 : tid;
+    if (!(id in _maps)) { _maps[id] = null; fetch(ROOT + 'core/tracks/' + id + '.json').then(r => r.ok ? r.json() : null).then(j => { _maps[id] = j; if (j && cb) cb() }).catch(() => {}) }
+    return _maps[id];
+  }
+  /* Ero kahden kenttärivin välillä: {t: sekunnit} tai {l: kierrokset}. a edellä, b takana. */
+  function gap(a, b) {
+    if (!a || !b) return null;
+    if (a.f2 != null && b.f2 != null && Math.abs(a.prog - b.prog) < 1) return { t: Math.max(0, b.f2 - a.f2) };
+    const L = a.avg3 || a.last || 500;
+    return a.prog - b.prog >= 1 ? { l: Math.floor(a.prog - b.prog) } : { t: (a.prog - b.prog) * L };
+  }
+  const gapTxt = d => !d ? '' : d.l != null ? `+${d.l} krs` : '+' + d.t.toFixed(1);
+  /* Arvioitu kierrosmäärä seuraavaan pittiin: oma auto bensasta, muut edellisen stintin pituudesta. */
+  function pitIn(st, r) {
+    if (r.onPit) return 0;
+    const c = st && st.cars && st.cars[r.num], own = st && st.config && st.config.cars && st.config.cars[r.num];
+    if (own && c && c.fuel != null && c.fpl) return Math.max(0, Math.floor(c.fuel / c.fpl));
+    return r.prevStint > 0 ? Math.max(0, r.prevStint - (r.stint || 0)) : null;
+  }
   const BRIDGE_VERSION = '3.2';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
@@ -125,7 +149,10 @@
   const num = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(x) ? null : x };
 
   /* ---------- linkit näkymien välillä ---------- */
-  const link = (path) => ROOT + path + (KEY ? '#k=' + KEY : '');
+  /* Sorsan julkinen osoite (GitHub Pages). Ainoa paikka, jossa GitHub-käyttäjänimi on; Bridgen tarjoilemasta Plannerista linkit menevät tänne. */
+  const HOME = 'https://thiimu.github.io/sorsa-pitwall/';
+  const PUBLIC = /\.github\.io$/.test(location.hostname) ? ROOT : HOME;
+  const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
 
-  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT };
+  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, trackMap, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT, HOME: PUBLIC };
 })();
