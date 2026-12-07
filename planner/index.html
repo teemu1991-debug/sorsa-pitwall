@@ -158,10 +158,10 @@ ul.plain{margin:6px 0;padding-left:18px}
 </section>
 
 <section data-tab="perus" data-f="traf"><h2>Liikenne</h2>
-<div class="r"><label for="d3">LMP3 hitaampi kuin oma luokka</label><input class="in" id="d3" value="2.4" inputmode="decimal"><span class="u">s/krs</span></div>
-<div class="r"><label for="dg">GT3 hitaampi kuin oma luokka</label><input class="in" id="dg" value="5.6" inputmode="decimal"><span class="u">s/krs</span></div>
-<div class="r"><span class="k">GT3-ruuhka</span><span class="v" id="o_gt"></span><span class="u">krs välein</span></div>
-<div class="r"><span class="k">LMP3-ruuhka</span><span class="v" id="o_lm"></span><span class="u">krs välein</span></div>
+<div class="r"><label for="d3"><input class="in" id="cn3" value="LMP3" aria-label="Hitaamman luokan nimi" style="width:76px;text-align:left"> hitaampi kuin oma luokka</label><input class="in" id="d3" value="2.4" inputmode="decimal"><span class="u">s/krs</span></div>
+<div class="r"><label for="dg"><input class="in" id="cng" value="GT3" aria-label="Toisen hitaamman luokan nimi" style="width:76px;text-align:left"> hitaampi kuin oma luokka</label><input class="in" id="dg" value="5.6" inputmode="decimal"><span class="u">s/krs</span></div>
+<div class="r"><span class="k" id="k_gt">GT3-ruuhka</span><span class="v" id="o_gt"></span><span class="u">krs välein</span></div>
+<div class="r"><span class="k" id="k_lm">LMP3-ruuhka</span><span class="v" id="o_lm"></span><span class="u">krs välein</span></div>
 <p class="note">Ruuhkat stinteittäin näkyvät aikataulussa.</p>
 </section>
 
@@ -521,7 +521,7 @@ function render(){
   $("sum").innerHTML=chips.map(c=>`<div class="chip"><span>${c[0]}</span><b>${c[1]}</b></div>`).join("")+`<div class="chip w2"><span>Paras taktiikka</span><b>${esc(best.name)}</b></div>`;
   set("o_tl",`${fx(D.tl,2)} krs (${fx(D.tlr*lap/60,0)} min)`);set("o_lapsp",fx(q0.laps,1));set("o_fuel",fx(q0.laps*f,1));
   set("o_ft",fx(D.use/I.rate,1));set("o_tt",fx(I.to+4*I.tr,1));set("o_full",fx(I.pl+svc(D.use,15),1));
-  set("o_gt",fx(I.dg>0?lap/I.dg:Infinity,1));set("o_lm",fx(I.d3>0?lap/I.d3:Infinity,1));
+  set("k_gt",($("cng").value||"Luokka 2")+"-ruuhka");set("k_lm",($("cn3").value||"Luokka 1")+"-ruuhka");set("o_gt",fx(I.dg>0?lap/I.dg:Infinity,1));set("o_lm",fx(I.d3>0?lap/I.d3:Infinity,1));
   // renkaat
   const ma=D.maxAge;set("o_wm",isFinite(ma)?`${fx(ma,0)} krs (${fx(ma*lap/60,0)} min)`:"koko kisan");
   set("o_ws",fx(Math.max(0,wear(D.tlr)),0));
@@ -610,7 +610,7 @@ function renderTac(){
   $("tac").innerHTML=TACS.map(x=>row(x,false)).join("")+row(BASE,true);
   set("tacNote",`Paras tod. = kuinka suuressa osassa 800 simuloitua kisaa taktiikka on nopein (turva-autot, kierrosaikojen ja pittien hajonta vaihtelevat). Huonoin 10 % = aikahäviö huonoimmissa simulaatioissa. Aikahäviö sekunteina: pitit + vanhan renkaan hidastus${F.save?" + bensansäästö":""} + tankin paino. Pienempi on parempi.${F.sc?" Vihreä = paras kyseisessä skenaariossa.":""} Renkaat: yksi merkki per pitti, musta = vaihdetaan. Laskuri valitsee renkaat jokaiselle taktiikalle itse${F.corner?" (myös yksittäiset renkaat)":""}. Napauta riviä valitaksesi taktiikan aikajanalle ja aikatauluun.`);
 }
-function traf(a,b){const gi=I.dg>0?I.lap/I.dg:Infinity,li=I.d3>0?I.lap/I.d3:Infinity,c=iv=>isFinite(iv)?Math.floor(b/iv+1e-9)-Math.floor(a/iv+1e-9):0,g=c(gi),l=c(li),o=[];if(g)o.push("GT3 ×"+g);if(l)o.push("LMP3 ×"+l);return o.join(", ")||"–"}
+function traf(a,b){const gi=I.dg>0?I.lap/I.dg:Infinity,li=I.d3>0?I.lap/I.d3:Infinity,c=iv=>isFinite(iv)?Math.floor(b/iv+1e-9)-Math.floor(a/iv+1e-9):0,g=c(gi),l=c(li),o=[];if(g)o.push(($("cng").value||"Luokka 2")+" ×"+g);if(l)o.push(($("cn3").value||"Luokka 1")+" ×"+l);return o.join(", ")||"–"}
 function renderSch(){
   const sel=$("tsel");
   sel.innerHTML=ALL.map(x=>`<option value="${esc(x.key)}">${esc(x.name)}${x===TACS[0]?" (paras)":""}</option>`).join("");sel.value=tselKey;
