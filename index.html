@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorsa Pitwall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kisaa seuraava insinööri yöllä, iso näyttö 3 m päässä: luettava, rauhallinen, varoitukset huutavat
+   IDEA: varikkomuurin ajanottomonitori, jossa kolme autoa vierekkäin
+   PICTURE: kolme autokorttia, joissa iso bensa kierroksina ja kuskin kierrosrajapalkki
+   COLOUR and TYPE: grafiitti, valkoinen teksti, ratavihreä tila, keltainen varoitus, punainen raja; Barlow Condensed numeroille
+   LAYOUT: yläpalkki kellolla, kortit, kuskikierto, kenttä luokittain */
+:root{color-scheme:dark;--bg:#0e1113;--panel:#171b1f;--panel2:#1e2328;--line:#2b3238;--ink:#eef1f3;--mute:#8c979f;--ok:#3ddc84;--warn:#ffc53d;--bad:#ff5a5a;--own:#26313a;--acc:#3ddc84}
+:root[data-theme=light]{color-scheme:light;--bg:#eef0f2;--panel:#fff;--panel2:#f5f6f7;--line:#d9dde1;--ink:#111518;--mute:#5d6870;--ok:#10964f;--warn:#b07800;--bad:#d42a2a;--own:#e3f4ea;--acc:#10964f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+.n{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600}
+.mute{color:var(--mute)}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.brand b{color:var(--acc)}
+.clock{font:700 34px/1 "Barlow Condensed",sans-serif}
+.stat{display:flex;flex-direction:column;line-height:1.1}
+.stat span{font-size:12px;color:var(--mute)}
+.stat strong{font:600 20px/1.1 "Barlow Condensed",sans-serif}
+.top .sp{flex:1}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:8px 12px;min-height:40px}
+.demo{background:var(--warn);color:#111;font-size:13px;padding:6px max(2vw,16px);font-weight:600}
+</style>
+<header class="top">
+  <div class="brand">SORSA <b>PITWALL</b></div>
+  <div class="stat"><span>Kisaa jäljellä</span><strong class="clock" id="remain">--:--:--</strong></div>
+  <div class="stat"><span>Kellonaika radalla</span><strong id="tod">--:--</strong></div>
+  <div class="stat"><span>Ilma / rata</span><strong id="temps">-- / --</strong></div>
+  <div class="stat"><span>Sää</span><strong id="sky">--</strong></div>
+  <div class="sp"></div>
+  <span class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
+  <button class="ghost" id="cfgBtn">Asetukset</button>
+</header>
+<div class="demo" id="demoBar" hidden>Esimerkkidata. Lisää osoitteeseen tiimiavain (#k=...), niin näkymä lukee siltojen oikeaa dataa.</div>
+
+<style>
+main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
+.cars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.car{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:12px}
+.car.alert{border-color:var(--bad)}
+.car.warn{border-color:var(--warn)}
+.chd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.num{font:700 30px/1 "Barlow Condensed",sans-serif;background:var(--ink);color:var(--bg);border-radius:6px;padding:2px 8px}
+.crew{font-weight:600;font-size:17px}
+.cls{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--mute)}
+.posbox{margin-left:auto;text-align:right}
+.posbox .n{font-size:30px;line-height:1}
+.posbox small{display:block;color:var(--mute);font-size:12px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--panel2);border-radius:8px;padding:10px 12px}
+.kpi span{display:block;font-size:12px;color:var(--mute)}
+.kpi .n{font-size:clamp(30px,4vw,44px);line-height:1}
+.kpi small{color:var(--mute);font-size:13px}
+.kpi.warn .n{color:var(--warn)}.kpi.bad .n{color:var(--bad)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 10px}
+.grid4 div span{display:block;font-size:12px;color:var(--mute)}
+.grid4 div b{font:600 19px/1.2 "Barlow Condensed",sans-serif}
+.tyres{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tyre{background:var(--panel2);border-radius:6px;padding:6px;text-align:center}
+.tyre span{font-size:11px;color:var(--mute);display:block}
+.tyre b{font:600 18px/1 "Barlow Condensed",sans-serif}
+.drv{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}
+.drvhd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.drvhd b{font-size:17px}
+.swap{background:var(--acc);color:#04130a;border:0;border-radius:6px;padding:8px 12px;font-weight:600;min-height:40px}
+.bar{height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:5px}
+.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+.barl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.msg{font-size:14px;font-weight:600}
+.msg.warn{color:var(--warn)}.msg.bad{color:var(--bad)}
+.src{font-size:12px;color:var(--mute)}
+.src.stale{color:var(--bad)}
+</style>
+<main>
+<section class="cars" id="cars" aria-label="Omat autot"></section>
+
+<style>
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.panel h2{font:600 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.rot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.rot h3{margin:0 0 6px;font-size:15px}
+.rrow{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.rrow.cur b{color:var(--acc)}
+.rrow .n{text-align:right}
+</style>
+<section class="panel" aria-label="Kuskikierto">
+  <h2>Kuskikierto <span class="mute" style="font:400 13px Barlow">kierrokset yhteensä suhteessa rajaan</span></h2>
+  <div class="rot" id="rot"></div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:20px;padding:6px 12px;min-height:36px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:12px}
+th.l,td.l{text-align:left}
+tr.own td{background:var(--own)}
+tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
+.pit{color:var(--warn);font-weight:600}
+.chip{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 6px;color:var(--mute)}
+</style>
+<section class="panel" aria-label="Kilpailutilanne">
+  <h2>Kilpailutilanne <span class="tabs" id="clsTabs"></span></h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Sija</th><th>Luokka</th><th class="l">#</th><th class="l">Tiimi</th><th>Kierr.</th><th>Ero</th><th>Väli</th><th>Viim.</th><th>Paras</th><th>Pitit</th><th>Stintti</th><th class="l"></th></tr></thead>
+    <tbody id="field"></tbody>
+  </table></div>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Stintti = kierroksia edellisestä pitistä. Kilpailijoiden pittivälit kertovat heidän taktiikastaan.</p>
+</section>
+</main>
+
+<style>
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(640px,94vw)}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 4px;font:600 22px "Barlow Condensed",sans-serif}
+.cfgcar{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.cfgcar label{font-size:12px;color:var(--mute);display:grid;gap:3px}
+.cfgcar label.w{grid-column:1/-1}
+input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:40px;width:100%}
+.dlgb{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.dlgb .swap{padding:8px 16px}
+</style>
+<dialog id="cfg">
+  <h2>Asetukset</h2>
+  <p class="mute" style="margin:0;font-size:14px">Tallennetaan tiimin yhteisiin asetuksiin, joten muutos näkyy kaikilla näytöillä.</p>
+  <div id="cfgCars"></div>
+  <div class="dlgb"><button class="ghost" id="cfgCancel">Peruuta</button><button class="swap" id="cfgSave">Tallenna</button></div>
+</dialog>
+
+<dialog id="swapDlg">
+  <h2 id="swapTitle">Kuskinvaihto</h2>
+  <p class="mute" style="margin:0 0 10px;font-size:14px">Vaihto kirjataan nykyiselle kierrokselle. Muista ilmoittaa vaihto myös RacePalmiin.</p>
+  <label style="display:grid;gap:4px;font-size:13px" class="mute">Uusi kuski<select id="swapSel"></select></label>
+  <div class="dlgb"><button class="ghost" id="swapCancel">Peruuta</button><button class="swap" id="swapOk">Kirjaa vaihto</button></div>
+</dialog>
+
+<script>
+{
+const DB='https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
+const KEY=(location.hash.match(/k=([a-z0-9]{16,})/)||[])[1]||'';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtLap=s=>!(s>0)?'–':(s>=60?Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1));
+const fmtHMS=s=>{if(!(s>=0))return'--:--:--';s=Math.floor(s);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map((x,i)=>i?String(x).padStart(2,'0'):x).join(':')};
+const fmtGap=g=>g==null?'':(typeof g==='string'?g:(g>=0?'+':'')+g.toFixed(1));
+const LIMITS={2:[Infinity,Infinity],3:[31,70]};
+const limitsFor=n=>LIMITS[n]||[24,63];
+
+let S={config:null,cars:{},field:null,session:null,drivers:{}},cls='Kaikki',swapCar=null;
+
+/* ---------- esimerkkidata ---------- */
+function demo(){
+  const t0=Date.now()/1000, el=9.5*3600+((t0%600)/600)*60, lap=500;
+  const teams=[['Sorsa Racing Pro','Pro',12],['Kuusamo Motorsport','Pro',7],['Team Hiekkalaatikko','Pro',33],['Sorsa Racing Pro-Am','Pro-Am',142],['Rally Mafia','Pro-Am',118],['Sorsa Racing Kettu','Rataketut',233],['Vanhat Ketut','Rataketut',210],['Lahti Simsport','Pro-Am',101],['Turku Sim Club','Aloittelijat',305],['Rengasrikko','Aloittelijat',312]];
+  const pace={Pro:497,'Pro-Am':507,Rataketut:516,Aloittelijat:524};
+  const rows=teams.map(([team,c,num],i)=>{const p=pace[c]+((i*37)%9)-4,dist=el/p+((i*13)%7)/10,laps=Math.floor(dist),st=laps%8;return{num:String(num),team,cls:c,laps,prog:dist,last:p+((laps*7+i)%5)/2-1,best:p-3.2,pits:Math.floor(laps/8),stint:st,onPit:st===0&&dist%1<.08}});
+  rows.sort((a,b)=>b.prog-a.prog);rows.forEach((r,i)=>{r.pos=i+1;r.gap=i?(rows[0].prog-r.prog)*lap:null;r.int=i?(rows[i-1].prog-r.prog)*lap:null});
+  const mk=(num,crew,fuel,ta,inc)=>{const r=rows.find(x=>x.num==num);return{ts:t0-1.2,src:'rigi',num,crew,cls:r.cls,pos:r.pos,cpos:rows.filter(x=>x.cls===r.cls).indexOf(r)+1,laps:r.laps,last:r.last,avg5:r.last+.4,best:r.best,fuel,fpl:11.8,tyres:ta,stint:r.stint,pits:r.pits,onPit:r.onPit,inc,fr:0,gapA:4.6,gapB:-11.3}};
+  return{
+    config:{cars:{12:{crew:'Sorsa Racing Pro',cls:'Pro',drivers:['Teemu','Henry','Pihlaja','Takanen'],tank:100},142:{crew:'Sorsa Racing Pro-Am',cls:'Pro-Am',drivers:['Ville','Kalle','Mika'],tank:100},233:{crew:'Sorsa Racing Kettu',cls:'Rataketut',drivers:['Jari','Pekka','Seppo','Raimo','Hannu'],tank:100}}},
+    cars:{12:mk(12,'Sorsa Racing Pro',41.2,{LF:5,RF:5,LR:13,RR:13},6),142:mk(142,'Sorsa Racing Pro-Am',14.9,{LF:6,RF:6,LR:6,RR:6},11),233:mk(233,'Sorsa Racing Kettu',76.0,{LF:2,RF:2,LR:2,RR:2},3)},
+    field:{ts:t0-2,rows},
+    session:{ts:t0-1,remain:24*3600-el,tod:13*3600+el,air:21.4,track:27.8,sky:'Partly Cloudy'},
+    drivers:{12:{swaps:[{lap:0,name:'Teemu'},{lap:22,name:'Henry'},{lap:45,name:'Pihlaja'},{lap:61,name:'Takanen'}]},
+             142:{swaps:[{lap:0,name:'Ville'},{lap:28,name:'Kalle'},{lap:40,name:'Mika'}]},
+             233:{swaps:[{lap:0,name:'Jari'},{lap:16,name:'Pekka'},{lap:32,name:'Seppo'},{lap:48,name:'Raimo'},{lap:56,name:'Hannu'}]}}
+  };
+}
+
+/* ---------- kuskilaskenta ---------- */
+function rotation(num){
+  const cfg=S.config?.cars?.[num]||{}, car=S.cars[num]||{}, sw=(S.drivers[num]?.swaps||[]).slice().sort((a,b)=>a.lap-b.lap);
+  const laps=car.laps||0, tot={}; (cfg.drivers||[]).forEach(d=>tot[d]=0);
+  sw.forEach((s,i)=>{const end=i+1<sw.length?sw[i+1].lap:laps;tot[s.name]=(tot[s.name]||0)+Math.max(0,end-s.lap)});
+  const cur=sw.length?sw[sw.length-1]:null, n=(cfg.drivers||[]).length||Object.keys(tot).length;
+  const [lc,lt]=limitsFor(n);
+  return{cur:cur?.name||'–',cons:cur?laps-cur.lap:0,tot,lc,lt,n};
+}
+
+/* ---------- piirto ---------- */
+function render(){
+  const ss=S.session||{}, now=Date.now()/1000;
+  $('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN);
+  $('tod').textContent=ss.tod!=null?fmtHMS((ss.tod+(now-(ss.ts||now)))%86400).slice(0,-3):'--:--';
+  $('temps').textContent=ss.air!=null?`${ss.air.toFixed(1)} / ${ss.track.toFixed(1)} °C`:'-- / --';
+  $('sky').textContent=ss.sky||'--';
+  const nums=Object.keys(S.config?.cars||{});
+  $('cars').innerHTML=nums.map(num=>carCard(num,now)).join('')||'<p class="mute">Lisää omat autot Asetuksista.</p>';
+  $('rot').innerHTML=nums.map(rotCard).join('');
+  renderField();
+}
+function carCard(num,now){
+  const c=S.cars[num]||{}, cfg=S.config.cars[num], r=rotation(num);
+  const lapsFuel=c.fpl>0?c.fuel/c.fpl:null, age=c.ts?now-c.ts:Infinity;
+  const fuelCls=lapsFuel==null?'':lapsFuel<1.5?'bad':lapsFuel<2.5?'warn':'';
+  const consLeft=r.lc-r.cons, totLeft=r.lt-(r.tot[r.cur]||0), left=Math.min(consLeft,totLeft);
+  const stintLeft=lapsFuel==null?null:Math.floor(lapsFuel);
+  let msg='',mc='';
+  if(isFinite(left)){
+    if(left<=0){msg=`${esc(r.cur)} on rajalla: vaihto tässä pitissä`;mc='bad'}
+    else if(stintLeft!=null&&left<stintLeft+Math.floor((cfg.tank||100)/(c.fpl||12))){msg=`Vaihda kuski seuraavassa pitissä: ${esc(r.cur)} saa ajaa vielä ${left} krs`;mc='warn'}
+  }
+  if(fuelCls==='bad'){msg='Pittiin tällä kierroksella'+(msg?' · '+msg:'');mc='bad'}
+  const tt=c.tyres||{}, bar=(v,max)=>{const p=isFinite(max)?Math.min(100,v/max*100):0;return`<div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div>`};
+  return`<article class="car ${mc==='bad'?'alert':mc==='warn'?'warn':''}">
+  <div class="chd"><span class="num">#${esc(num)}</span><div><div class="crew">${esc(cfg.crew)}</div><span class="cls">${esc(cfg.cls)}</span></div>
+   <div class="posbox"><span class="n">P${esc(c.cpos??'–')}</span><small>luokassa · P${esc(c.pos??'–')} yht.</small></div></div>
+  <div class="big">
+   <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':lapsFuel.toFixed(1)}</span><small>krs · ${c.fuel!=null?c.fuel.toFixed(1)+' l':'–'} · ${c.fpl?c.fpl.toFixed(2)+' l/krs':''}</small></div>
+   <div class="kpi"><span>Stintti</span><span class="n">${c.stint??'–'}</span><small>krs · pittejä ${c.pits??'–'}</small></div>
+  </div>
+  <div class="grid4">
+   <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka. 5</span><b>${fmtLap(c.avg5)}</b></div>
+   <div><span>Edellä</span><b>${c.gapA!=null?c.gapA.toFixed(1):'–'}</b></div><div><span>Takana</span><b>${c.gapB!=null?Math.abs(c.gapB).toFixed(1):'–'}</b></div>
+   <div><span>Kierrokset</span><b>${c.laps??'–'}</b></div><div><span>Paras</span><b>${fmtLap(c.best)}</b></div>
+   <div><span>Incidentit</span><b>${c.inc??'–'}x</b></div><div><span>Fast repair</span><b>${c.fr??0}</b></div>
+  </div>
+  <div class="tyres">${['LF','RF','LR','RR'].map(k=>`<div class="tyre"><span>${k} ikä</span><b>${tt[k]??'–'}</b></div>`).join('')}</div>
+  <div class="drv">
+   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button></div>
+   <div class="barl"><span>Peräkkäin ${r.cons}${isFinite(r.lc)?' / '+r.lc:''} krs</span><span>Yhteensä ${r.tot[r.cur]||0}${isFinite(r.lt)?' / '+r.lt:''} krs</span></div>
+   ${bar(r.cons,r.lc)}
+   ${msg?`<div class="msg ${mc}">${msg}</div>`:''}
+  </div>
+  <div class="src ${age>15?'stale':''}">${c.ts?`Lähde: ${esc(c.src||'silta')} · päivitetty ${age<90?Math.round(age)+' s':Math.round(age/60)+' min'} sitten`:'Ei dataa sillalta'}</div>
+ </article>`;
+}
+function rotCard(num){
+  const cfg=S.config.cars[num], r=rotation(num), names=Object.keys(r.tot);
+  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span></h3>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0;return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div>`}).join('')}</div>`;
+}
+function renderField(){
+  const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
+  const classes=['Kaikki',...[...new Set(rows.map(r=>r.cls))]];
+  $('clsTabs').innerHTML=classes.map(c=>`<button aria-pressed="${c===cls}" data-cls="${esc(c)}">${esc(c)}</button>`).join('');
+  let list=cls==='Kaikki'?rows:rows.filter(r=>r.cls===cls), lead=list[0];
+  $('field').innerHTML=list.map((r,i)=>{const gap=i?(lead.prog-r.prog)*(lead.last||500):null,int=i?(list[i-1].prog-r.prog)*(lead.last||500):null;
+    const g=v=>v==null?'':(v>=lead.last?`+${Math.floor(v/(lead.last||500))} krs`:'+'+v.toFixed(1));
+    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}</td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${fmtLap(r.last)}</td><td>${fmtLap(r.best)}</td><td>${r.pits??''}</td><td>${r.stint??''}</td><td class="l">${r.onPit?'<span class="pit">PIT</span>':''}</td></tr>`}).join('');
+}
+
+/* ---------- tapahtumat ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cls]');if(b){cls=b.dataset.cls;renderField();return}
+  const s=e.target.closest('[data-swap]');if(s){swapCar=s.dataset.swap;const cfg=S.config.cars[swapCar];$('swapTitle').textContent=`Kuskinvaihto #${swapCar}`;$('swapSel').innerHTML=(cfg.drivers||[]).map(d=>`<option>${esc(d)}</option>`).join('');$('swapDlg').showModal()}
+});
+$('swapCancel').onclick=()=>$('swapDlg').close();
+$('swapOk').onclick=async()=>{
+  const name=$('swapSel').value, lap=S.cars[swapCar]?.laps||0;
+  const d=S.drivers[swapCar]||(S.drivers[swapCar]={swaps:[]});d.swaps=[...(d.swaps||[]),{lap,name,ts:Date.now()}];
+  $('swapDlg').close();render();
+  if(KEY)await fetch(`${DB}/t/${KEY}/drivers/${swapCar}/swaps.json`,{method:'PUT',body:JSON.stringify(d.swaps)}).catch(()=>{});
+};
+$('cfgBtn').onclick=()=>{
+  const cars=S.config?.cars||{}, list=[...Object.entries(cars),['','']].slice(0,4);
+  $('cfgCars').innerHTML=list.map(([num,c],i)=>`<div class="cfgcar" data-i="${i}"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew)}"></label><label>Luokka<select name="cls">${['Pro','Pro-Am','Rataketut','Aloittelijat'].map(x=>`<option ${x===c.cls?'selected':''}>${x}</option>`).join('')}</select></label><label>Tankki (l)<input name="tank" value="${esc(c.tank||100)}" inputmode="decimal"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label></div>`).join('');
+  $('cfg').showModal();
+};
+$('cfgCancel').onclick=()=>$('cfg').close();
+$('cfgSave').onclick=async()=>{
+  const cars={};document.querySelectorAll('.cfgcar').forEach(el=>{const v=n=>el.querySelector(`[name=${n}]`).value.trim();const num=v('num');if(num)cars[num]={crew:v('crew')||'#'+num,cls:v('cls'),tank:+v('tank')||100,drivers:v('drivers').split(',').map(s=>s.trim()).filter(Boolean)}});
+  S.config={...(S.config||{}),cars};$('cfg').close();render();
+  if(KEY)await fetch(`${DB}/t/${KEY}/config.json`,{method:'PUT',body:JSON.stringify(S.config)}).catch(()=>{});
+};
+
+/* ---------- data ---------- */
+function setLive(on,txt){$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt}
+function apply(path,data,patch){
+  const parts=path.split('/').filter(Boolean);
+  if(!parts.length){if(patch)Object.assign(S,data||{});else S={config:null,cars:{},field:null,session:null,drivers:{},...(data||{})};return}
+  let o=S;for(let i=0;i<parts.length-1;i++){o[parts[i]]=o[parts[i]]||{};o=o[parts[i]]}
+  const k=parts[parts.length-1];if(patch&&o[k]&&typeof o[k]==='object')Object.assign(o[k],data);else o[k]=data;
+}
+if(!KEY){
+  $('demoBar').hidden=false;S=demo();setLive(true,'Esimerkkidata');render();
+  setInterval(()=>{const d=demo();S.cars=Object.fromEntries(Object.entries(d.cars).map(([k,v])=>[k,{...v,ts:Date.now()/1000-1}]));S.field=d.field;render()},5000);
+}else{
+  const es=new EventSource(`${DB}/t/${KEY}.json`);
+  es.addEventListener('put',e=>{const m=JSON.parse(e.data);apply(m.path,m.data,false);S.cars=S.cars||{};S.drivers=S.drivers||{};render();setLive(true,'Yhteys päällä')});
+  es.addEventListener('patch',e=>{const m=JSON.parse(e.data);apply(m.path,m.data,true);render()});
+  es.onerror=()=>setLive(false,'Yhteys katkesi, yritetään uudelleen…');
+  es.addEventListener('auth_revoked',()=>setLive(false,'Avain ei kelpaa'));
+}
+setInterval(()=>{const ss=S.session||{},now=Date.now()/1000;$('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN)},1000);
+}
+</script>
+</body>
+</html>
