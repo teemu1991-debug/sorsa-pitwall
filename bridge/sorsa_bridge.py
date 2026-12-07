@@ -254,8 +254,7 @@ class Tracker:
         v = [l for l in self.laps if l["valid"]][-10:]
         if not v:
             return None, None, 0
-        med = statistics.median(l["t"] for l in v)
-        clean = [l for l in v if l["t"] < med * 1.05] or v
+        clean = v   # kaikki kierrokset mukana, myös offtrack/incident (vain pitti- ja keltaisen lipun kierrokset pois)
         return (round(sum(l["t"] for l in clean) / len(clean), 3),
                 round(sum(l["fuel"] for l in v) / len(v), 3), len(v))
 
