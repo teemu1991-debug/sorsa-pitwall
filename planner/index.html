@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.5">
-<script src="../core/sorsa-core.js?v=3.5"></script>
-<script src="../core/sorsa-models.js?v=3.5"></script>
-<script src="../core/ibt.js?v=3.5"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.6">
+<script src="../core/sorsa-core.js?v=3.6"></script>
+<script src="../core/sorsa-models.js?v=3.6"></script>
+<script src="../core/ibt.js?v=3.6"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -118,7 +118,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <main>
 <p class="sub" style="margin:0 0 10px">Endurance-kisan taktiikat iRacingiin. Syötettävät kentät on merkitty keltaisella reunalla, ja arvot tallentuvat tähän selaimeen.</p>
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="nc">Nürburgring Combined (24h) · GT3</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
-<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
+<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><button type="button" id="learnBtn" hidden>Opeta tämän kisan datasta</button><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
 <style>.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>
@@ -595,14 +595,20 @@ function renderTL(){
 }
 // turva-autot pidentävät kellonaikaa ennen pittiä
 function scDelay(q,i){let d=0;for(let s=0;s<=i;s++)if(q.st[s].sc)d+=I.scn*(I.sct-I.lap);return d}
+/* Monte Carlo (core/sorsa-models.js): kuinka varma taktiikan etu on, kun turva-autot, kierrosaikojen ja pittien hajonta vaihtelevat */
+let MC={};
+function runMC(){MC={};if(!window.SorsaModels)return;const S=scens(),L=[...TACS,BASE],laps=I.race*60/I.lap;
+  const r=SorsaModels.monteCarlo(L.map(x=>({name:x.key,tot:S.map(k=>x.r[k].tot),laps,pits:(x.r[0].pits||[]).filter(Boolean).length||1})),S.map(k=>F.sc?I.pr[k]:1),{lapSd:Math.max(0.2,I.lap*0.004),pitSd:2.5});
+  r.forEach(o=>MC[o.name]=o)}
 function renderTac(){
+  runMC();
   const S=scens(),bk=S.map(k=>bestIn(k).key);
-  $("tacH").innerHTML=`<tr><th>Taktiikka</th><th>Pittejä</th><th style="text-align:left">Renkaat</th>${F.save?"<th>Tiukin kulutus</th>":""}${F.sc?SCN.map(s=>`<th>${s}</th>`).join("")+"<th>Odotusarvo</th>":"<th>Aikahäviö</th>"}<th>Ero perus&shy;strategiaan</th></tr>`;
+  $("tacH").innerHTML=`<tr><th>Taktiikka</th><th>Pittejä</th><th style="text-align:left">Renkaat</th>${F.save?"<th>Tiukin kulutus</th>":""}${F.sc?SCN.map(s=>`<th>${s}</th>`).join("")+"<th>Odotusarvo</th>":"<th>Aikahäviö</th>"}<th>Ero perus&shy;strategiaan</th><th title="Monte Carlo: 800 simuloitua kisaa, joissa turva-autot, kierrosaikojen ja pittien hajonta vaihtelevat">Paras tod.</th><th title="Huonoimman 10 %:n simuloidun kisan aikahäviö">Huonoin 10 %</th></tr>`;
   const row=(x,base)=>{const q=x.r[0],tg=q.tg,ch=(tg/I.f-1)*100;
     return `<tr class="sel${x.key===tselKey?" cur":""}" data-key="${esc(x.key)}"><td class="name">${base?"<b>Perus:</b> "+esc(x.name.replace(/^Perus: /,"")):esc(x.name)}${x.bad?` <span class="bad">⚠ rengas</span>`:""}<small>${stintTxt(q)}</small></td><td>${q.np}</td><td style="text-align:left">${tyreGlyphs(q)}</td>${F.save?`<td>${fx(tg,2)}${ch<-0.05?` <span class="bad">(${sg(ch,1)} %)</span>`:""}</td>`:""}`+
-    (F.sc?S.map((k,i)=>`<td class="${!base&&x.key===bk[i]?"win":""}">${fx(x.r[k].tot,0)}</td>`).join("")+`<td><b>${fx(x.ev,0)}</b></td>`:`<td><b>${fx(x.ev,0)}</b></td>`)+`<td>${base?"–":`<span class="${x.ev<=BASE.ev?"ok":"bad"}">${sg(x.ev-BASE.ev)}</span>`}</td></tr>`};
+    (F.sc?S.map((k,i)=>`<td class="${!base&&x.key===bk[i]?"win":""}">${fx(x.r[k].tot,0)}</td>`).join("")+`<td><b>${fx(x.ev,0)}</b></td>`:`<td><b>${fx(x.ev,0)}</b></td>`)+`<td>${base?"–":`<span class="${x.ev<=BASE.ev?"ok":"bad"}">${sg(x.ev-BASE.ev)}</span>`}</td>`+(()=>{const m=MC[x.key];return m?`<td>${Math.round(m.pBest*100)} %</td><td>${fx(m.p90,0)}</td>`:"<td>–</td><td>–</td>"})()+`</tr>`};
   $("tac").innerHTML=TACS.map(x=>row(x,false)).join("")+row(BASE,true);
-  set("tacNote",`Aikahäviö sekunteina: pitit + vanhan renkaan hidastus${F.save?" + bensansäästö":""} + tankin paino. Pienempi on parempi.${F.sc?" Vihreä = paras kyseisessä skenaariossa.":""} Renkaat: yksi merkki per pitti, musta = vaihdetaan. Laskuri valitsee renkaat jokaiselle taktiikalle itse${F.corner?" (myös yksittäiset renkaat)":""}. Napauta riviä valitaksesi taktiikan aikajanalle ja aikatauluun.`);
+  set("tacNote",`Paras tod. = kuinka suuressa osassa 800 simuloitua kisaa taktiikka on nopein (turva-autot, kierrosaikojen ja pittien hajonta vaihtelevat). Huonoin 10 % = aikahäviö huonoimmissa simulaatioissa. Aikahäviö sekunteina: pitit + vanhan renkaan hidastus${F.save?" + bensansäästö":""} + tankin paino. Pienempi on parempi.${F.sc?" Vihreä = paras kyseisessä skenaariossa.":""} Renkaat: yksi merkki per pitti, musta = vaihdetaan. Laskuri valitsee renkaat jokaiselle taktiikalle itse${F.corner?" (myös yksittäiset renkaat)":""}. Napauta riviä valitaksesi taktiikan aikajanalle ja aikatauluun.`);
 }
 function traf(a,b){const gi=I.dg>0?I.lap/I.dg:Infinity,li=I.d3>0?I.lap/I.d3:Infinity,c=iv=>isFinite(iv)?Math.floor(b/iv+1e-9)-Math.floor(a/iv+1e-9):0,g=c(gi),l=c(li),o=[];if(g)o.push("GT3 ×"+g);if(l)o.push("LMP3 ×"+l);return o.join(", ")||"–"}
 function renderSch(){
@@ -800,6 +806,25 @@ async function ibtFile(f){
     try{await Sorsa.put("presets/"+id,{name:`${r.track||"?"} · ${r.car||"?"}`,note:ibtNote(r)+": "+parts.join(", ")+".",v,ts:Date.now()/1000,laps:r.nClean});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
 }
 $("ibtFile").onchange=e=>ibtFile(e.target.files[0]);
+/* Opeta tämän kisan datasta: Bridgen keräämät kierrokset, pitit ja pysähdykset → Plannerin arvot (mediaanit, kierrosaikamalli) */
+if(window.Sorsa&&Sorsa.KEY)$("learnBtn").hidden=false;
+$("learnBtn").onclick=async()=>{$("ibtOut").textContent="Haetaan kisan dataa…";
+  try{const [cars,laps,pits,stops,cfg]=await Promise.all(["cars","laps","pits","stops","config/cars"].map(p=>Sorsa.get(p).catch(()=>null)));
+    const own=Object.keys(cfg||{}),has=n=>n&&laps&&laps[n]&&Object.keys(laps[n]).length>4,sel=$("xferCar")&&$("xferCar").value,num=has(sel)?sel:(own.find(has)||sel||own[0]);
+    const L=Object.entries((laps||{})[num]||{}).map(([k,v])=>({n:+k.slice(1),...v})).filter(l=>l.n>=1&&l.t>0).sort((a,b)=>a.n-b.n);
+    if(L.length<5){$("ibtOut").textContent=`Autolta #${num||"?"} ei ole vielä tarpeeksi kierroksia (${L.length}).`;return}
+    const P=Object.values((pits||{})[num]||{}).filter(Boolean).sort((a,b)=>a.lap-b.lap),ST=Object.values((stops||{})[num]||{}).filter(s=>s&&s.lap>1);
+    const pl=new Set();[...P.map(p=>p.lap),...ST.map(s=>s.lap)].forEach(l=>{pl.add(l);pl.add(l+1)});
+    const md=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
+    const clean=L.filter(l=>!pl.has(l.n)),lap=md(clean.map(l=>l.t)),f=md(clean.map(l=>l.fuel).filter(v=>v>0)),tank=(cars||{})[num]?.tank;
+    const loss=md(ST.map(s=>s.loss).filter(v=>v>0)),rate=md(P.filter(p=>!(p.changed||[]).length&&p.fuelAdded>2&&p.stall>3).map(p=>p.fuelAdded/p.stall));
+    const R={track:"tämä kisa",car:"#"+num,lap,fuel:f,tank,pitLoss:loss,rate,nClean:clean.length,stops:ST,laps:L};
+    const v=ibtVals(R),parts=[`kierros ${lt(lap)}`,f?`${fx(f,2)} l/krs`:null,tank?`tankki ${fx(tank,1)} l`:null,loss?`pit lane loss ${fx(loss,1)} s`:null,rate?`tankkaus ${fx(rate,2)} l/s`:null].filter(Boolean);
+    const note=`Kisan data, auto #${num}: ${clean.length} kierrosta ilman pittejä, ${ST.length} pittiä: ${parts.join(", ")}.`;
+    $("ibtOut").innerHTML=`<b>${esc(note)}</b> <button type="button" id="ibtUse">Käytä arvoja</button> <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>`;
+    $("ibtUse").onclick=()=>useVals(v,note);
+    $("ibtSave").onclick=async()=>{const nm=(await Sorsa.get("config/name").catch(()=>null))||"kisa";try{await Sorsa.put("presets/"+Sorsa.slugify(nm+"-"+num),{name:`${nm} · #${num} (kisan data)`,note,v,ts:Date.now()/1000,laps:clean.length});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
+  }catch(e){$("ibtOut").textContent="Kisan datan haku epäonnistui: "+(e.message||e)}};
 document.querySelector('label[for="ibtFile"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("ibtFile").click()}};
 addEventListener("dragover",e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==="file")){e.preventDefault();document.body.classList.add("drop")}});
 addEventListener("dragleave",e=>{if(e.target===document.documentElement||!e.relatedTarget)document.body.classList.remove("drop")});

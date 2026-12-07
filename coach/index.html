@@ -3,9 +3,9 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.5">
-<script src="../core/sorsa-core.js?v=3.5"></script>
-<script src="../core/sorsa-models.js?v=3.5"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.6">
+<script src="../core/sorsa-core.js?v=3.6"></script>
+<script src="../core/sorsa-models.js?v=3.6"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -163,6 +163,7 @@ function live(S2){
   $('kp').innerHTML=[['Kuski',esc(last.d)],['Kierros',last.n],['Ka 3 krs',fl(ka3)],['Target',fl(tgt)],['Δ',sg(dt)]].map(([a,b])=>`<div><span>${a}</span><b class="num">${b}</b></div>`).join('')+`<div style="grid-column:1/-1"><span>Target: ${esc(tgtD?.d)}, paras 5 krs keskiarvo</span></div>`;
   $('bars').innerHTML=bars(ds,j,ref.map(r=>r?.d),last.d)}
  else{$('kp').innerHTML='';$('bars').innerHTML='<p class="note">Ei vielä tarpeeksi kierroksia.</p>'}
+ {const L10=cl.slice(-10),T=L10.filter(l=>l.tr>=0.2),C=L10.filter(l=>l.tr<0.1);if(T.length&&C.length>=3){const loss=med(T.map(l=>l.lt))-med(C.map(l=>l.lt));if(loss>0.1)why+=` Liikenne ${T.length}/${L10.length} viime kierroksella, maksoi noin ${f2(loss,1)} s/krs.`}}
  $('sig').style.background=css(col);$('sig').style.color=(w=='HOLD'||w=='PIT'||w=='—')?css('--ink'):'#111';$('sigw').textContent=w;$('say').textContent=say;$('why').innerHTML=why;
  // vertailuauto
  const rv=rival&&D.cars[rival];$('rvname').textContent=rv?label(rival):'';

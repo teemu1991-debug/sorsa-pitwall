@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.5 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.6 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -122,3 +122,6 @@ yhteys palaa (ennen ne katosivat). Firebase-haut eivät enää pysäytä iRacing
 Uudelleen käynnistetty Bridge tunnistaa, onko sessio vaihtunut, joten harjoituksen data ei jää
 kisaan. Vain yksi Bridge kerrallaan lähettää kentän ja osuusajat (ajava kone ensin), mikä säästää
 Firebasen kiintiötä. Kisan pituus tulee iRacingista.
+
+v3.6: Bridge lähettää incidentit ja fast repairit Pitwallin tapahtumalokiin, turva-auton tilan
+(turva-autopäätös) sekä tiedon sadekumeista ja radan pinnan kehityksestä.
