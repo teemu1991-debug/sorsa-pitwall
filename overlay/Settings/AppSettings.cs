@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace IRacingOverlays.Settings
+namespace SorsaOverlay.Settings
 {
     public enum RowMode { All, LeaderAndNearby, Nearby }
 
@@ -130,7 +130,26 @@ namespace IRacingOverlays.Settings
         public BehaviorSettings Behavior { get; set; } = new();
         public EstimateSettings Estimate { get; set; } = new();
 
-        public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IRacingOverlays");
+        public static string Folder
+        {
+            get
+            {
+                var app = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                var dir = Path.Combine(app, "SorsaOverlay");
+                // Nimi vaihtui (IRacingOverlays -> Sorsa Overlay): vanhat asetukset siirtyvät kerran mukaan.
+                try
+                {
+                    var old = Path.Combine(app, "IRacingOverlays", "settings.json");
+                    if (!File.Exists(Path.Combine(dir, "settings.json")) && File.Exists(old))
+                    {
+                        Directory.CreateDirectory(dir);
+                        File.Copy(old, Path.Combine(dir, "settings.json"));
+                    }
+                }
+                catch { }
+                return dir;
+            }
+        }
         public static string FilePath => Path.Combine(Folder, "settings.json");
 
         private static readonly JsonSerializerOptions Options = new()

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Windows.Input;
 using System.Windows.Interop;
 
-namespace IRacingOverlays.Native
+namespace SorsaOverlay.Native
 {
     /// <summary>Global hotkeys via RegisterHotKey on a message-only window (works while iRacing has focus).</summary>
     internal sealed class HotkeyManager : IDisposable
@@ -15,7 +15,7 @@ namespace IRacingOverlays.Native
         public HotkeyManager()
         {
             // Invisible top-level window (no WS_VISIBLE) that only receives WM_HOTKEY.
-            _source = new HwndSource(0, 0, 0, 0, 0, "IRacingOverlays.Hotkeys", IntPtr.Zero);
+            _source = new HwndSource(0, 0, 0, 0, 0, "SorsaOverlay.Hotkeys", IntPtr.Zero);
             _source.AddHook(WndProc);
         }
 

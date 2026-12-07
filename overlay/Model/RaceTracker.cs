@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using IRacingOverlays.Sdk;
-using IRacingOverlays.Settings;
+using SorsaOverlay.Sdk;
+using SorsaOverlay.Settings;
 
-namespace IRacingOverlays.Model
+namespace SorsaOverlay.Model
 {
     /// <summary>
     /// Runs on the SDK worker thread. Tick() is called for every telemetry frame (60 Hz);

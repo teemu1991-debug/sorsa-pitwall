@@ -27,7 +27,7 @@ jobs:
       - name: Rakenna overlay
         id: ov
         continue-on-error: true
-        run: dotnet publish overlay/IRacingOverlays.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist/overlay
+        run: dotnet publish overlay/SorsaOverlay.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist/overlay
       - name: Lue versio
         id: v
         shell: bash
@@ -37,10 +37,10 @@ jobs:
         with:
           tag_name: v${{ steps.v.outputs.ver }}
           name: Sorsa Bridge v${{ steps.v.outputs.ver }}
-          body: Lataa SorsaBridge.exe, laita se omaan kansioon ja tuplaklikkaa. Ohjeet ovat tiedostossa LUEMINUT.txt. IRacingOverlays.exe on valinnainen overlay (vaatii .NET 8 Desktop Runtimen).
+          body: Lataa SorsaBridge.exe, laita se omaan kansioon ja tuplaklikkaa. Ohjeet ovat tiedostossa LUEMINUT.txt. SorsaOverlay.exe on valinnainen overlay (vaatii .NET 8 Desktop Runtimen).
           fail_on_unmatched_files: false
           files: |
             dist/SorsaBridge.exe
             bridge/LUEMINUT.txt
-            dist/overlay/IRacingOverlays.exe
+            dist/overlay/SorsaOverlay.exe
           make_latest: true

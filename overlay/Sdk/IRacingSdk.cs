@@ -4,7 +4,7 @@ using System.IO.MemoryMappedFiles;
 using System.Text;
 using System.Threading;
 
-namespace IRacingOverlays.Sdk
+namespace SorsaOverlay.Sdk
 {
     internal enum VarType { Char = 0, Bool = 1, Int = 2, BitField = 3, Float = 4, Double = 5 }
 

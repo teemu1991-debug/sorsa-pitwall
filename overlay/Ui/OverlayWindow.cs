@@ -4,10 +4,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using IRacingOverlays.Native;
-using IRacingOverlays.Settings;
+using SorsaOverlay.Native;
+using SorsaOverlay.Settings;
 
-namespace IRacingOverlays.Ui
+namespace SorsaOverlay.Ui
 {
     /// <summary>
     /// Transparent, always-on-top, click-through window that never takes focus.

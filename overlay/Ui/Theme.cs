@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 
-namespace IRacingOverlays.Ui
+namespace SorsaOverlay.Ui
 {
     /// <summary>All colours, fonts and sizes in one place (styled after iRacing's own UI boxes).</summary>
     internal static class Theme

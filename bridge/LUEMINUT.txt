@@ -86,3 +86,7 @@ v3.0: kisat omilla avaimillaan
 - Bridge ilmoittaa itsensä Pitwalliin (Jaa kisa -ikkuna näyttää yhdistetyt koneet).
 - Korjattu: oman auton tiedot (bensa, renkaat, stintti) eivät lähteneet Pitwalliin
   versioissa 1.9–2.1 ohjelmointivirheen takia.
+
+SORSA OVERLAY (valinnainen)
+SorsaOverlay.exe (aiemmin iRacing Overlays) näyttää Standings-, Relative- ja Weather-overlayt
+iRacingin päällä. Vaatii .NET 8 Desktop Runtimen. Vanhat asetukset siirtyvät automaattisesti.

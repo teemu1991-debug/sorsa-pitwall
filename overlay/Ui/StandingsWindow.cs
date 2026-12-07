@@ -6,10 +6,10 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using IRacingOverlays.Model;
-using IRacingOverlays.Settings;
+using SorsaOverlay.Model;
+using SorsaOverlay.Settings;
 
-namespace IRacingOverlays.Ui
+namespace SorsaOverlay.Ui
 {
     internal sealed class StandingsWindow : OverlayWindow
     {

@@ -1,4 +1,6 @@
-# iRacing Overlays
+# Sorsa Overlay
+
+Aiemmin nimellä iRacing Overlays. Vanhat asetukset (%APPDATA%\IRacingOverlays\settings.json) siirtyvät automaattisesti ensimmäisellä käynnistyksellä.
 
 Kevyt Windows-sovellus (C# / WPF / .NET 8), joka piirtää iRacingin päälle kaksi overlayta:
 
@@ -13,16 +15,16 @@ Sovellus ei käytä ulkoisia kirjastoja: se lukee iRacingin jaettua muistia suor
 
 Tarvitset **.NET 8 SDK:n** (https://dotnet.microsoft.com/download/dotnet/8.0) tai **Visual Studio 2022 Community** -version, jossa on ".NET desktop development" -työkuorma.
 
-**Komentoriviltä:** aja `build.bat`. Valmis ohjelma on tiedostossa `publish\IRacingOverlays.exe` (yksi tiedosto, noin 1 Mt).
+**Komentoriviltä:** aja `build.bat`. Valmis ohjelma on tiedostossa `publish\SorsaOverlay.exe` (yksi tiedosto, noin 1 Mt).
 
-**Visual Studiossa:** avaa `IRacingOverlays.csproj` ja paina F5.
+**Visual Studiossa:** avaa `SorsaOverlay.csproj` ja paina F5.
 
 Ohjelman ajamiseen riittää **.NET 8 Desktop Runtime**. SDK sisältää sen valmiiksi.
 
 ## Käyttö
 
 1. Aseta iRacingin näyttötilaksi **Borderless** tai **Windowed**. Exclusive fullscreenissä overlayt eivät näy.
-2. Käynnistä `IRacingOverlays.exe`. Ikoni ilmestyy ilmoitusalueelle (tray).
+2. Käynnistä `SorsaOverlay.exe`. Ikoni ilmestyy ilmoitusalueelle (tray).
 3. Overlayt näkyvät, kun istut autossa. Asetuksella `ShowWhenNotInCar` ne näkyvät myös katsellessa.
 
 | Pikanäppäin | Toiminto |
@@ -35,7 +37,7 @@ Samat toiminnot löytyvät tray-ikonin valikosta. Muokkaustilan saa päälle my�
 
 ## Asetukset
 
-Asetustiedosto on `%APPDATA%\IRacingOverlays\settings.json`. Avaa se tray-valikon kohdasta "Open settings file" ja ota muutokset käyttöön kohdasta "Reload settings".
+Asetustiedosto on `%APPDATA%\SorsaOverlay\settings.json`. Avaa se tray-valikon kohdasta "Open settings file" ja ota muutokset käyttöön kohdasta "Reload settings".
 
 Tärkeimmät asetukset:
 
@@ -99,5 +101,5 @@ Diagnostiikkatiedoston kohta "Wind calibration" näyttää auton suunnan, tuulen
 
 ## Vianetsintä
 
-- Lokitiedosto on `%APPDATA%\IRacingOverlays\log.txt`.
+- Lokitiedosto on `%APPDATA%\SorsaOverlay\log.txt`.
 - **Save diagnostics** (tray-valikko) tallentaa saman kansion tiedostoon autojen tilan, kaikki SDK-muuttujat yksiköineen ja session tiedot. Lähetä tämä tiedosto, jos jokin luku näyttää väärältä.

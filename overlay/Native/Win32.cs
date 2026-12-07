@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace IRacingOverlays.Native
+namespace SorsaOverlay.Native
 {
     internal static class Win32
     {

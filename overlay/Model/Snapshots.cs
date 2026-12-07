@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace IRacingOverlays.Model
+namespace SorsaOverlay.Model
 {
     internal enum LapColor { Normal, Purple, Green, Dim }
     internal enum StintKind { Number, Out, Pit, Unknown }

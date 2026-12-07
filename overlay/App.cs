@@ -6,13 +6,13 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
-using IRacingOverlays.Model;
-using IRacingOverlays.Native;
-using IRacingOverlays.Sdk;
-using IRacingOverlays.Settings;
-using IRacingOverlays.Ui;
+using SorsaOverlay.Model;
+using SorsaOverlay.Native;
+using SorsaOverlay.Sdk;
+using SorsaOverlay.Settings;
+using SorsaOverlay.Ui;
 
-namespace IRacingOverlays
+namespace SorsaOverlay
 {
     internal static class Program
     {
@@ -24,7 +24,7 @@ namespace IRacingOverlays
             CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
-            using var mutex = new Mutex(true, @"Local\IRacingOverlays.SingleInstance", out bool created);
+            using var mutex = new Mutex(true, @"Local\SorsaOverlay.SingleInstance", out bool created);
             if (!created) return;
             new App().Run();
         }
@@ -80,7 +80,7 @@ namespace IRacingOverlays
 
             if (settingsError != null) _tray.ShowMessage("Settings file error", "Using defaults. Your file was copied to settings.broken.json.\n" + settingsError);
             else if (hotkeyErrors.Count > 0) _tray.ShowMessage("Hotkeys", string.Join("\n", hotkeyErrors));
-            else _tray.ShowMessage("iRacing Overlays", $"Running. {_settings.Hotkeys.ToggleEditMode} = edit mode, {_settings.Hotkeys.CycleRowMode} = rows, {_settings.Hotkeys.ToggleVisible} = hide.");
+            else _tray.ShowMessage("Sorsa Overlay", $"Running. {_settings.Hotkeys.ToggleEditMode} = edit mode, {_settings.Hotkeys.CycleRowMode} = rows, {_settings.Hotkeys.ToggleVisible} = hide.");
         }
 
         // ------------------------------------------------------------------ worker (SDK, 60 Hz)

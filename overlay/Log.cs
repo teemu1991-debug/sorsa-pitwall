@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using IRacingOverlays.Settings;
+using SorsaOverlay.Settings;
 
-namespace IRacingOverlays
+namespace SorsaOverlay
 {
     internal static class Log
     {

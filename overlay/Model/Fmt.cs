@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
-using IRacingOverlays.Sdk;
+using SorsaOverlay.Sdk;
 
-namespace IRacingOverlays.Model
+namespace SorsaOverlay.Model
 {
     internal static class Fmt
     {

@@ -8,10 +8,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
-    <AssemblyName>IRacingOverlays</AssemblyName>
-    <RootNamespace>IRacingOverlays</RootNamespace>
+    <AssemblyName>SorsaOverlay</AssemblyName>
+    <RootNamespace>SorsaOverlay</RootNamespace>
     <Version>0.1.0</Version>
-    <Product>iRacing Overlays</Product>
+    <Product>Sorsa Overlay</Product>
 
     <!-- Keep the footprint small -->
     <ServerGarbageCollection>false</ServerGarbageCollection>

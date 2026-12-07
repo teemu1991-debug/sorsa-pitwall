@@ -1,10 +1,10 @@
 using System;
-using IRacingOverlays.Native;
-using IRacingOverlays.Settings;
+using SorsaOverlay.Native;
+using SorsaOverlay.Settings;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
 
-namespace IRacingOverlays.Ui
+namespace SorsaOverlay.Ui
 {
     internal sealed class TrayIcon : IDisposable
     {
@@ -42,7 +42,7 @@ namespace IRacingOverlays.Ui
             _icon = new Forms.NotifyIcon
             {
                 Icon = _ico,
-                Text = "iRacing Overlays",
+                Text = "Sorsa Overlay",
                 ContextMenuStrip = menu,
                 Visible = true,
             };

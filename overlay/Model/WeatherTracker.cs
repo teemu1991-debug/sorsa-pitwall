@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace IRacingOverlays.Model
+namespace SorsaOverlay.Model
 {
     /// <summary>Keeps a 30-minute history of track temperature (one sample per 30 s of session time).</summary>
     internal sealed class WeatherTracker

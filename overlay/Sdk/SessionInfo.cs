@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace IRacingOverlays.Sdk
+namespace SorsaOverlay.Sdk
 {
     internal sealed class DriverEntry
     {

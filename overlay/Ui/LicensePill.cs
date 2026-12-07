@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace IRacingOverlays.Ui
+namespace SorsaOverlay.Ui
 {
     /// <summary>iRacing-style licence pill: coloured outline, "B3.5" in licence colour, iRating in white.</summary>
     internal sealed class LicensePill

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace IRacingOverlays.Model
+namespace SorsaOverlay.Model
 {
     internal sealed class LapRecord
     {
