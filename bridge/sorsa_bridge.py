@@ -756,6 +756,7 @@ class Pusher:
         self.ok, self.fail = 0, 0
         self.stall, self.stint = False, None     # oman auton pittihistoria
         self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
+        self.sess = None                         # uusi sessio tyhjentää oman auton historian
         threading.Thread(target=self.loop, daemon=True).start()
 
     def due(self, name, every):
@@ -790,7 +791,7 @@ class Pusher:
 
     def pit_history(self, src, tr, drivers, me, now):
         """Kirjaa jokaisesta omasta pitistä kuluman, renkaat, bensan ja stintin olosuhteet."""
-        lc = src.get("LapCompleted", 0) or 0
+        lc = max(0, src.get("LapCompleted", 0) or 0)   # lähtöruudussa iRacing antaa -1
         stall = bool(src.get("PlayerCarInPitStall", False))
         fuel = src.get("FuelLevel")
         if self.stint is None:
@@ -860,10 +861,19 @@ class Pusher:
                                  "tod": src.get("SessionTimeOfDay"), "air": src.get("AirTemp"), "track": src.get("TrackTempCrew"),
                                  "sky": {0: "Clear", 1: "Partly Cloudy", 2: "Mostly Cloudy", 3: "Overcast"}.get(src.get("Skies"), wk.get("TrackSkies")),
                                  "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName")})
-        # oma auto vain ajavalta koneelta (katsoja ei näe bensaa)
+        # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
         me = drv.get("DriverCarIdx")
-        if src.get("IsSpectator", False) or me is None:
+        if src.get("IsSpectator", False) or me is None or not src.get("IsOnTrack", False):
             return
+        sess = (wk.get("SubSessionID"), sn)
+        if sess != self.sess:
+            num0 = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
+            if self.sess is not None and num0:
+                # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
+                for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}"):
+                    self.put(path, None)
+                log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
+            self.sess, self.stint, self.stall, self.sent_lap = sess, None, False, None
         self.pit_history(src, tr, drivers, me, now)
         if tr.laps and tr.laps[-1]["n"] != self.sent_lap:
             l = tr.laps[-1]
