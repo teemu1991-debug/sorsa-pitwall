@@ -49,10 +49,17 @@ button{font:inherit;cursor:pointer}
   <span class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
   <button class="ghost" id="cfgBtn">Asetukset</button>
 </header>
+<style>
+.views{display:flex;gap:6px;padding:10px max(2vw,16px) 0}
+.views button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px 8px 0 0;padding:9px 18px;min-height:42px;font-weight:600}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<nav class="views" id="views"><button data-view="race" aria-pressed="true">Kisa</button><button data-view="plan" aria-pressed="false">Ajosuunnitelma</button></nav>
 <div class="demo" id="demoBar" hidden>Esimerkkidata. Lisää osoitteeseen tiimiavain (#k=...), niin näkymä lukee siltojen oikeaa dataa.</div>
 
 <style>
 main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
+main[hidden]{display:none}
 .cars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
 .car{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:12px}
 .car.alert{border-color:var(--bad)}
@@ -90,7 +97,7 @@ main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
 .src{font-size:12px;color:var(--mute)}
 .src.stale{color:var(--bad)}
 </style>
-<main>
+<main id="vRace">
 <section class="cars" id="cars" aria-label="Omat autot"></section>
 
 <style>
@@ -163,6 +170,35 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
   </table></div>
   <p class="mute" style="font-size:13px;margin:8px 0 0">Gap = ero luokan kärkeen, Int = ero edellä olevaan. Stintti = kierroksia edellisestä pitistä. Ed. stintti = edellisen stintin pituus kierroksina. Ka 3 krs = kolmen viimeisimmän kierroksen keskiarvo, pittikierrokset pois lukien.</p>
 </section>
+</main>
+
+<style>
+.pcfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.pcfg label{font-size:12px;color:var(--mute);display:grid;gap:3px}
+.pcar{margin-top:16px}
+.pcar h3{margin:0 0 8px;font-size:17px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ptab td,.ptab th{padding:5px 6px}
+.ptab select{min-height:34px;padding:3px 6px;font-size:14px;width:auto;max-width:15em}
+.ptab tr.cur td{background:var(--own)}
+.ptab tr.man td:first-child{box-shadow:inset 3px 0 var(--warn)}
+.ptab .tyre-btn{min-height:34px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:3px 8px;font-size:13px}
+.ptab .tyre-btn[aria-pressed=true]{background:var(--warn);color:#111;border-color:var(--warn)}
+.ptab .x{min-height:34px;padding:2px 8px}
+.psum{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:8px}
+.psum .bad{color:var(--bad);font-weight:600}
+</style>
+<main id="vPlan" hidden>
+<section class="panel" aria-label="Suunnitelman asetukset">
+  <h2>Ajosuunnitelma <span class="mute" style="font:400 13px Barlow">päivittyy kulutuksen, kierrosaikojen ja kuskinvaihtojen mukaan</span></h2>
+  <div class="pcfg">
+    <label>Yhteiset spotterit (kaikille autoille, pilkulla erotettuna)<input id="spAll" placeholder="esim. Liisa, Matti"></label>
+    <label>Spotterivuoron pituus (h)<input id="spShift" inputmode="decimal" value="3"></label>
+  </div>
+  <div id="pcfgCars" class="pcfg" style="margin-top:12px"></div>
+  <div class="dlgb" style="justify-content:flex-start"><button class="swap" id="planSave">Tallenna asetukset</button><span class="mute" id="planSaved" style="align-self:center;font-size:13px"></span></div>
+  <p class="mute" style="font-size:13px;margin:6px 0 0">Kuskijärjestys kiertää vuorotellen, ja kuski ajaa peräkkäin valitun määrän stinttejä, ellei kierrosraja tule vastaan. Autokohtaiset spotterit korvaavat yhteiset. Muuta yksittäistä stinttiä taulukosta: muutettu rivi merkitään keltaisella, ja ✕ palauttaa automaattisen.</p>
+</section>
+<div id="plans"></div>
 </main>
 
 <style>
@@ -244,7 +280,7 @@ function demo(){
   for(const num of [24,25,224]){const r=rows.find(x=>x.num==num),o={};for(let n=1;n<r.laps;n++){const d=[...swapsD[num]].reverse().find(s=>s.lap<n)?.name,sk=(skill[d]||1);o['l'+n]={t:+(r.best+2+(sk-1)*18+((n*13)%9)/3).toFixed(3),ok:n%8!==0&&n%8!==1,fuel:11.8}}lapsD[num]=o}
   return{
     laps:lapsD,pits:pitsD,
-    config:{forecast:[['14:00',33],['18:00',30],['21:00',25],['01:00',19],['05:00',17],['09:00',24],['13:00',31]],cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
+    config:{plan:{spotters:['Liisa Mäkinen','Joonas Lehto','Antti Koski'],shift:3,cars:{224:{spotters:['Marja Etupaltta']}}},forecast:[['14:00',33],['18:00',30],['21:00',25],['01:00',19],['05:00',17],['09:00',24],['13:00',31]],cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
     cars:{24:{...mk(24,'HAVU #24',41.2,{LF:5,RF:5,LR:13,RR:13},6),wearPit:{age:{LF:16,RF:16,LR:8,RR:8},w:{LF:78.4,RF:83.1,LR:89.6,RR:91.2}}},25:{...mk(25,'HAVU #25',14.9,{LF:6,RF:6,LR:6,RR:6},11),wearPit:{age:{LF:24,RF:24,LR:24,RR:24},w:{LF:58.2,RF:66.0,LR:71.5,RR:74.9}}},224:{...mk(224,'NAAVA',76.0,{LF:2,RF:2,LR:2,RR:2},3),wearPit:{age:{LF:8,RF:8,LR:8,RR:8},w:{LF:88.9,RF:91.0,LR:92.4,RR:93.8}}}},
     field:{ts:t0-2,rows},
     session:{ts:t0-1,remain:24*3600-el,tod:13*3600+el,air:21.4,track:27.8,sky:'Partly Cloudy'},
@@ -355,6 +391,90 @@ function renderWear(){
   }).join('');
 }
 
+
+/* ---------- ajosuunnitelma ---------- */
+let view='race';
+document.getElementById('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;
+  document.querySelectorAll('#views button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  $('vRace').hidden=view!=='race';$('vPlan').hidden=view!=='plan';if(view==='plan'){fillPlanCfg();renderPlan()}};
+const list=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+function fillPlanCfg(){
+  const P=S.config?.plan||{},cars=S.config?.cars||{};
+  $('spAll').value=(P.spotters||[]).join(', ');$('spShift').value=P.shift||3;
+  $('pcfgCars').innerHTML=Object.entries(cars).map(([num,c])=>{const q=P.cars?.[num]||{};return`<div class="cfgcar" data-num="${esc(num)}" style="margin:0"><label class="w">#${esc(num)} ${esc(c.crew)}: kuskijärjestys<input name="order" value="${esc((q.order||c.drivers||[]).join(', '))}"></label><label>Stinttejä per vuoro<select name="per">${[1,2,3].map(n=>`<option ${n==(q.per||2)?'selected':''}>${n}</option>`).join('')}</select></label><label>Oma spotteri tai spotterit<input name="spot" value="${esc((q.spotters||[]).join(', '))}" placeholder="tyhjä = yhteiset"></label></div>`}).join('');
+}
+async function savePlan(P){S.config={...(S.config||{}),plan:P};renderPlan();if(KEY)await fetch(`${DB}/t/${KEY}/config/plan.json`,{method:'PUT',body:JSON.stringify(P)}).catch(()=>{})}
+$('planSave').onclick=async()=>{
+  const P={...(S.config?.plan||{}),spotters:list($('spAll').value),shift:parseFloat($('spShift').value.replace(',','.'))||3,cars:{...(S.config?.plan?.cars||{})}};
+  document.querySelectorAll('#pcfgCars .cfgcar').forEach(el=>{const num=el.dataset.num,v=n=>el.querySelector(`[name=${n}]`).value;P.cars[num]={...(P.cars[num]||{}),order:list(v('order')),per:+v('per')||2,spotters:list(v('spot'))}});
+  await savePlan(P);$('planSaved').textContent='Tallennettu';setTimeout(()=>$('planSaved').textContent='',2500);
+};
+function buildPlan(num){
+  const cfg=S.config.cars[num],c=S.cars[num]||{},P=S.config?.plan||{},q=P.cars?.[num]||{},ov=q.over||{},ss=S.session||{},now=Date.now()/1000;
+  const r=rotation(num),order=(q.order&&q.order.length?q.order:cfg.drivers)||[],per=q.per||2;
+  const fpl=c.fpl||12,sl=Math.max(1,Math.floor((cfg.tank||100)/fpl)),lt=c.avg3||c.avg5||(c.best?c.best*1.02:500);
+  const remain=ss.remain!=null?ss.remain-(now-(ss.ts||now)):24*3600, elapsed0=24*3600-remain, tod0=(ss.tod??(13*3600))+(now-(ss.ts||now));
+  let lap=c.laps||0; const endLap=lap+Math.ceil(remain/lt);
+  const spots=(q.spotters&&q.spotters.length?q.spotters:P.spotters)||[], shift=(P.shift||3)*3600;
+  const tot={...r.tot};let cur=r.cur,cons=r.cons,block=Math.max(1,Math.ceil(cons/sl));
+  const fixed=['Rataketut','Aloittelijat'].includes(cfg.cls),{model}=fitWear(num);
+  const last=stintWear(num).slice(-1)[0];let rem={};CORN.forEach(k=>{const b=last&&!(last.changed||[]).includes(k)?last.wear?.[k]??100:100;rem[k]=b-((model[k]?.a0)||0)*Math.max(0,(c.laps||0)-(last?.lap||0))});
+  const rows=[];let n=(c.pits||0)+1,first=true,el=elapsed0;
+  const canDo=(d,l)=>(!isFinite(r.lc)||((d===cur?cons:0)+l<=r.lc))&&(!isFinite(r.lt)||((tot[d]||0)+l<=r.lt));
+  while(lap<endLap&&rows.length<60){
+    const fuelLeft=first&&c.fuel!=null?Math.floor(c.fuel/fpl):sl;
+    let laps=Math.max(1,Math.min(first?fuelLeft:sl,endLap-lap));
+    let d=cur;
+    if(!first){
+      if(block>=per||!canDo(cur,laps)){let i=order.indexOf(cur),tries=0;do{i=(i+1)%Math.max(1,order.length);d=order[i];tries++}while(order.length&&!canDo(d,laps)&&tries<=order.length);if(d!==cur){cons=0;block=0}}
+    }
+    const o=ov[n]||{};if(o.d&&o.d!==d){if(o.d!==cur){cons=0;block=0}d=o.d}
+    const warn=!canDo(d,laps)?(isFinite(r.lc)&&(d===cur?cons:0)+laps>r.lc?'peräkkäinen raja':'kokonaisraja'):'';
+    const spAuto=spots.length?spots[Math.floor(el/shift)%spots.length]:'';
+    const T=fcTemp(tod0+(el-elapsed0)+laps*lt/2)??25;
+    CORN.forEach(k=>rem[k]-=(model[k]?(model[k].a[d]??model[k].a0)+(model[k].b||0)*(T-model[k].Tm):0)*laps);
+    const minRem=Math.min(...CORN.map(k=>rem[k]));
+    const isLast=lap+laps>=endLap;
+    const autoTyre=!isLast&&(fixed||minRem-(Object.values(model).some(Boolean)?Math.max(...CORN.map(k=>model[k]?.a0||0))*sl:0)<35);
+    const tyre=o.t!=null?o.t:autoTyre;
+    rows.push({n,d,laps,from:lap,to:lap+laps,el,tod:tod0+(el-elapsed0),spot:o.s||spAuto,tyre,autoTyre,warn,man:!!(o.d||o.s||o.t!=null),cur:first,minRem,isLast,note:o.note||''});
+    tot[d]=(tot[d]||0)+laps;cons=(d===cur?cons:0)+laps;cur=d;block++;
+    if(tyre)CORN.forEach(k=>rem[k]=100);
+    lap+=laps;el+=laps*lt+(isLast?0:75);n++;first=false;
+  }
+  return{rows,tot,r,order,spots};
+}
+function renderPlan(){
+  if(view!=='plan')return;
+  const nums=Object.keys(S.config?.cars||{});
+  $('plans').innerHTML=nums.map(num=>{
+    const cfg=S.config.cars[num],{rows,tot,r,order,spots}=buildPlan(num),dsel=(v)=>`<option value="">auto</option>`+(cfg.drivers||[]).map(d=>`<option ${d===v?'selected':''}>${esc(d)}</option>`).join('');
+    const allSp=[...new Set([...(S.config?.plan?.spotters||[]),...Object.values(S.config?.plan?.cars||{}).flatMap(x=>x.spotters||[])])];
+    return`<section class="panel pcar"><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(cfg.cls)}</span><span class="mute" style="font-weight:400;font-size:14px">${rows.length} stinttiä jäljellä · spotterit: ${esc(spots.join(', ')||'ei asetettu')}</span></h3>
+    <div class="scroll"><table class="ptab"><thead><tr><th>Stintti</th><th class="l">Kuski</th><th class="l">Spotteri</th><th>Kierrokset</th><th>Kisa-aika</th><th>Radalla klo</th><th>Renkaat pitissä</th><th class="l">Huom.</th><th></th></tr></thead><tbody>
+    ${rows.map(x=>`<tr class="${x.cur?'cur':''} ${x.man?'man':''}" data-num="${esc(num)}" data-n="${x.n}"><td class="n">${x.n}${x.cur?' <span class="chip">nyt</span>':''}</td>
+      <td class="l">${x.cur?`<b>${esc(x.d)}</b>`:`<select data-f="d" aria-label="Kuski">${dsel((S.config?.plan?.cars?.[num]?.over||{})[x.n]?.d||'').replace('<option value="">auto</option>',`<option value="">${esc(x.d)} (auto)</option>`)}</select>`}</td>
+      <td class="l"><select data-f="s" aria-label="Spotteri"><option value="">${esc(x.spot&&!x.man?x.spot:(x.spot||'–'))}${(S.config?.plan?.cars?.[num]?.over||{})[x.n]?.s?'':' (auto)'}</option>${allSp.map(sp=>`<option ${(S.config?.plan?.cars?.[num]?.over||{})[x.n]?.s===sp?'selected':''}>${esc(sp)}</option>`).join('')}</select></td>
+      <td>${x.from+1}–${x.to} <span class="mute">(${x.laps})</span></td><td>${fmtHMS(x.el).slice(0,-3)}</td><td>${fmtHMS(x.tod%86400).slice(0,-3)}</td>
+      <td>${x.isLast?'<span class="mute">maali</span>':`<button class="tyre-btn" data-f="t" aria-pressed="${x.tyre}">${x.tyre?'Vaihto':'Ei vaihtoa'}</button>`}</td>
+      <td class="l">${x.warn?`<span class="low">Ylittää ${x.warn}n</span>`:''}${x.note?esc(x.note):''}</td>
+      <td>${x.man?`<button class="ghost x" data-f="x" aria-label="Palauta automaattinen">✕</button>`:''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="psum">${Object.keys(tot).map(d=>`<span class="${isFinite(r.lt)&&tot[d]>r.lt?'bad':''}">${esc(d)} ${tot[d]}${isFinite(r.lt)?'/'+r.lt:''} krs</span>`).join('')}<span class="mute">kuskien kierrokset maalissa suunnitelman mukaan</span></div></section>`;
+  }).join('');
+}
+document.addEventListener('change',e=>{const f=e.target.closest('[data-f]');if(!f||!f.closest('.ptab'))return;setOver(f)});
+document.addEventListener('click',e=>{const f=e.target.closest('.ptab [data-f="t"],.ptab [data-f="x"]');if(f)setOver(f)});
+function setOver(el){
+  const tr=el.closest('tr'),num=tr.dataset.num,n=tr.dataset.n,P=JSON.parse(JSON.stringify(S.config?.plan||{}));
+  P.cars=P.cars||{};P.cars[num]=P.cars[num]||{};const ov=P.cars[num].over=P.cars[num].over||{},o=ov[n]=ov[n]||{};
+  const f=el.dataset.f;
+  if(f==='x')delete ov[n];
+  else if(f==='t')o.t=el.getAttribute('aria-pressed')!=='true';
+  else{const v=el.value;if(v)o[f]=v;else delete o[f];if(!Object.keys(o).length)delete ov[n]}
+  savePlan(P);
+}
+
 /* ---------- piirto ---------- */
 function render(){
   const ss=S.session||{}, now=Date.now()/1000;
@@ -365,7 +485,7 @@ function render(){
   const nums=Object.keys(S.config?.cars||{});
   $('cars').innerHTML=nums.map(num=>carCard(num,now)).join('')||'<p class="mute">Lisää omat autot Asetuksista.</p>';
   $('rot').innerHTML=nums.map(rotCard).join('');
-  renderField();renderMap();renderWear();
+  renderField();renderMap();renderWear();renderPlan();
 }
 function carCard(num,now){
   const c=S.cars[num]||{}, cfg=S.config.cars[num], r=rotation(num);
