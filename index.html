@@ -473,14 +473,14 @@ function buildPlan(num){
   }
   return{rows:[...past,...rows],tot,r,order,sl,lt};
 }
-const klo=t=>t==null?'–':'klo '+fmtHMS(((t%86400)+86400)%86400).replace(/:/g,'.');
+const klo=t=>t==null?'–':'klo '+fmtHMS(((Math.round(t/60)*60%86400)+86400)%86400).slice(0,-3).replace(':','.');
 function renderPlan(){
   if(view!=='plan')return;
   const nums=Object.keys(S.config?.cars||{}),CM=colorMap(),plans={};nums.forEach(n=>plans[n]=buildPlan(n));
   const chip=(name,extra='')=>name&&name!=='–'?`<span class="pchip ${extra}" style="background:${CM[name]||'#ccc'}">${esc(name)}</span>`:'';
   const head=nums.map(num=>{const cfg=S.config.cars[num],q=S.config?.plan?.cars?.[num]||{},{tot,r,sl,lt}=plans[num],dur=sl*lt;
     return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(cfg.cls)}</span></h3>
-    <div class="mute" style="font-size:13px">Stintin pituus ${Math.floor(dur/60)} min ${Math.round(dur%60)} s (${sl} krs)${q.quali?` · Quali ${chip(q.quali)}`:''}</div>
+    <div class="mute" style="font-size:13px">Stintin pituus ${Math.round(dur/60)} min (${sl} krs)${q.quali?` · Quali ${chip(q.quali)}`:''}</div>
     <div style="margin-top:4px">${(cfg.drivers||[]).map(d=>`<span style="white-space:nowrap;display:inline-block">${chip(d,isFinite(r.lt)&&(tot[d]||0)>r.lt?'bad':'')}<span class="mute" style="font-size:12px;margin-right:8px">${tot[d]||0}${isFinite(r.lt)?'/'+r.lt:''} krs</span></span>`).join('')}</div>
     ${(q.spotters||[]).length?`<div style="margin-top:2px"><span class="mute" style="font-size:12px">Spot: </span>${q.spotters.map(x=>chip(x)).join('')}</div>`:''}</div>`}).join('');
   const maxN=Math.max(0,...nums.map(n=>plans[n].rows.length?plans[n].rows[plans[n].rows.length-1].n:0));
