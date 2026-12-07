@@ -836,7 +836,7 @@ class Pusher:
             if i is None or i >= len(laps) or laps[i] is None or laps[i] < 0:
                 continue
             ll, cl = field.lastlaps.get(i, []), field.clean.get(i, [])
-            rows.append({"idx": i, "num": str(d.get("CarNumber")), "team": d.get("TeamName") or d.get("UserName"),
+            rows.append({"idx": i, "num": str(d.get("CarNumber")), "team": d.get("TeamName") or d.get("UserName"), "driver": d.get("UserName"),
                          "cls": event_class(d.get("CarNumber")) or d.get("CarClassShortName"), "laps": laps[i],
                          "prog": round(laps[i] + (pct[i] if i < len(pct) and pct[i] and pct[i] > 0 else 0), 4),
                          "f2": round(f2[i], 2) if i < len(f2) and f2[i] and f2[i] > 0 else None,
