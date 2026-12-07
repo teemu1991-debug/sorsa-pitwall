@@ -842,6 +842,7 @@ class Pusher:
                                       "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
                                       "avg5": avg_lap, "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
                                       "fpl": avg_fuel, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
+                                      "wearPit": tr.corner_readings[-1] if tr.corner_readings else None,
                                       "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],
                                       "inc": src.get("PlayerCarTeamIncidentCount"), "fr": src.get("FastRepairUsed"),
                                       "gapA": gap(cls_rows[k - 1], r) if k > 0 else None,
