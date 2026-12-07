@@ -124,10 +124,10 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <section class="panel" aria-label="Kilpailutilanne">
   <h2>Kilpailutilanne <span class="tabs" id="clsTabs"></span></h2>
   <div class="scroll"><table>
-    <thead><tr><th>Sija</th><th>Luokka</th><th class="l">#</th><th class="l">Tiimi</th><th>Kierr.</th><th>Ero</th><th>Väli</th><th>Viim.</th><th>Paras</th><th>Pitit</th><th>Stintti</th><th class="l"></th></tr></thead>
+    <thead><tr><th>Sija</th><th>Luokka</th><th class="l">#</th><th class="l">Tiimi</th><th>Kierr.</th><th>Ero</th><th>Väli</th><th>Viim.</th><th>Ka 3 krs</th><th>Paras</th><th>Pitit</th><th>Ed. stintti</th><th>Stintti</th><th class="l"></th></tr></thead>
     <tbody id="field"></tbody>
   </table></div>
-  <p class="mute" style="font-size:13px;margin:8px 0 0">Stintti = kierroksia edellisestä pitistä. Kilpailijoiden pittivälit kertovat heidän taktiikastaan.</p>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Stintti = kierroksia edellisestä pitistä. Ed. stintti = edellisen stintin pituus kierroksina. Ka 3 krs = kolmen viimeisimmän kierroksen keskiarvo, pittikierrokset pois lukien.</p>
 </section>
 </main>
 
@@ -156,6 +156,15 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="ghost" id="swapCancel">Peruuta</button><button class="swap" id="swapOk">Kirjaa vaihto</button></div>
 </dialog>
 
+<dialog id="edDlg">
+  <h2 id="edTitle">Kuskinvaihdot</h2>
+  <p class="mute" style="margin:0 0 8px;font-size:14px">Korjaa vaihdon kierros, jos vaihto kirjattiin myöhässä. Kierros = auton kierrosmäärä, jolla uusi kuski aloitti.</p>
+  <div id="edRows"></div>
+  <button class="ghost" id="edAdd" style="margin-top:8px">+ Lisää vaihto</button>
+  <div class="dlgb"><button class="ghost" id="edCancel">Peruuta</button><button class="swap" id="edSave">Tallenna</button></div>
+</dialog>
+<style>.edrow{display:grid;grid-template-columns:6em 1fr 44px;gap:8px;margin:6px 0;align-items:center}.edrow button{min-height:40px}</style>
+
 <script>
 {
 const DB='https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
@@ -173,19 +182,19 @@ let S={config:null,cars:{},field:null,session:null,drivers:{}},cls='Kaikki',swap
 /* ---------- esimerkkidata ---------- */
 function demo(){
   const t0=Date.now()/1000, el=9.5*3600+((t0%600)/600)*60, lap=500;
-  const teams=[['Sorsa Racing Pro','Pro',12],['Kuusamo Motorsport','Pro',7],['Team Hiekkalaatikko','Pro',33],['Sorsa Racing Pro-Am','Pro-Am',142],['Rally Mafia','Pro-Am',118],['Sorsa Racing Kettu','Rataketut',233],['Vanhat Ketut','Rataketut',210],['Lahti Simsport','Pro-Am',101],['Turku Sim Club','Aloittelijat',305],['Rengasrikko','Aloittelijat',312]];
+  const teams=[['HAVU','Pro',24],['HAVU','Pro',25],['Blue Rose Team','Pro',47],['Coffin Dancers','Pro',67],['Blue Rose Team','Pro',82],['Blue Rose Team','Pro',93],['RNG Racing','Pro-Am',142],['Rusty Spatulas','Rataketut',211],['NAAVA','Rataketut',224],['Simulaattorimaailma Rataketut','Rataketut',288]];
   const pace={Pro:497,'Pro-Am':507,Rataketut:516,Aloittelijat:524};
-  const rows=teams.map(([team,c,num],i)=>{const p=pace[c]+((i*37)%9)-4,dist=el/p+((i*13)%7)/10,laps=Math.floor(dist),st=laps%8;return{num:String(num),team,cls:c,laps,prog:dist,last:p+((laps*7+i)%5)/2-1,best:p-3.2,pits:Math.floor(laps/8),stint:st,onPit:st===0&&dist%1<.08}});
+  const rows=teams.map(([team,c,num],i)=>{const p=pace[c]+((i*37)%9)-4,dist=el/p+((i*13)%7)/10,laps=Math.floor(dist),st=laps%8;return{num:String(num),team,cls:c,laps,prog:dist,last:p+((laps*7+i)%5)/2-1,avg3:p+((laps*3+i)%4)/3-.5,best:p-3.2,pits:Math.floor(laps/8),prevStint:8+((i*5)%3)-1,stint:st,onPit:st===0&&dist%1<.08}});
   rows.sort((a,b)=>b.prog-a.prog);rows.forEach((r,i)=>{r.pos=i+1;r.gap=i?(rows[0].prog-r.prog)*lap:null;r.int=i?(rows[i-1].prog-r.prog)*lap:null});
   const mk=(num,crew,fuel,ta,inc)=>{const r=rows.find(x=>x.num==num);return{ts:t0-1.2,src:'rigi',num,crew,cls:r.cls,pos:r.pos,cpos:rows.filter(x=>x.cls===r.cls).indexOf(r)+1,laps:r.laps,last:r.last,avg5:r.last+.4,best:r.best,fuel,fpl:11.8,tyres:ta,stint:r.stint,pits:r.pits,onPit:r.onPit,inc,fr:0,gapA:4.6,gapB:-11.3}};
   return{
-    config:{cars:{12:{crew:'Sorsa Racing Pro',cls:'Pro',drivers:['Teemu','Henry','Pihlaja','Takanen'],tank:100},142:{crew:'Sorsa Racing Pro-Am',cls:'Pro-Am',drivers:['Ville','Kalle','Mika'],tank:100},233:{crew:'Sorsa Racing Kettu',cls:'Rataketut',drivers:['Jari','Pekka','Seppo','Raimo','Hannu'],tank:100}}},
-    cars:{12:mk(12,'Sorsa Racing Pro',41.2,{LF:5,RF:5,LR:13,RR:13},6),142:mk(142,'Sorsa Racing Pro-Am',14.9,{LF:6,RF:6,LR:6,RR:6},11),233:mk(233,'Sorsa Racing Kettu',76.0,{LF:2,RF:2,LR:2,RR:2},3)},
+    config:{cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
+    cars:{24:mk(24,'HAVU #24',41.2,{LF:5,RF:5,LR:13,RR:13},6),25:mk(25,'HAVU #25',14.9,{LF:6,RF:6,LR:6,RR:6},11),224:mk(224,'NAAVA',76.0,{LF:2,RF:2,LR:2,RR:2},3)},
     field:{ts:t0-2,rows},
     session:{ts:t0-1,remain:24*3600-el,tod:13*3600+el,air:21.4,track:27.8,sky:'Partly Cloudy'},
-    drivers:{12:{swaps:[{lap:0,name:'Teemu'},{lap:22,name:'Henry'},{lap:45,name:'Pihlaja'},{lap:61,name:'Takanen'}]},
-             142:{swaps:[{lap:0,name:'Ville'},{lap:28,name:'Kalle'},{lap:40,name:'Mika'}]},
-             233:{swaps:[{lap:0,name:'Jari'},{lap:16,name:'Pekka'},{lap:32,name:'Seppo'},{lap:48,name:'Raimo'},{lap:56,name:'Hannu'}]}}
+    drivers:{24:{swaps:[{lap:0,name:'Teemu Korhonen'},{lap:22,name:'Ari Lindqvist'},{lap:45,name:'Sami Peltonen'},{lap:61,name:'Jukka Vainio'}]},
+             25:{swaps:[{lap:0,name:'Henry Salmén'},{lap:28,name:'Mikko Ranta'},{lap:40,name:'Oskari Heino'}]},
+             224:{swaps:[{lap:0,name:'Hannu Etupaltta'},{lap:16,name:'Pertti Kallio'},{lap:32,name:'Raimo Saarinen'},{lap:48,name:'Kari Nyman'},{lap:56,name:'Esa Huttunen'}]}}
   };
 }
 
@@ -249,7 +258,7 @@ function carCard(num,now){
 }
 function rotCard(num){
   const cfg=S.config.cars[num], r=rotation(num), names=Object.keys(r.tot);
-  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span></h3>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0;return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div>`}).join('')}</div>`;
+  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0;return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div>`}).join('')}</div>`;
 }
 function renderField(){
   const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
@@ -258,7 +267,7 @@ function renderField(){
   let list=cls==='Kaikki'?rows:rows.filter(r=>r.cls===cls), lead=list[0];
   $('field').innerHTML=list.map((r,i)=>{const gap=i?(lead.prog-r.prog)*(lead.last||500):null,int=i?(list[i-1].prog-r.prog)*(lead.last||500):null;
     const g=v=>v==null?'':(v>=lead.last?`+${Math.floor(v/(lead.last||500))} krs`:'+'+v.toFixed(1));
-    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}</td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${fmtLap(r.last)}</td><td>${fmtLap(r.best)}</td><td>${r.pits??''}</td><td>${r.stint??''}</td><td class="l">${r.onPit?'<span class="pit">PIT</span>':''}</td></tr>`}).join('');
+    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}</td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${fmtLap(r.last)}</td><td>${fmtLap(r.avg3)}</td><td>${fmtLap(r.best)}</td><td>${r.pits??''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td class="l">${r.onPit?'<span class="pit">PIT</span>':''}</td></tr>`}).join('');
 }
 
 /* ---------- tapahtumat ---------- */
@@ -266,6 +275,19 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-cls]');if(b){cls=b.dataset.cls;renderField();return}
   const s=e.target.closest('[data-swap]');if(s){swapCar=s.dataset.swap;const cfg=S.config.cars[swapCar];$('swapTitle').textContent=`Kuskinvaihto #${swapCar}`;$('swapSel').innerHTML=(cfg.drivers||[]).map(d=>`<option>${esc(d)}</option>`).join('');$('swapDlg').showModal()}
 });
+let edCar=null;
+const edRow=(lap,name)=>`<div class="edrow"><input type="number" min="0" inputmode="numeric" value="${esc(lap)}" aria-label="Kierros"><select aria-label="Kuski">${(S.config.cars[edCar].drivers||[]).map(d=>`<option ${d===name?'selected':''}>${esc(d)}</option>`).join('')}</select><button class="ghost" aria-label="Poista vaihto" data-edrm>✕</button></div>`;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-edsw]');if(b){edCar=b.dataset.edsw;$('edTitle').textContent=`Kuskinvaihdot #${edCar}`;$('edRows').innerHTML=(S.drivers[edCar]?.swaps||[]).slice().sort((a,b)=>a.lap-b.lap).map(s=>edRow(s.lap,s.name)).join('');$('edDlg').showModal();return}
+  const x=e.target.closest('[data-edrm]');if(x)x.parentElement.remove();
+});
+$('edAdd').onclick=()=>$('edRows').insertAdjacentHTML('beforeend',edRow(S.cars[edCar]?.laps||0,''));
+$('edCancel').onclick=()=>$('edDlg').close();
+$('edSave').onclick=async()=>{
+  const sw=[...$('edRows').querySelectorAll('.edrow')].map(r=>({lap:Math.max(0,parseInt(r.querySelector('input').value)||0),name:r.querySelector('select').value,ts:Date.now()})).sort((a,b)=>a.lap-b.lap);
+  S.drivers[edCar]={...(S.drivers[edCar]||{}),swaps:sw};$('edDlg').close();render();
+  if(KEY)await fetch(`${DB}/t/${KEY}/drivers/${edCar}/swaps.json`,{method:'PUT',body:JSON.stringify(sw)}).catch(()=>{});
+};
 $('swapCancel').onclick=()=>$('swapDlg').close();
 $('swapOk').onclick=async()=>{
   const name=$('swapSel').value, lap=S.cars[swapCar]?.laps||0;
