@@ -416,7 +416,7 @@ function buildPlan(num){
   const remain=ss.remain!=null?ss.remain-(now-(ss.ts||now)):24*3600, elapsed0=24*3600-remain, tod0=(ss.tod??(13*3600))+(now-(ss.ts||now));
   let lap=c.laps||0; const endLap=lap+Math.ceil(remain/lt);
   const spots=(q.spotters&&q.spotters.length?q.spotters:P.spotters)||[], shift=(P.shift||3)*3600;
-  const tot={...r.tot};let cur=r.cur,cons=r.cons,block=Math.max(1,Math.ceil(cons/sl));
+  const tot={...r.tot};let cur=r.cur==='–'?(order[0]||'–'):r.cur,cons=r.cons,block=Math.max(1,Math.ceil(cons/sl));
   const fixed=['Rataketut','Aloittelijat'].includes(cfg.cls),{model}=fitWear(num);
   const last=stintWear(num).slice(-1)[0];let rem={};CORN.forEach(k=>{const b=last&&!(last.changed||[]).includes(k)?last.wear?.[k]??100:100;rem[k]=b-((model[k]?.a0)||0)*Math.max(0,(c.laps||0)-(last?.lap||0))});
   const rows=[];let n=(c.pits||0)+1,first=true,el=elapsed0;
