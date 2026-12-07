@@ -60,7 +60,16 @@ button{font:inherit;cursor:pointer}
 .alerts{display:flex;flex-wrap:wrap;gap:6px 10px;padding:8px max(2vw,16px);background:var(--panel2);border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
 .alerts span{border-radius:5px;padding:3px 9px}
 .alerts .bad{background:var(--bad);color:#111}.alerts .warn{background:var(--warn);color:#111}.alerts .info{background:var(--panel);border:1px solid var(--line)}
-[data-sec][hidden]{display:none!important}
+[data-sec]{position:relative}
+.secbar{position:absolute;top:10px;right:12px;z-index:2;display:flex;gap:8px;align-items:center}
+.secbar span{display:none;font:600 18px "Barlow Condensed",sans-serif}
+.secbar button{background:var(--panel2);border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:3px 10px;font-size:12px;min-height:30px}
+.carsec{padding-top:34px}.carsec>.secbar{top:0}
+[data-sec].collapsed{padding:10px 16px}
+[data-sec].collapsed>:not(.secbar){display:none!important}
+[data-sec].collapsed>.secbar{position:static;justify-content:space-between}
+[data-sec].collapsed>.secbar span{display:block}
+.carsec.collapsed{background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .vis label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px}.vis input{width:22px;height:22px;min-height:0}
 </style>
 <div class="alerts" id="alerts" hidden></div>
@@ -107,11 +116,11 @@ main[hidden]{display:none}
 .src.stale{color:var(--bad)}
 </style>
 <main id="vRace">
-<section class="cars" id="cars" aria-label="Omat autot" data-sec="cars"></section>
+<section aria-label="Omat autot" data-sec="cars" class="carsec"><div class="cars" id="cars"></div></section>
 
 <style>
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.panel h2{font:600 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.panel h2{font:600 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-right:80px}
 .rot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:14px 24px}
 .rot h3{margin:0 0 6px;font-size:15px}
 .rrow{display:grid;grid-template-columns:7.5em minmax(40px,1fr) 4.2em 4.6em 4.6em 4.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
@@ -124,7 +133,7 @@ main[hidden]{display:none}
 .rrow .n{text-align:right}
 </style>
 <style>
-.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;align-items:start}
 .map{position:relative;aspect-ratio:1/1;max-height:640px;margin:0 auto}
 .map svg{width:100%;height:100%;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
@@ -175,7 +184,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .chip{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 6px;color:var(--mute)}
 </style>
 <section class="panel" aria-label="Kierrosajat ja radan lämpö" data-sec="laps">
-  <h2>Kierrosajat <span class="mute" style="font:400 13px Barlow">kuskeittain koko kisan ajalta · nopeampi alempana · pittikierrokset pois</span></h2>
+  <h2>Kierrosajat <span class="mute" style="font:400 13px Barlow">kuskeittain koko kisan ajalta · nopeampi alempana · katkoviiva = pitti (P4 = 4 rengasta vaihdettu)</span></h2>
   <div id="lapCharts"></div>
 </section>
 
@@ -185,7 +194,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 </section>
 
 <section class="panel" aria-label="Pitit ja pit lane loss" data-sec="pits">
-  <h2>Pitit ja pit lane loss <span class="mute" style="font:400 13px Barlow">kaikki autot, mitattu kisan aikana</span></h2>
+  <h2>Pitit <span class="mute" style="font:400 13px Barlow">kunkin auton edellinen pitti: kesto ja päätelmä tankkauksesta ja renkaista</span></h2>
   <div id="pitSum"></div>
 </section>
 
@@ -259,6 +268,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <h2>Asetukset</h2>
   <p class="mute" style="margin:0;font-size:14px">Tallennetaan tiimin yhteisiin asetuksiin, joten muutos näkyy kaikilla näytöillä.</p>
   <div id="cfgCars"></div>
+  <div class="cfgcar" style="margin-top:8px"><label>Tankkausnopeus (l/s)<input id="pcRate" inputmode="decimal" placeholder="2.0"></label><label>Aika per rengas (s)<input id="pcTt" inputmode="decimal" placeholder="5.5"></label><label>Pitin vakioaika (s)<input id="pcC" inputmode="decimal" placeholder="2"></label><label class="w" style="color:var(--mute)">Pittipäätelmän kalibrointi. Kun omista piteistä on kolme mittausta, arvot lasketaan niistä automaattisesti.</label></div>
   <label class="mute" style="display:grid;gap:4px;font-size:13px;margin-top:8px">Radan lämpöennuste (kilpailunjohdon ennuste, rivi per aika radan kellossa, esim. 14:00 32)
     <textarea id="cfgFc" rows="4" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea></label>
   <div class="dlgb"><button class="ghost" id="cfgCancel">Peruuta</button><button class="swap" id="cfgSave">Tallenna</button></div>
@@ -266,7 +276,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 
 <dialog id="visDlg">
   <h2>Näkymät</h2>
-  <p class="mute" style="margin:0 0 6px;font-size:14px">Valinta tallentuu tähän selaimeen, joten jokainen näyttö voi näyttää eri osiot. Piilotettuja osioita ei lasketa.</p>
+  <p class="mute" style="margin:0 0 6px;font-size:14px">Osion voi piilottaa myös sen omasta Piilota-painikkeesta. Valinta tallentuu tähän selaimeen, joten jokainen näyttö voi näyttää eri osiot. Piilotettuja osioita ei lasketa.</p>
   <div class="vis" id="visList"></div>
   <div class="dlgb"><button class="swap" id="visOk">Valmis</button></div>
 </dialog>
@@ -322,7 +332,7 @@ function demo(){
       const f=(skill[d]||1)*(1+0.035*(T-26));
       Object.keys(w).forEach(c=>w[c]=+(w[c]-base[c]*f*(lap-start)).toFixed(1));
       const changed=k%2===1?['LF','RF','LR','RR']:[];
-      out['l'+lap]={lap,stintStart:start,stintLaps:lap-start,wear:{...w},age:null,changed,track:+T.toFixed(1),air:19,avgLap:r.last,tod:14*3600+lap*r.last+Math.floor(lap/8)*75};
+      out['l'+lap]={lap,stintStart:start,stintLaps:lap-start,fuelAdded:Math.min(100,8*11.8+((lap+[24,25,224].indexOf(num))%3)),wear:{...w},age:null,changed,track:+T.toFixed(1),air:19,avgLap:r.last,tod:14*3600+lap*r.last+Math.floor(lap/8)*75};
       if(changed.length)w={LF:100,RF:100,LR:100,RR:100};start=lap;
     }
     pitsD[num]=out;
@@ -330,7 +340,7 @@ function demo(){
   const lapsD={};
   for(const num of [24,25,224]){const r=rows.find(x=>x.num==num),o={};for(let n=1;n<r.laps;n++){const d=[...swapsD[num]].reverse().find(s=>s.lap<n)?.name,sk=(skill[d]||1);const tod=14*3600+n*r.last+Math.floor(n/8)*75,tt=+(32-10*(n/r.laps)+((n*7)%3)/3).toFixed(1);o['l'+n]={t:+(r.best+2+(sk-1)*18+((n*13)%9)/3+(tt-26)*0.06).toFixed(3),ok:n%8!==0&&n%8!==1,fuel:+(11.8*(sk>1?1.03:sk<1?0.97:1)).toFixed(2),tod,tt}}lapsD[num]=o}
   const tempsD={};for(let m=0;m<=el/60;m+=10)tempsD['m'+m]={tod:14*3600+m*60,track:+(32-10*(m*60/el)).toFixed(1),air:20};
-  const stopsD={};rows.forEach((r,i)=>{const o={};for(let l=8;l<r.laps;l+=8){o['l'+l]={lap:l,stall:+(30+((l+i)%5)*6+(l%16===0?20:0)).toFixed(1),pitroad:0,loss:+(29+((l*3+i)%7)/3).toFixed(1)};o['l'+l].pitroad=+(o['l'+l].stall+21).toFixed(1)}stopsD[r.num]=o});
+  const stopsD={};rows.forEach((r,i)=>{const o={};for(let l=8;l<r.laps;l+=8){const tyr=(l/8)%2===0?4:((l+i)%3===0?2:0),fuel=Math.min(100,8*11.8+((l+i)%3)),st=2+fuel/2.1+tyr*5.6+((l*7+i)%3)/3;o['l'+l]={lap:l,stall:+st.toFixed(1),pitroad:+(st+21).toFixed(1),loss:+(29+((l*3+i)%7)/3).toFixed(1)}}stopsD[r.num]=o});
   return{
     laps:lapsD,pits:pitsD,temps:tempsD,stops:stopsD,
     config:{plan:{cars:{24:{spotters:['Liisa Mäkinen','Joonas Lehto'],quali:'Teemu Korhonen'},25:{spotters:['Antti Koski'],quali:'Henry Salmén'},224:{spotters:['Marja Etupaltta','Kari Nyman']}}},forecast:[['14:00',33],['18:00',30],['21:00',25],['01:00',19],['05:00',17],['09:00',24],['13:00',31]],cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
@@ -547,12 +557,15 @@ function setOver(el){
 
 
 /* ---------- näkymien piilotus ---------- */
-const SECS=[['cars','Omat autot'],['map','Ratakartta'],['fc','Rengasennuste'],['rot','Kuskikierto'],['laps','Kierrosajat'],['dw','Rengaskuluma kuskeittain'],['pits','Pitit ja pit lane loss'],['field','Standings']];
+const SECS=[['cars','Omat autot'],['map','Ratakartta'],['fc','Rengasennuste'],['rot','Kuskikierto'],['laps','Kierrosajat'],['dw','Rengaskuluma kuskeittain'],['pits','Pitit'],['field','Standings']];
 let HID={};try{HID=JSON.parse(localStorage.getItem('pw-hidden')||'{}')}catch(e){}
 const vis=k=>!HID[k];
-function applyVis(){document.querySelectorAll('[data-sec]').forEach(el=>el.hidden=!vis(el.dataset.sec));const d=document.querySelector('.duo');if(d)d.hidden=!vis('map')&&!vis('fc')}
+function setVis(k,on){HID[k]=!on;try{localStorage.setItem('pw-hidden',JSON.stringify(HID))}catch(x){}applyVis();render()}
+function applyVis(){document.querySelectorAll('[data-sec]').forEach(el=>{const k=el.dataset.sec,name=(SECS.find(x=>x[0]===k)||[])[1]||k;
+  let b=el.querySelector(':scope>.secbar');if(!b){b=document.createElement('div');b.className='secbar';b.innerHTML=`<span></span><button type="button"></button>`;el.prepend(b);b.querySelector('span').textContent=name;b.querySelector('button').onclick=()=>setVis(k,!vis(k))}
+  el.classList.toggle('collapsed',!vis(k));b.querySelector('button').textContent=vis(k)?'Piilota':'Näytä';b.querySelector('button').setAttribute('aria-label',(vis(k)?'Piilota ':'Näytä ')+name)})}
 $('visBtn').onclick=()=>{$('visList').innerHTML=SECS.map(([k,n])=>`<label><input type="checkbox" data-vis="${k}" ${vis(k)?'checked':''}> ${n}</label>`).join('');$('visDlg').showModal()};
-$('visList').onchange=e=>{const k=e.target.dataset.vis;if(!k)return;HID[k]=!e.target.checked;try{localStorage.setItem('pw-hidden',JSON.stringify(HID))}catch(x){}applyVis();render()};
+$('visList').onchange=e=>{const k=e.target.dataset.vis;if(k)setVis(k,e.target.checked)};
 $('visOk').onclick=()=>$('visDlg').close();
 
 /* ---------- pittiennuste ---------- */
@@ -566,7 +579,7 @@ function rivals(num){
   const rows=S.field?.rows||[],me=rows.find(r=>String(r.num)===String(num));if(!me)return'';
   const cl=rows.filter(r=>r.cls===me.cls),k=cl.indexOf(me),c=S.cars[num]||{},my=c.fuel!=null&&c.fpl?Math.floor(c.fuel/c.fpl):null;
   const one=(r,lbl)=>{if(!r)return'';const pi=r.onPit?0:r.prevStint>0?Math.max(0,r.prevStint-(r.stint||0)):null;
-    let hint='';if(pi!=null&&my!=null){if(lbl==='Edellä'&&pi<my)hint=' · <b>overcut</b>: hän pittaa ensin';else if(lbl==='Edellä'&&pi>my)hint=' · <b>undercut</b>-mahdollisuus';else if(lbl==='Takana'&&pi<my)hint=' · varo undercutia';}
+    const hint='';
     return`<div>${lbl} <b>#${esc(r.num)}</b> ${esc(r.team)}: ${r.onPit?'<span class="pit">PIT</span>':pi!=null?`pittaa ~${pi} krs`:'pitti ei arvioitavissa'}${hint}</div>`};
   return one(cl[k-1],'Edellä')+one(cl[k+1],'Takana');
 }
@@ -631,7 +644,15 @@ function drawLap(svg){
   let lines='',dots='';let seg=[];
   L.forEach((l,i)=>{const p=L[i-1];if(p&&p.d===l.d&&l.n-p.n===1)lines+=`<line x1="${sx(X(p))}" y1="${sy(p.t)}" x2="${sx(X(l))}" y2="${sy(l.t)}" stroke="${ci(l.d)}" stroke-width="2" stroke-opacity=".7"/>`;
     const clip=l.t>y1;dots+=clip?`<path d="M${sx(X(l))-4},${m.t+7}h8l-4,-7z" fill="${ci(l.d)}"><title>Kierros ${l.n} · ${esc(l.d)} · ${fmtLap(l.t)}</title></path>`:`<circle cx="${sx(X(l))}" cy="${sy(l.t)}" r="4" fill="${ci(l.d)}" stroke="var(--panel)" stroke-width="2"><title>Kierros ${l.n} · ${esc(l.d)} · ${fmtLap(l.t)}${l.tt!=null?' · rata '+l.tt.toFixed(1)+' °C':''}</title></circle>`});
-  svg.innerHTML=g+lines+dots;
+  // pitit pystyviivoina: kierros, ruutuaika, tankkaus ja renkaat
+  const T0=timing(num).start;let pits='';
+  Object.values(S.pits?.[num]||{}).filter(e=>e&&e.stintLaps>0).forEach(e=>{
+    let x=useT?(e.tod!=null?e.tod-T0:null):e.lap;if(x!=null&&useT&&x<-3600)x+=86400;
+    if(x==null){const nb=L.find(l=>l.n>e.lap);if(!nb)return;x=X(nb)}
+    if(x<x0||x>x1)return;const sp=S.stops?.[num]?.['l'+e.lap],px=sx(x),n=(e.changed||[]).length;
+    const tip=`Pitti krs ${e.lap}${sp?` · ${sp.stall.toFixed(0)} s ruudussa`:''}${e.fuelAdded!=null?` · ${Math.round(e.fuelAdded)} l`:''} · ${n?n+' rengasta':'ei renkaita'}`;
+    pits+=`<g><line x1="${px}" x2="${px}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 4"/><rect x="${px-11}" y="${m.t}" width="22" height="16" rx="3" fill="var(--panel2)" stroke="var(--line)"/><text x="${px}" y="${m.t+12}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${n?'P'+n:'P'}</text><title>${esc(tip)}</title></g>`});
+  svg.innerHTML=g+pits+lines+dots;
   // radan lämpö samalla aikajanalla, oma kaavio
   const tp=Object.values(S.temps||{}).filter(t=>t&&t.tod!=null&&t.track!=null).map(t=>{let x=t.tod-timing(num).start;if(x<-3600)x+=86400;return{x,v:t.track}}).sort((a,b)=>a.x-b.x).filter(t=>t.x>=x0&&t.x<=x1);
   const TW=tsvg.clientWidth,TH=tsvg.clientHeight;
@@ -642,16 +663,33 @@ function drawLap(svg){
 const lapRO=new ResizeObserver(()=>document.querySelectorAll('svg[data-lc]').forEach(drawLap));lapRO.observe($('lapCharts'));
 
 /* ---------- pitit ja pit lane loss ---------- */
+function pitCal(){
+  // kalibrointi omista piteistä: ruutuaika = vakio + tankattu/nopeus + renkaat × aika per rengas
+  const pts=[];Object.keys(S.config?.cars||{}).forEach(num=>{const P=S.pits?.[num]||{},St=S.stops?.[num]||{};
+    Object.values(P).forEach(e=>{const sp=St['l'+e.lap];if(e&&sp&&e.fuelAdded!=null&&sp.stall>0)pts.push({f:Math.max(0,e.fuelAdded),n:(e.changed||[]).length,s:sp.stall})})});
+  const man=S.config?.pitcal||{};let rate=+man.rate||2.0,tt=+man.tt||5.5,c=+man.c||2,src=man.rate?'asetuksista':'oletus';
+  if(pts.length>=3){ // pienimmän neliösumman sovitus kolmelle tuntemattomalle
+    const A=[[0,0,0],[0,0,0],[0,0,0]],b=[0,0,0];pts.forEach(p=>{const x=[1,p.f,p.n];for(let r=0;r<3;r++){b[r]+=x[r]*p.s;for(let k=0;k<3;k++)A[r][k]+=x[r]*x[k]}});
+    const det=m=>m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1])-m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0])+m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]),D=det(A);
+    if(Math.abs(D)>1e-6){const sol=[0,1,2].map(k=>det(A.map((r,ri)=>r.map((v,ci)=>ci===k?b[ri]:v)))/D);if(sol[1]>0.05&&sol[2]>=0){c=sol[0];rate=1/sol[1];tt=sol[2];src=`omista piteistä (${pts.length} kpl)`}}}
+  return{rate,tt,c,src,n:pts.length};
+}
+function guessStop(stall,expFuel,tank,cal){
+  // valitaan renkaiden määrä (0, 2 tai 4), jolla tankkausmäärä osuu lähimmäs odotettua
+  let best=null;[0,2,4].forEach(n=>{const f=(stall-cal.c-n*cal.tt)*cal.rate;if(f<-3||f>tank+5)return;const err=expFuel!=null?Math.abs(f-expFuel):0;if(!best||err<best.err)best={n,f:Math.max(0,Math.min(tank,f)),err}});
+  return best;
+}
 function renderPits(){
   const st=S.stops||{},rows=S.field?.rows||[],own=new Set(Object.keys(S.config?.cars||{})),info={};rows.forEach(r=>info[r.num]=r);
-  const all=[];Object.entries(st).forEach(([num,o])=>Object.values(o||{}).forEach(x=>x&&all.push({num,...x})));
-  if(!all.length){$('pitSum').innerHTML='<p class="mute" style="margin:0;font-size:14px">Ei vielä pittejä.</p>';return}
-  const med=a=>{const s=a.filter(v=>v!=null).sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:null};
-  const loss=med(all.map(x=>x.loss)),nL=all.filter(x=>x.loss!=null).length;
-  const teams=Object.keys(st).map(num=>{const L=Object.values(st[num]||{}).filter(Boolean).sort((a,b)=>a.lap-b.lap);return{num,team:info[num]?.team||'',cls:info[num]?.cls||'',n:L.length,stall:med(L.map(x=>x.stall)),road:med(L.map(x=>x.pitroad)),loss:med(L.map(x=>x.loss)),last:L.length?L[L.length-1]:null}}).sort((a,b)=>(a.cls+a.num).localeCompare(b.cls+b.num,undefined,{numeric:true}));
-  $('pitSum').innerHTML=`<div class="big" style="max-width:640px;margin-bottom:12px"><div class="kpi"><span>Pit lane loss (mediaani)</span><span class="n">${loss!=null?loss.toFixed(1)+' s':'–'}</span><small>${nL} pittiä · ruutuaika ei mukana · käytä laskurin Pit lane loss -kentässä</small></div><div class="kpi"><span>Ruutuaika (mediaani, kaikki)</span><span class="n">${med(all.map(x=>x.stall))?.toFixed(1)??'–'} s</span><small>${all.length} pittiä</small></div></div>
-  <div class="scroll"><table><thead><tr><th class="l">#</th><th class="l">Tiimi</th><th>Class</th><th>Pits</th><th>Ruutu (med.)</th><th>Pitlanella (med.)</th><th>Pit lane loss (med.)</th><th>Viim. pitti</th></tr></thead><tbody>${teams.map(t=>`<tr class="${own.has(t.num)?'own':''}"><td class="l n">${esc(t.num)}</td><td class="l">${esc(t.team)}</td><td><span class="chip">${esc(t.cls)}</span></td><td>${t.n}</td><td>${t.stall!=null?t.stall.toFixed(1)+' s':'–'}</td><td>${t.road!=null?t.road.toFixed(1)+' s':'–'}</td><td>${t.loss!=null?t.loss.toFixed(1)+' s':'–'}</td><td>${t.last?`krs ${t.last.lap} · ${t.last.stall.toFixed(0)} s ruudussa`:'–'}</td></tr>`).join('')}</tbody></table></div>
-  <p class="mute" style="font-size:13px;margin:8px 0 0">Pit lane loss = sisään- ja ulosajokierros miinus kaksi normaalikierrosta (Ka 3 krs ennen pittiä) miinus ruutuaika. Hinaukset ja poikkeavat pitit jäävät loss-arvosta pois.</p>`;
+  if(!Object.keys(st).length){$('pitSum').innerHTML='<p class="mute" style="margin:0;font-size:14px">Ei vielä pittejä.</p>';return}
+  const cal=pitCal(),fpls=Object.values(S.cars||{}).map(c=>c.fpl).filter(Boolean),fpl=fpls.length?fpls.reduce((a,b)=>a+b,0)/fpls.length:null,tank=Object.values(S.config?.cars||{})[0]?.tank||100;
+  const list=Object.keys(st).map(num=>{const L=Object.values(st[num]||{}).filter(Boolean).sort((a,b)=>a.lap-b.lap),last=L[L.length-1],r=info[num]||{};
+    let fuel=null,tyres=null,known=false;
+    if(own.has(num)&&last){const e=S.pits?.[num]?.['l'+last.lap];if(e&&e.fuelAdded!=null){fuel=e.fuelAdded;tyres=(e.changed||[]).length;known=true}}
+    if(!known&&last&&last.stall>0){const exp=r.prevStint>0&&fpl?Math.min(tank,r.prevStint*fpl):null,g=guessStop(last.stall,exp,tank,cal);if(g){fuel=g.f;tyres=g.n}}
+    return{num,team:r.team||'',cls:r.cls||'',n:L.length,last,fuel,tyres,known}}).sort((a,b)=>(a.cls+a.num).localeCompare(b.cls+b.num,undefined,{numeric:true}));
+  $('pitSum').innerHTML=`<div class="scroll"><table><thead><tr><th class="l">#</th><th class="l">Tiimi</th><th>Class</th><th>Pits</th><th>Ed. pitti krs</th><th>Ruudussa</th><th>Pitlanella</th><th>Pit lane loss</th><th>Tankkaus</th><th>Renkaat</th></tr></thead><tbody>${list.map(t=>{const l=t.last;return`<tr class="${own.has(t.num)?'own':''}"><td class="l n">${esc(t.num)}</td><td class="l">${esc(t.team)}</td><td><span class="chip">${esc(t.cls)}</span></td><td>${t.n}</td><td>${l?l.lap:'–'}</td><td><b>${l&&l.stall!=null?l.stall.toFixed(1)+' s':'–'}</b></td><td>${l&&l.pitroad!=null?l.pitroad.toFixed(1)+' s':'–'}</td><td>${l&&l.loss!=null?l.loss.toFixed(1)+' s':'–'}</td><td>${t.fuel!=null?(t.known?'':'~')+Math.round(t.fuel)+' l':'–'}</td><td>${t.tyres!=null?(t.known?'':'~')+t.tyres:'–'}</td></tr>`}).join('')}</tbody></table></div>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Tiedot ovat kunkin auton edellisestä pitistä. Omien autojen tankkaus ja renkaat ovat mitattuja, muiden (~) päätelty ruutuajasta: ruutuaika = ${cal.c.toFixed(1)} s + tankkaus ${cal.rate.toFixed(2)} l/s + ${cal.tt.toFixed(1)} s per rengas (${cal.src}). Renkaiden määrä valitaan niin, että tankkaus vastaa edellisen stintin pituuden mukaista kulutusta. Korjaukset ja fast repairit pidentävät ruutuaikaa ja sotkevat päätelmän. Pit lane loss = sisään- ja ulosajokierros miinus kaksi normaalikierrosta miinus ruutuaika.</p>`;
 }
 
 /* ---------- piirto ---------- */
@@ -761,13 +799,16 @@ $('cfgBtn').onclick=()=>{
   const cars=S.config?.cars||{}, list=[...Object.entries(cars),['','']].slice(0,4);
   $('cfgCars').innerHTML=list.map(([num,c],i)=>`<div class="cfgcar" data-i="${i}"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew)}"></label><label>Luokka<select name="cls">${['Pro','Pro-Am','Rataketut','Aloittelijat'].map(x=>`<option ${x===c.cls?'selected':''}>${x}</option>`).join('')}</select></label><label>Tankki (l)<input name="tank" value="${esc(c.tank||100)}" inputmode="decimal"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label></div>`).join('');
   $('cfgFc').value=(S.config?.forecast||[]).map(r=>r.join(' ')).join('\n');
+  const pc=S.config?.pitcal||{};$('pcRate').value=pc.rate||'';$('pcTt').value=pc.tt||'';$('pcC').value=pc.c||'';
   $('cfg').showModal();
 };
 $('cfgCancel').onclick=()=>$('cfg').close();
 $('cfgSave').onclick=async()=>{
   const cars={};document.querySelectorAll('.cfgcar').forEach(el=>{const v=n=>el.querySelector(`[name=${n}]`).value.trim();const num=v('num');if(num)cars[num]={crew:v('crew')||'#'+num,cls:v('cls'),tank:+v('tank')||100,drivers:v('drivers').split(',').map(s=>s.trim()).filter(Boolean)}});
   const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&!isNaN(parseFloat(a[1].replace(',','.')))).map(a=>[a[0],parseFloat(a[1].replace(',','.'))]);
-  S.config={...(S.config||{}),cars,forecast};$('cfg').close();render();
+  const num_=id=>{const v=parseFloat($(id).value.replace(',','.'));return isNaN(v)?null:v};
+  const pitcal={rate:num_('pcRate'),tt:num_('pcTt'),c:num_('pcC')};
+  S.config={...(S.config||{}),cars,forecast,pitcal};$('cfg').close();render();
   if(KEY)await fetch(`${DB}/t/${KEY}/config.json`,{method:'PUT',body:JSON.stringify(S.config)}).catch(()=>{});
 };
 
