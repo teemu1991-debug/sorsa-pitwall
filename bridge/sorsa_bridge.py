@@ -792,6 +792,7 @@ class Pusher:
         self.stall, self.stint = False, None     # oman auton pittihistoria
         self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
+        self.fuph = None                         # tasoitettu FuelUsePerHour ennen ensimmäisiä kierroksia
         threading.Thread(target=self.loop, daemon=True).start()
 
     def due(self, name, every):
@@ -937,10 +938,18 @@ class Pusher:
         avg_lap, avg_fuel, _ = tr.averages()
         lc = src.get("LapCompleted", 0) or 0
         fl = src.get("FuelLevel")
+        # auton ja radan omat arvot iRacingista, jotta Pitwall ei tarvitse oletuksia
+        fmax, fpct, kgl = num(drv.get("DriverCarFuelMaxLtr")), num(drv.get("DriverCarMaxFuelPct")) or 1.0, num(drv.get("DriverCarFuelKgPerLtr")) or 0.75
+        est = num(drv.get("DriverCarEstLapTime"))
+        fu = src.get("FuelUsePerHour")
+        if isinstance(fu, (int, float)) and fu > 0 and not src.get("OnPitRoad", False):
+            self.fuph = fu if self.fuph is None else self.fuph * 0.98 + fu * 0.02
+        fpl_est = round(self.fuph / kgl * est / 3600, 3) if self.fuph and est else None
         self.put(f"cars/{r['num']}", {"ts": now, "src": "rigi", "num": r["num"], "team": r["team"], "cls": r["cls"],
                                       "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
                                       "avg5": avg_lap, "avg3": r["avg3"], "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
-                                      "fpl": avg_fuel, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
+                                      "fpl": avg_fuel, "fplEst": fpl_est, "estLap": est,
+                                      "tank": round(fmax * fpct, 1) if fmax else None, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
                                       "wearPit": tr.corner_readings[-1] if tr.corner_readings else None,
                                       "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],
                                       "inc": src.get("PlayerCarTeamIncidentCount"), "fr": src.get("FastRepairUsed"),
