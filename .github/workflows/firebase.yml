@@ -1,0 +1,53 @@
+name: Päivitä Firebase
+
+# Vie firebase.rules.json Firebaseen ja asettaa tiimin pääkoodin.
+# Tarvitsee GitHubin salaisuudet (Settings > Secrets and variables > Actions):
+#   FIREBASE_SA     = Firebase-palvelutilin avain (JSON) kokonaisuudessaan
+#   SORSA_PAAKOODI  = tiimin pääkoodi kisojen luontiin
+# Salaisuudet eivät näy lokeissa eivätkä kenellekään muulle kuin GitHub Actionsille.
+
+on:
+  push:
+    branches: [main]
+    paths: ['firebase.rules.json', '.github/workflows/firebase.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install google-auth requests
+      - name: Vie säännöt ja pääkoodi
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          SORSA_PAAKOODI: ${{ secrets.SORSA_PAAKOODI }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          DB = "https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app"
+          sa = os.environ.get("FIREBASE_SA")
+          if not sa:
+              print("FIREBASE_SA-salaisuus puuttuu, mitään ei viety"); sys.exit(0)
+          cred = service_account.Credentials.from_service_account_info(json.loads(sa), scopes=[
+              "https://www.googleapis.com/auth/firebase.database", "https://www.googleapis.com/auth/userinfo.email"])
+          cred.refresh(Request())
+          h = {"Authorization": "Bearer " + cred.token}
+          rules = open("firebase.rules.json", encoding="utf-8").read()
+          json.loads(rules)
+          r = requests.put(f"{DB}/.settings/rules.json", data=rules.encode(), headers=h, timeout=30)
+          print("Säännöt:", r.status_code, r.text[:200])
+          r.raise_for_status()
+          code = os.environ.get("SORSA_PAAKOODI")
+          if code:
+              r = requests.put(f"{DB}/admin/secret.json", data=json.dumps(code), headers=h, timeout=30)
+              print("Pääkoodi:", r.status_code)
+              r.raise_for_status()
+          else:
+              print("SORSA_PAAKOODI puuttuu, pääkoodia ei asetettu")
+          PY
