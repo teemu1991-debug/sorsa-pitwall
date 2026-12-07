@@ -53,7 +53,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
 .wx{display:grid;grid-template-columns:1fr 1fr;gap:.4em 1em}
 .wx span{display:block;font-size:.72em;color:var(--mute)}.wx b{font:600 1.25em/1.1 "Barlow Condensed",sans-serif}
 .empty{padding:3em 1em;text-align:center;color:var(--mute)}
-@media (max-width:900px){body{overflow:auto}main{grid-template-columns:1fr}.st td.drv,.st th.drv{display:none}}
+@media (max-width:900px){html,body{height:auto}body{overflow:auto}main{grid-template-columns:1fr}.tw{overflow-x:auto}.st td.drv,.st th.drv,.st td:nth-child(7),.st th:nth-child(7),.st td:nth-child(8),.st th:nth-child(8),.st td:nth-child(13),.st th:nth-child(13){display:none}.st td.team{max-width:34vw}}
 </style>
 </head>
 <body>
@@ -111,7 +111,7 @@ function render(){
 function renderRows(){
   const list=rowsOf(cls),o=own(),race=isRace(),best=Math.min(...list.map(r=>r.best||1e9));
   if(!list.length){$('rows').innerHTML=`<tr><td colspan="14" class="empty">Odotetaan kenttädataa Sorsa Bridgeltä.</td></tr>`;return}
-  const n=Math.max(1,Math.floor(($('tw').clientHeight-40)/($('tw').querySelector('tr')?.offsetHeight||34)));
+  const n=innerWidth<900?list.length:Math.max(1,Math.floor(($('tw').clientHeight-40)/($('tw').querySelector('tr')?.offsetHeight||34)));
   // pidä tiimin autot näkyvissä: jos luokassa on enemmän autoja kuin mahtuu, näytetään kärki ja oman auton ympäristö
   let show=list.map((r,i)=>i);if(list.length>n){const keep=new Set();const head=Math.max(3,n-(o.size*3));for(let i=0;i<head&&i<list.length;i++)keep.add(i);
     list.forEach((r,i)=>{if(o.has(String(r.num)))[i-1,i,i+1].forEach(k=>k>=0&&k<list.length&&keep.add(k))});show=[...keep].sort((a,b)=>a-b).slice(0,n)}
@@ -138,12 +138,12 @@ function renderAlerts(){
   $('alerts').innerHTML=out.map(([k,ic,t])=>`<div class="${k}"><span class="ic">${ic}</span><span>${t}</span></div>`).join('');
 }
 function renderMap(){
-  const M=Sorsa.trackMap(S,render);if(!M){$('map').innerHTML=`<text x="500" y="500" text-anchor="middle" font-size="40" fill="var(--mute)">Ratakartta puuttuu</text>`;return}
+  const M=Sorsa.trackMap(S,render);if(!M){$('map').innerHTML=`<text x="500" y="500" text-anchor="middle" font-size="40" fill="var(--mute)" font-family="Barlow, sans-serif">Ratakartta puuttuu</text>`;return}
   const rows=S.field?.rows||[],info={};rows.forEach(r=>info[r.num]=r);const o=own();
   const d='M'+M.pts.map(p=>p.join(',')).join(' L')+' Z';
   const cars=(S.pos?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
   const dot=([num,pct,pit])=>{const r=info[num]||{},P=M.pts[Math.min(999,Math.max(0,Math.floor(pct*1000)))],me=o.has(String(num)),dim=cls!=='Kaikki'&&r.cls!==cls&&!me;
-    return`<g opacity="${pit?.4:dim?.35:1}"><circle cx="${P[0]}" cy="${P[1]}" r="${me?22:13}" fill="${clsColor(r.cls)}" stroke="${me?'var(--ink)':'#0009'}" stroke-width="${me?6:3}"/>${me?`<text x="${P[0]+28}" y="${P[1]+12}" font-size="40" font-weight="700" fill="var(--ink)" font-family="Barlow Condensed" paint-order="stroke" stroke="var(--panel)" stroke-width="8">#${esc(num)}</text>`:''}</g>`};
+    return`<g opacity="${pit?.4:dim?.35:1}"><circle cx="${P[0]}" cy="${P[1]}" r="${me?22:13}" fill="${clsColor(r.cls)}" stroke="${me?'var(--ink)':'#0009'}" stroke-width="${me?6:3}"/>${me?`<text x="${P[0]+28}" y="${P[1]+12}" font-size="40" font-weight="700" fill="var(--ink)" font-family="Barlow Condensed, sans-serif" paint-order="stroke" stroke="var(--panel)" stroke-width="8">#${esc(num)}</text>`:''}</g>`};
   const sorted=cars.slice().sort((a,b)=>o.has(String(a[0]))-o.has(String(b[0])));
   $('map').innerHTML=`<path d="${d}" fill="none" stroke="var(--line)" stroke-width="22" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="var(--panel2)" stroke-width="12" stroke-linejoin="round"/>`+sorted.map(dot).join('');
 }

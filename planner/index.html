@@ -5,42 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../core/sorsa.css?v=3.3">
 <script src="../core/sorsa-core.js?v=3.3"></script>
 <script src="../core/ibt.js?v=3.3"></script>
 <style>
-:root{--bg:#0e1113;--panel:#171b1f;--ink:#eef1f3;--mute:#8c979f;--line:#2b3238;--in:#ffe94d;--inInk:#16191c;--ok:#3ddc84;--bad:#ff5a5a;--acc:#3ddc84;--hl:#3a3520;--hov:#1e2328;
---trk:#1e2328;--st1:#3c4853;--st2:#4a5763;--stInk:#eef1f3;--save:#8a6420;--scb:#ffc53d;color-scheme:dark;
+:root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-theme="light"]{color-scheme:light;--bg:#eef0f2;--panel:#fff;--ink:#111518;--mute:#5d6870;--line:#d9dde1;--ok:#10964f;--bad:#d42a2a;--acc:#10964f;--hl:#fff6bf;--hov:#f5f6f7;--trk:#eceff1;--st1:#c9d1d7;--st2:#b6c0c8;--stInk:#16191c;--save:#f2c46b;--scb:#ffd23f}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1120px;margin:0 auto;padding:18px 16px 60px}
-h1{font-size:26px;margin:0}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+main{max-width:1400px;margin:0 auto;padding:14px max(2vw,16px) 60px}
 .sub{color:var(--mute);margin:2px 0 0;font-size:14px}
-.btns{display:flex;gap:6px;flex-wrap:wrap}
-button.link{font:inherit;font-size:13px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:4px;padding:4px 10px;cursor:pointer}
-.trkbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:0 0 10px}
+button.link,a.link{font:inherit;font-size:14px;background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
+.trkbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 10px}
 .trkbar label{font-weight:600}
 .trkbar select{width:auto;max-width:100%;text-align:left}
 .trkbar .note{flex:1 1 100%;margin:0}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}
-.chip{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 11px;min-width:0}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
 .chip span{display:block;font-size:12px;color:var(--mute)}
-.chip b{font-size:16px}
+.chip b{font:600 20px/1.15 "Barlow Condensed",sans-serif}
 .chip.w2{grid-column:span 2}
 .tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
-.tabs button{font:inherit;padding:7px 16px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);cursor:pointer}
+.tabs button{font:inherit;font-weight:600;padding:9px 18px;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
 .tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600}
-.brand{font:700 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;margin:0}.brand b{color:var(--acc)}
-.navl{font-size:13px;border:1px solid var(--line);color:var(--ink);border-radius:4px;padding:4px 10px;text-decoration:none}
 button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start}
-section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
 section.wide{grid-column:1/-1}
 section.rec{border-left:4px solid var(--ok)}
-h2{font-size:16px;margin:0 0 10px;border-left:4px solid var(--acc);padding-left:8px}
+h2{font-size:20px;margin:0 0 10px}
 section.rec h2{border:0;padding:0}
 h3{font-size:14px;margin:14px 0 6px;color:var(--mute);font-weight:600}
 .r{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -48,8 +41,8 @@ h3{font-size:14px;margin:14px 0 6px;color:var(--mute);font-weight:600}
 .r label,.r .k{flex:1;min-width:0}
 .u{color:var(--mute);min-width:52px;font-size:13px}
 .v{font-weight:600;text-align:right;flex:0 1 auto;max-width:60%}
-input,select{font:inherit;width:84px;padding:3px 6px;border:1px solid var(--line);border-radius:3px;text-align:right;background:var(--panel);color:var(--ink)}
-input.in,select.in{background:var(--in);color:var(--inInk);border-color:#b9a800}
+input,select{font:inherit;width:84px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;text-align:right;background:var(--panel2);color:var(--ink);min-height:34px}
+input.in,select.in{background:var(--panel2);color:var(--ink);border-color:var(--line);box-shadow:inset 3px 0 0 var(--warn);font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;font-size:16px}
 input.w{width:110px}
 input.drv{text-align:left;width:170px}
 .dim{opacity:.45}
@@ -150,14 +143,19 @@ ul.plain{margin:6px 0;padding-left:18px}
 </style>
 </head>
 <body>
+<header class="top">
+  <div><div class="brand">SORSA <b>PLANNER</b></div><span class="rname" id="rname"></span></div>
+  <span class="sp"></span>
+  <a class="ghost lnk" id="lnkPw" href="../" target="_blank" rel="noopener">Sorsa Pitwall</a>
+  <a class="ghost lnk" id="lnkCo" href="../coach/" target="_blank" rel="noopener">Sorsa Coach</a>
+  <button class="ghost" id="setdef" type="button">Tallenna oletusarvoiksi</button>
+  <button class="ghost" id="reset" type="button">Palauta oletusarvot</button>
+</header>
 <main>
-<div class="top">
-<div><h1 class="brand">SORSA <b>PLANNER</b></h1><p class="sub">Endurance-kisan taktiikat iRacingiin. Keltaiset kentät ovat syötettäviä, arvot tallentuvat tähän selaimeen.</p></div>
-<div class="btns"><a class="navl" id="lnkPw" href="../" target="_blank" rel="noopener">Sorsa Pitwall</a><a class="navl" id="lnkCo" href="../coach/" target="_blank" rel="noopener">Sorsa Coach</a><button class="link" id="setdef" type="button">Tallenna nykyiset oletusarvoiksi</button><button class="link" id="reset" type="button">Palauta oletusarvot</button></div>
-</div>
+<p class="sub" style="margin:0 0 10px">Endurance-kisan taktiikat iRacingiin. Syötettävät kentät on merkitty keltaisella reunalla, ja arvot tallentuvat tähän selaimeen.</p>
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
-<div class="ibtbar" id="ibtBar"><label class="navl" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
-<style>.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .navl{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:4px 10px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
+<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
+<style>.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>
 <nav class="tabs" id="tabs"><button data-t="perus">Lähtötiedot</button><button data-t="renkaat">Renkaat ja ajo</button><button data-t="taktiikka">Taktiikka</button><button data-t="kisa">Kisa</button><button data-t="testi">Testiajo</button></nav>
@@ -949,6 +947,7 @@ async function libLoad(){if(!(window.Sorsa&&Sorsa.KEY))return;try{LIB=await Sors
   $("libSel").innerHTML='<option value="">Tiimin kirjasto…</option>'+ks.map(k=>`<option value="${esc(k)}">${esc(LIB[k].name||k)}</option>`).join("")}
 $("libSel").onchange=e=>{const p=LIB[e.target.value];if(p){useVals(p.v||{},p.note||p.name);e.target.value=""}};
 libLoad();
+if(window.Sorsa&&Sorsa.KEY)Sorsa.get("config/name").then(n=>{if(n)$("rname").textContent=n}).catch(()=>{});
 let t0="perus";try{t0=localStorage.getItem(KEY+"-tab")||"perus"}catch(e){}showTab(TABS.includes(t0)?t0:"perus");
 </script>
 </body>

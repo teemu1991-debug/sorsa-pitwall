@@ -86,9 +86,17 @@
   function trackMap(st, cb) {
     const tid = st && st.session && st.session.tid, m = tid != null && st.trackmap && st.trackmap[tid];
     if (m && Array.isArray(m.pts) && m.pts.length === 1000) return m;
-    const id = tid == null ? 166 : tid;
+    // vanha Bridge (ei TrackID:tä): valmis kartta vain, jos radan nimi täsmää
+    const id = tid != null ? tid : /okayama/i.test(st && st.session && st.session.track_name || '') ? 166 : null;
+    if (id == null) return null;
     if (!(id in _maps)) { _maps[id] = null; fetch(ROOT + 'core/tracks/' + id + '.json').then(r => r.ok ? r.json() : null).then(j => { _maps[id] = j; if (j && cb) cb() }).catch(() => {}) }
     return _maps[id];
+  }
+  /* Ajosuunta kartasta: SVG:n y kasvaa alaspäin, joten positiivinen pinta-ala = myötäpäivään. */
+  function trackDir(M) {
+    const p = M && M.pts; if (!p || p.length < 3) return '';
+    let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1] }
+    return a > 0 ? 'myötäpäivään' : 'vastapäivään';
   }
   /* Ero kahden kenttärivin välillä: {t: sekunnit} tai {l: kierrokset}. a edellä, b takana. */
   function gap(a, b) {
@@ -154,5 +162,5 @@
   const PUBLIC = /\.github\.io$/.test(location.hostname) ? ROOT : HOME;
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
 
-  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, trackMap, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT, HOME: PUBLIC };
+  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT, HOME: PUBLIC };
 })();

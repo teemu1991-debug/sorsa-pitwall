@@ -833,10 +833,11 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
         "cornerReadings": tr.corner_readings,
     }
     # Sorsa Planner verkossa: ajavan koneen koko live-data kisan p-osaan 5 s välein
-    if pusher is not None and src.get("IsOnTrack", False) and not src.get("IsSpectator", False) and pusher.due("live", 5):
+    # 10 s välein ja vain viimeiset kierrokset: jokainen avoin Planner lataa tämän, joten pidetään pienenä (Firebasen siirtokiintiö)
+    if pusher is not None and src.get("IsOnTrack", False) and not src.get("IsSpectator", False) and pusher.due("live", 10):
         cn = next((str(d.get("CarNumber")) for d in drv.get("Drivers") or [] if d.get("CarIdx") == idx), None)
         if cn:
-            pusher.put(f"live/{cn}", {**out, "ts": time.time()})
+            pusher.put(f"live/{cn}", {**out, "laps": (out.get("laps") or [])[-10:], "ts": time.time()})
     return out
 
 
