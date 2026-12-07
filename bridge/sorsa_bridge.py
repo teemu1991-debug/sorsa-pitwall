@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v1.8): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v1.9): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -278,20 +278,38 @@ class Field:
     def reset(self):
         self.pits, self.inpit, self.exit_lap, self.lastlaps, self.prev_last = {}, {}, {}, {}, {}
         self.prev_stint, self.lap_pit, self.pit_laps, self.prev_lc, self.clean = {}, {}, {}, {}, {}
+        self.laptimes, self.pit_t0, self.stall_t0, self.stall_s, self.pending, self.stops = {}, {}, {}, {}, {}, []
 
     def step(self, src):
         onpit = src.get("CarIdxOnPitRoad") or []
         laps = src.get("CarIdxLapCompleted") or []
         last = src.get("CarIdxLastLapTime") or []
+        surf = src.get("CarIdxTrackSurface") or []
+        st = src.get("SessionTime") or 0.0
         for i in range(min(len(onpit), len(laps))):
             if laps[i] is None or laps[i] < 0:
                 continue
             p = bool(onpit[i])
+            if i in self.pit_t0 and st < self.pit_t0[i]:      # SessionTime hyppäsi (uudelleenkäynnistys)
+                self.pit_t0.pop(i, None); self.stall_t0.pop(i, None)
             if p and not self.inpit.get(i):
                 self.pits[i] = self.pits.get(i, 0) + 1
                 self.prev_stint[i] = laps[i] - self.exit_lap.get(i, 0)
+                self.pit_t0[i], self.stall_s[i] = st, 0.0
+            # pysähdysaika ruudussa (TrackSurface 1 = InPitStall)
+            ins = i < len(surf) and surf[i] == 1
+            if ins and i not in self.stall_t0:
+                self.stall_t0[i] = st
+            elif not ins and i in self.stall_t0:
+                self.stall_s[i] = self.stall_s.get(i, 0.0) + st - self.stall_t0.pop(i)
             if not p and self.inpit.get(i):
                 self.exit_lap[i] = laps[i]
+                if i in self.pit_t0 and st - self.pit_t0[i] > 0 and self.stall_s.get(i, 0.0) >= 0:
+                    # pit lane loss lasketaan, kun sisään- ja ulosajokierros ovat valmiit
+                    cl = self.clean.get(i, [])
+                    self.pending[i] = {"lap": self.prev_lc.get(i, laps[i]), "pitroad": round(st - self.pit_t0.pop(i), 1),
+                                       "stall": round(self.stall_s.get(i, 0.0), 1), "ref": sum(cl[-3:]) / len(cl[-3:]) if cl else None,
+                                       "entry_lap": laps[i]}
             self.inpit[i] = p
             # merkitään kierrokset, joilla auto kävi varikolla (ei mukaan keskiarvoon)
             if laps[i] != self.prev_lc.get(i):
@@ -305,6 +323,23 @@ class Field:
                 self.lap_pit[i] = True
             if i < len(last) and last[i] and last[i] > 0 and last[i] != self.prev_last.get(i):
                 self.prev_last[i] = last[i]
+                lt_ = self.laptimes.setdefault(i, {})
+                lt_[laps[i]] = last[i]
+                if len(lt_) > 30:
+                    lt_.pop(min(lt_))
+                pd = self.pending.get(i)
+                if pd:
+                    a, b = lt_.get(pd["entry_lap"]), lt_.get(pd["entry_lap"] + 1)
+                    if a is None and pd["entry_lap"] - 1 in lt_ and laps[i] >= pd["entry_lap"] + 1:
+                        a, b = lt_.get(pd["entry_lap"] - 1), lt_.get(pd["entry_lap"])
+                    if a and b and pd["ref"]:
+                        loss = a + b - 2 * pd["ref"] - pd["stall"]
+                        self.stops.append({"idx": i, "lap": pd["entry_lap"], "pitroad": pd["pitroad"], "stall": pd["stall"],
+                                           "loss": round(loss, 1) if 5 < loss < 200 else None})
+                        del self.pending[i]
+                    elif laps[i] > pd["entry_lap"] + 2:
+                        self.stops.append({"idx": i, "lap": pd["entry_lap"], "pitroad": pd["pitroad"], "stall": pd["stall"], "loss": None})
+                        del self.pending[i]
                 self.lastlaps.setdefault(i, []).append(round(last[i], 3))
                 self.lastlaps[i] = self.lastlaps[i][-10:]
                 if not self.pit_laps.get(i, {}).get(laps[i], False) and not p:
@@ -397,7 +432,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "1.8"
+VERSION = "1.9"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -850,6 +885,12 @@ class Pusher:
             r["pos"] = k + 1
         if rows and self.due("field", self.field_s):
             self.put("field", {"ts": now, "rows": rows})
+        if field.stops:
+            nums = {d.get("CarIdx"): str(d.get("CarNumber")) for d in drivers}
+            for sp in field.stops:
+                if sp["idx"] in nums:
+                    self.put(f"stops/{nums[sp['idx']]}/l{sp['lap']}", {**{k: v for k, v in sp.items() if k != "idx"}, "tod": src.get("SessionTimeOfDay"), "ts": now})
+            field.stops = []
         if rows and self.due("pos", self.pos_s):      # ratakartta
             self.put("pos", {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]})
         st_ = src.get("SessionTime") or 0
@@ -870,7 +911,7 @@ class Pusher:
             num0 = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
             if self.sess is not None and num0:
                 # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
-                for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}"):
+                for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", "stops"):
                     self.put(path, None)
                 log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
             self.sess, self.stint, self.stall, self.sent_lap = sess, None, False, None
@@ -879,7 +920,8 @@ class Pusher:
             l = tr.laps[-1]
             num = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
             if num:
-                self.put(f"laps/{num}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"]})
+                self.put(f"laps/{num}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"],
+                                                   "tod": src.get("SessionTimeOfDay"), "tt": src.get("TrackTempCrew")})
             self.sent_lap = l["n"]
         if not self.due("car", 2):
             return
