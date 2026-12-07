@@ -17,7 +17,8 @@ button,select,input{font:inherit;color:inherit}
 </style></head><body>
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}.brand b{color:var(--acc)}.rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
+.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}.brand b{color:var(--acc)}.stype{font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;padding:6px 10px;border-radius:5px;background:var(--warn);color:#111;text-transform:uppercase}.stype.race{background:var(--ok)}
+.rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
 .clock{font:700 34px/1 "Barlow Condensed",sans-serif}
 .stat{display:flex;flex-direction:column;line-height:1.1}.stat span{font-size:12px;color:var(--mute)}
 .top .sp{flex:1}
@@ -33,7 +34,7 @@ button,select,input{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 <header class="top">
-<div class="brand">SORSA <b>COACH</b><span class="rname" id="rname"></span></div>
+<div class="brand">SORSA <b>COACH</b><span class="rname" id="rname"></span></div><span class="stype" id="stype" hidden></span>
 <div class="stat"><span>Kisa-aika</span><strong class="clock num" id="clock">--:--:--</strong></div>
 <div class="seg" id="carsel" role="group" aria-label="Tiimin auto"></div>
 <label class="stat">Vertailuauto<select id="rival" class="sel"></select></label>
@@ -82,7 +83,7 @@ td.best{color:var(--good);font-weight:600}
 .duo2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}@media(max-width:760px){.duo2{grid-template-columns:1fr}}.ana h3{font-size:17px;margin:8px 0 4px}
 .key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:4px 0 8px}</style>
 <main class="wrap ana" id="vana" hidden>
-<section><h2>Tiimin kuskit</h2><p class="note">Kaikki kierrokset paitsi pittikierrokset ja kierros 1, kisan alusta valittuun hetkeen asti. Optimal = kuskin parhaat osuudet yhdistettynä.</p><div class="scroll"><table id="drv"></table></div></section>
+<section><h2>Tiimin kuskit</h2><p class="note">Kaikki kierrokset paitsi pittikierrokset ja kierros 1, kisan alusta valittuun hetkeen asti. Optimal = kuskin parhaat osuudet yhdistettynä.</p><label id="pracBox" hidden style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 10px"><input type="checkbox" id="incPrac" style="width:20px;height:20px"> Ota mukaan Practice- ja Qualify-kierrokset (kuskitaulukot ja osuusajat)</label><div class="scroll"><table id="drv"></table></div></section>
 <section><h2>Osuusajat, mediaani</h2><p class="note">Vihreä = tiimin paras kyseisellä osuudella. T1–T9 ovat jarrutusalueita (oma numerointi, ei radan virallinen).</p><div class="scroll"><table id="sec"></table></div></section>
 <section><h2>Missä aika menee tiimin parhaaseen</h2><div class="chips" id="dsel" role="group" aria-label="Kuski"></div><div id="gap"></div></section>
 <section><h2 id="cmph">Vertailu</h2><p class="note" id="cmpsum"></p><div class="duo2"><div><h3>Stinteittäin (molemmilla puhdas kierros)</h3><div class="scroll"><table id="cmpst"></table></div></div><div><h3>Pitit (aikahäviö: sisään- ja ulostulokierros miinus 2 × normaali kierros)</h3><div class="scroll"><table id="cmppit"></table></div></div></div><h3 style="margin-top:14px">Osuudet, mediaanien ero (positiivinen = hitaampi)</h3><div id="cmpsec"></div></section>
@@ -110,17 +111,22 @@ const label=c=>{const x=D.cars[c];if(!x)return '#'+c;const l=upto(c).at(-1);retu
 function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
  for(const[num,c]of Object.entries(J.cars))D.cars[num]={team:c.team,pos:c.pos,laps:c.laps.map(r=>{const o={};F.forEach((k,i)=>o[k]=r[i]);o.d=c.drivers[o.d]||c.drivers[0];return o})};
  car=J.team[0];rival=J.rival;$('rname').textContent='Clicra Endurance · Okayama';init()}
-const S={sec:{},secu:{},field:null,cfg:null,drivers:{}};
+const S={sec:{},secu:{},secsess:{},session:null,field:null,cfg:null,drivers:{},drivershist:{}};let incPrac=false;
 function apply(obj,ev){const p=ev.path.split('/').filter(Boolean);let o={root:obj},k='root';for(const s of p){o[k]??={};o=o[k];k=s}
  if(ev.type=='put'){if(ev.data===null)delete o[k];else o[k]=ev.data}else{o[k]??={};Object.assign(o[k],ev.data)}return o.root??obj}
 function stream(path,key){const es=new EventSource(`${DB}/t/${KEY}/${path}.json`);
  const on=t=>e=>{const v=JSON.parse(e.data);if(!v)return;S[key]=apply(S[key]??{},{type:t,path:v.path,data:v.data});$('liveDot').classList.add('on');$('liveTxt').textContent='Yhteys päällä';rebuild()};
  es.addEventListener('put',on('put'));es.addEventListener('patch',on('patch'));es.onerror=()=>{$('liveDot').classList.remove('on');$('liveTxt').textContent='Yhteys katkesi, yritetään uudelleen'}}
-function driverAt(num,n,d){const sw=S.drivers?.[num]?.swaps;if(!sw)return d;const a=(Array.isArray(sw)?sw:Object.values(sw)).filter(Boolean).filter(s=>(s.lap??0)<=n).sort((x,y)=>x.lap-y.lap);return a.length?a.at(-1).name:d}
+function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;if(!sw)return d;const a=(Array.isArray(sw)?sw:Object.values(sw)).filter(Boolean).filter(s=>(s.lap??0)<=n).sort((x,y)=>x.lap-y.lap);return a.length?a.at(-1).name:d}
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
- const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{}};
- for(const[num,L]of Object.entries(S.sec||{})){const r=rows.find(x=>x.num==num);const own=team.includes(num);
-  const laps=Object.values(L||{}).filter(Boolean).map(x=>({n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?x.s:null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[num]?.['l'+x.n],d:own?driverAt(num,x.n,x.d):x.d})).sort((a,b)=>a.n-b.n);
+ const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};
+ const sns=Object.keys(S.sec||{}).map(Number).sort((a,b)=>a-b),cur=S.session?.sn??sns.at(-1);
+ const conv=(num,x,sn,hist)=>({n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?x.s:null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[sn]?.[num]?.['l'+x.n],d:team.includes(num)?driverAt(num,x.n,x.d,hist):x.d,sn});
+ for(const sn of sns){if(sn==cur)continue;const ty=S.secsess?.[sn]?.type||'';if(/race/i.test(ty))continue;
+  for(const num of team){const L=S.sec[sn]?.[num];if(L)(D.extra[num]??=[]).push(...Object.values(L).filter(Boolean).map(x=>({...conv(num,x,sn,S.drivershist?.[sn]),ty})))}}
+ $('stype').hidden=!S.session?.type;$('stype').textContent=S.session?.type||'';$('stype').classList.toggle('race',/race/i.test(S.session?.type||''));
+ for(const[num,L]of Object.entries(S.sec?.[cur]||{})){const r=rows.find(x=>x.num==num);
+  const laps=Object.values(L||{}).filter(Boolean).map(x=>conv(num,x,cur)).sort((a,b)=>a.n-b.n);
   const us=laps.filter(l=>clean(l)&&l.u).map(l=>l.u);const base=us.length>=5?med(us):null;
   if(base)laps.forEach(l=>{if(l.u)l.us=l.u/base});
   D.cars[num]={team:r?.team||'#'+num,pos:r?.pos,laps};D.tend=Math.max(D.tend,...laps.map(l=>l.te))}
@@ -128,17 +134,17 @@ let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  T=D.tend;if(!car||!D.cars[car])car=D.team.find(c=>D.cars[c])||null;
  if(!rival||!D.cars[rival]){const me=rows.find(x=>x.num==car),ahead=me&&rows.filter(x=>x.cls==me.cls&&x.pos<me.pos).sort((a,b)=>b.pos-a.pos)[0];rival=ahead?.num||Object.keys(D.cars).find(c=>c!=car)||null}
  $('rname').textContent=S.cfg?.name||'';init()},300)}
-function init(){DRV=[...new Set(D.team.flatMap(c=>(D.cars[c]?.laps||[]).map(l=>l.d)))];
+function init(){DRV=[...new Set(D.team.flatMap(c=>[...(D.cars[c]?.laps||[]),...(D.extra?.[c]||[])].map(l=>l.d)))];
  $('carsel').innerHTML=D.team.filter(c=>D.cars[c]).map(c=>`<button data-c="${esc(c)}">#${esc(c)}</button>`).join('');
  const opts=Object.keys(D.cars).sort((a,b)=>(D.cars[a].pos||99)-(D.cars[b].pos||99));
  $('rival').innerHTML=opts.map(c=>`<option value="${esc(c)}">${D.cars[c].pos?'P'+D.cars[c].pos+' ':''}#${esc(c)} ${esc(D.cars[c].team)}</option>`).join('');
  $('tsl').max=Math.floor(D.tend);draw()}
 
 /* ---------- laskenta ---------- */
-function teamStats(){const S2={};for(const c of D.team)for(const l of upto(c)){if(!clean(l))continue;(S2[l.d]??={d:l.d,car:c,laps:[]}).laps.push(l)}
+function teamStats(ex){const S2={};for(const c of D.team)for(const l of [...upto(c),...(ex?D.extra?.[c]||[]:[])]){if(!clean(l))continue;(S2[l.d]??={d:l.d,car:c,laps:[]}).laps.push(l)}
  for(const s of Object.values(S2)){s.lt=s.laps.map(l=>l.lt);s.ka=mean(s.lt);s.md=med(s.lt);s.best=Math.min(...s.lt);s.sd=Math.sqrt(mean(s.lt.map(v=>(v-s.ka)**2)));
   s.sm=[...Array(NS())].map((_,k)=>med(s.laps.map(l=>l.seg[k])));s.opt=[...Array(NS())].reduce((a,_,k)=>a+Math.min(...s.laps.map(l=>l.seg[k])),0);
-  let b5=Infinity;for(let i=4;i<s.laps.length;i++){const w=s.laps.slice(i-4,i+1);if(w[4].n-w[0].n==4)b5=Math.min(b5,mean(w.map(l=>l.lt)))}s.b5=b5}
+  let b5=Infinity;for(let i=4;i<s.laps.length;i++){const w=s.laps.slice(i-4,i+1);if(w[4].n-w[0].n==4&&w[0].sn==w[4].sn)b5=Math.min(b5,mean(w.map(l=>l.lt)))}s.b5=b5}
  return S2}
 function refSec(S2){return [...Array(NS())].map((_,k)=>{let b=null;for(const s of Object.values(S2))if(s.laps.length>=3&&(!b||s.sm[k]<b.v))b={v:s.sm[k],d:s.d};return b})}
 function stops(c){const L=upto(c),out=[];for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1];if(a.pit&&b.pit&&a.n>1&&b.n==a.n+1){
@@ -231,7 +237,8 @@ function draw(){
  for(const b of $('spd').children)b.setAttribute('aria-pressed',+b.dataset.v==speed);
  if(rival)$('rival').value=rival;
  $('vlive').hidden=view!='live';$('vana').hidden=view=='live';$('tl').setAttribute('aria-pressed',view=='live');$('ta').setAttribute('aria-pressed',view!='live');
- if(!car)return;const S2=teamStats();if(view=='live')live(S2);else ana(S2)}
+ if(!car)return;const hasEx=Object.values(D.extra||{}).some(a=>a.length);$('pracBox').hidden=!hasEx;
+ if(view=='live')live(teamStats(false));else ana(teamStats(incPrac&&hasEx))}
 
 /* ---------- ohjaimet ---------- */
 $('spd').innerHTML=[30,60,240].map(v=>`<button data-v="${v}">${v}×</button>`).join('');
@@ -241,10 +248,11 @@ $('spd').onclick=e=>{const b=e.target.closest('button');if(b){speed=+b.dataset.v
 $('play').onclick=()=>{playing=!playing;draw()};
 $('tsl').oninput=e=>{T=+e.target.value;draw()};
 $('dsel').onclick=e=>{const b=e.target.closest('button');if(b){dsel=b.dataset.d;draw()}};
+$('incPrac').onchange=e=>{incPrac=e.target.checked;draw()};
 $('tl').onclick=()=>{view='live';draw()};$('ta').onclick=()=>{view='ana';draw()};
 const ro=new ResizeObserver(()=>draw());ro.observe(document.body);
 if(KEY){$('pb').hidden=true;$('pb').style.display='none';$('liveBox').hidden=false;$('demo').hidden=true;
- stream('sec','sec');stream('secu','secu');stream('field','field');stream('config','cfg');stream('drivers','drivers');
+ stream('sec','sec');stream('secu','secu');stream('secsess','secsess');stream('session','session');stream('drivershist','drivershist');stream('field','field');stream('config','cfg');stream('drivers','drivers');
  setInterval(()=>{if(D.tend)draw()},5000)}
 else{setInterval(()=>{if(!playing||!D.tend)return;T=Math.min(D.tend,T+speed*0.25);if(T>=D.tend)playing=false;draw()},250);
  fetch('okayama_demo.json').then(r=>r.json()).then(fromDemo).catch(e=>{$('say').textContent='Demodatan lataus epäonnistui.'})}

@@ -28,6 +28,7 @@ button{font:inherit;cursor:pointer}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
 .brand b{color:var(--acc)}
+.stype{font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;padding:6px 10px;border-radius:5px;background:var(--warn);color:#111;text-transform:uppercase}.stype.race{background:var(--ok)}
 .rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
 .clock{font:700 34px/1 "Barlow Condensed",sans-serif}
 .stat{display:flex;flex-direction:column;line-height:1.1}
@@ -42,7 +43,8 @@ button{font:inherit;cursor:pointer}
 </style>
 <header class="top">
   <div class="brand">SORSA <b>PITWALL</b><span class="rname" id="rname"></span></div>
-  <div class="stat"><span>Kisaa jäljellä</span><strong class="clock" id="remain">--:--:--</strong></div>
+  <span class="stype" id="stype" hidden></span>
+  <div class="stat"><span id="remainLbl">Kisaa jäljellä</span><strong class="clock" id="remain">--:--:--</strong></div>
   <div class="stat"><span>Kellonaika radalla</span><strong id="tod">--:--</strong></div>
   <div class="stat"><span>Ilma / rata</span><strong id="temps">-- / --</strong></div>
   <div class="stat"><span>Sää</span><strong id="sky">--</strong></div>
@@ -607,6 +609,7 @@ function rivals(num){
 let FCLOW={};
 function renderAlerts(){
   const out=[],now=Date.now()/1000;
+  if(!isRace())out.push([1,'info',`${S.session.type}: pitit, kierrokset ja kuskinvaihdot nollautuvat, kun Race alkaa. Standings parhaan kierroksen mukaan.`]);
   Object.keys(S.config?.cars||{}).forEach(num=>{
     const c=S.cars[num]||{},r=rotation(num);
     if(c.ts&&now-c.ts>30)out.push([1,'warn',`#${num}: ei dataa rigiltä ${Math.round((now-c.ts)/60)} min`]);
@@ -712,10 +715,13 @@ function renderPits(){
 }
 
 /* ---------- piirto ---------- */
+function bestPos(num){if(isRace())return null;const R=(S.field?.rows||[]).filter(r=>r.best).sort((a,b)=>a.best-b.best),me=R.find(r=>String(r.num)===String(num));if(!me)return null;return{o:R.indexOf(me)+1,c:R.filter(r=>r.cls===me.cls).indexOf(me)+1}}
+function isRace(){const t=S.session?.type;return !t||/race/i.test(t)}
 function render(){
   $('rname').textContent=S.config?.name||'';
   const ss=S.session||{}, now=Date.now()/1000;
   $('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN);
+  const race=isRace();$('stype').hidden=!ss.type;$('stype').textContent=ss.type||'';$('stype').classList.toggle('race',race);$('remainLbl').textContent=race?'Kisaa jäljellä':`${ss.type} jäljellä`;
   $('tod').textContent=ss.tod!=null?fmtHMS((ss.tod+(now-(ss.ts||now)))%86400).slice(0,-3):'--:--';
   $('temps').textContent=ss.air!=null?`${ss.air.toFixed(1)} / ${ss.track.toFixed(1)} °C`:'-- / --';
   $('sky').textContent=ss.sky||'--';
@@ -725,7 +731,7 @@ function render(){
   if(vis('field'))renderField();if(vis('map'))renderMap();if(vis('fc')||vis('dw'))renderWear();if(vis('laps'))renderLaps();if(vis('pits'))renderPits();renderPlan();renderAlerts();
 }
 function carCard(num,now){
-  const c=S.cars[num]||{}, cfg=S.config.cars[num], r=rotation(num);
+  const c=S.cars[num]||{}, cfg=S.config.cars[num], r=rotation(num), bp=bestPos(num);
   const fplU=c.fpl||c.fplEst,lapsFuel=fplU>0&&c.fuel!=null?c.fuel/fplU:null, age=c.ts?now-c.ts:Infinity;
   const fuelCls=lapsFuel==null?'':lapsFuel<1.5?'bad':lapsFuel<2.5?'warn':'';
   const consLeft=r.lc-r.cons, totLeft=r.lt-(r.tot[r.cur]||0), left=Math.min(consLeft,totLeft);
@@ -739,7 +745,7 @@ function carCard(num,now){
   const tt=c.tyres||{}, bar=(v,max)=>{const p=isFinite(max)?Math.min(100,v/max*100):0;return`<div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div>`};
   return`<article class="car ${mc==='bad'?'alert':mc==='warn'?'warn':''}">
   <div class="chd"><span class="num">#${esc(num)}</span><div><div class="crew">${esc(cfg.crew)}</div><span class="cls">${esc(cfg.cls)}</span></div>
-   <div class="posbox"><span class="n">P${esc(c.cpos??'–')}</span><small>luokassa · P${esc(c.pos??'–')} yht.</small></div></div>
+   <div class="posbox"><span class="n">P${esc(bp?bp.c:(c.cpos??'–'))}</span><small>luokassa · P${esc(bp?bp.o:(c.pos??'–'))} yht.</small></div></div>
   <div class="big">
    <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':lapsFuel.toFixed(1)}</span><small>krs · ${c.fuel!=null?c.fuel.toFixed(1)+' l':'–'} · ${c.fpl?c.fpl.toFixed(2)+' l/krs':''}</small></div>
    <div class="kpi"><span>Stint</span><span class="n">${c.stint??'–'}</span><small>krs · pits ${c.pits??'–'}${c.prevStint!=null?' · prev stint '+c.prevStint:''}</small></div>
@@ -782,11 +788,14 @@ function renderField(){
   const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
   const classes=['Kaikki',...[...new Set(rows.map(r=>r.cls))]];
   $('clsTabs').innerHTML=classes.map(c=>`<button aria-pressed="${c===cls}" data-cls="${esc(c)}">${esc(c)}</button>`).join('');
-  let list=cls==='Kaikki'?rows:rows.filter(r=>r.cls===cls);
-  const byCls={};rows.forEach(r=>(byCls[r.cls]=byCls[r.cls]||[]).push(r));
+  const race=isRace(),rs=race?rows:[...rows].sort((a,b)=>(a.best||1e9)-(b.best||1e9));
+  if(!race)rs.forEach((r,i)=>r.pos=i+1);
+  let list=cls==='Kaikki'?rs:rs.filter(r=>r.cls===cls);
+  const byCls={};rs.forEach(r=>(byCls[r.cls]=byCls[r.cls]||[]).push(r));
   const diff=(a,b)=>{if(!a||!b)return null;const dl=a.laps-b.laps;if(a.f2!=null&&b.f2!=null&&Math.abs(a.prog-b.prog)<1)return{t:Math.max(0,b.f2-a.f2)};const L=a.avg3||a.last||500;return a.prog-b.prog>=1?{l:Math.floor(a.prog-b.prog)}:{t:(a.prog-b.prog)*L}};
-  const g=d=>!d?'':d.l!=null?`+${d.l} krs`:'+'+d.t.toFixed(1);
-  $('field').innerHTML=list.map((r,i)=>{const cl=byCls[r.cls],k=cl.indexOf(r),gap=k?diff(cl[0],r):null,int=k?diff(cl[k-1],r):null;
+  const g=d=>!d?'':d.b!=null?'+'+d.b.toFixed(3):d.l!=null?`+${d.l} krs`:'+'+d.t.toFixed(1);
+  const bd=(a,b)=>a?.best&&b?.best?{b:b.best-a.best}:null;
+  $('field').innerHTML=list.map((r,i)=>{const cl=byCls[r.cls],k=cl.indexOf(r),gap=k?(race?diff(cl[0],r):bd(cl[0],r)):null,int=k?(race?diff(cl[k-1],r):bd(cl[k-1],r)):null;
     return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}<span class="mute" style="font-size:11px"> ${cls==='Kaikki'?'P'+(k+1):''}</span></td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${fmtLap(r.last)}</td><td>${fmtLap(r.avg3)}</td><td>${fmtLap(r.best)}</td><td>${r.pits??''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td>${pitIn(r)}</td><td class="l">${r.onPit?'<span class="pit">PIT</span>':''}</td></tr>`}).join('');
 }
 
@@ -840,7 +849,7 @@ $('newOk').onclick=async()=>{
   const keep=$('newKeep').checked,old=S.config||{},plan={};
   if(keep&&old.plan){Object.assign(plan,old.plan,{cars:{}});for(const[n,q]of Object.entries(old.plan.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}}
   const cfg={name:$('newName').value.trim(),cars:keep?(old.cars||{}):{},forecast:[],pitcal:$('newCal').checked?(old.pitcal||{}):{},plan};
-  const body={config:cfg};for(const k of ['drivers','pits','laps','stops','temps','sec','secu','secmeta','cars','field','pos','session'])body[k]=null;
+  const body={config:cfg};for(const k of ['drivers','drivershist','pits','laps','stops','temps','sec','secu','secsess','secmeta','cars','field','pos','session'])body[k]=null;
   if(KEY){$('newMsg').textContent='Tyhjennetään…';
     try{const r=await fetch(`${DB}/t/${KEY}.json`,{method:'PATCH',body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status)}
     catch(e){$('newMsg').textContent='Tyhjennys epäonnistui ('+e.message+'). Mitään ei muutettu.';return}}

@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v2.0): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v2.1): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -432,7 +432,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "2.0"
+VERSION = "2.1"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -982,19 +982,25 @@ class Pusher:
             return None
 
     def sectors(self, src, info, sn, drivers):
-        """Osuusajat: sec/{numero}/l{kierros} kaikille autoille, secu/{numero}/l{kierros} ajavan auton understeer."""
+        """Osuusajat session mukaan: sec/{sessio}/{numero}/l{kierros} kaikille autoille ja
+        secu/{sessio}/{numero}/l{kierros} ajavan auton understeer. Practice ja Qualify säilyvät kuskivertailua varten;
+        tyhjennys vain, kun alkaa kokonaan uusi tapahtuma (SubSessionID)."""
         wk = info.get("WeekendInfo") or {}
         sess = (wk.get("SubSessionID"), wk.get("SessionID"), sn)
         tid, tl = wk.get("TrackID"), num(wk.get("TrackLength"))
         if sess != self.secsess:
             self.secsess = sess
             self.sec.reset(tid, tl * 1000 if tl else None)
-            meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID"), "sn": sn}
+            meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID")}
             old = self.get("secmeta")
-            if old != meta:      # uusi sessio: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista kisan dataa
+            if old != meta:      # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
                 self.put("sec", None)
                 self.put("secu", None)
+                self.put("secsess", None)
                 self.put("secmeta", meta)
+            ses = (info.get("SessionInfo") or {}).get("Sessions") or []
+            cur = ses[sn] if 0 <= sn < len(ses) else {}
+            self.put(f"secsess/{sn}", {"type": cur.get("SessionType"), "name": cur.get("SessionName")})
             if self.sec.bm:
                 self.put(f"track/{tid}", {"b": self.sec.bm, "src": "preset", "tl": self.sec.tl})
         s = self.sec
@@ -1010,11 +1016,11 @@ class Pusher:
         for carnum, rec, own in s.out:
             if not carnum:
                 continue
-            self.put(f"sec/{carnum}/l{rec['n']}", rec)
+            self.put(f"sec/{sn}/{carnum}/l{rec['n']}", rec)
             if own and driving:
                 u = s.own_lap(clean=not rec["pit"] and rec["tr"] < 0.1)
                 if u:
-                    self.put(f"secu/{carnum}/l{rec['n']}", u)
+                    self.put(f"secu/{sn}/{carnum}/l{rec['n']}", u)
         s.out = []
         if s.bm and not had and s.src == "auto":
             self.put(f"track/{tid}", {"b": s.bm, "src": "auto", "tl": s.tl})
@@ -1116,11 +1122,14 @@ class Pusher:
         if self.due("temps", 60):           # lämpötilahistoria minuutin välein
             self.put(f"temps/m{int(st_ // 60)}", {"tod": src.get("SessionTimeOfDay"), "track": src.get("TrackTempCrew"), "air": src.get("AirTemp"), "ts": now})
         if self.due("session", 10):
+            ses_ = (info.get("SessionInfo") or {}).get("Sessions") or []
+            scur = ses_[sn] if 0 <= sn < len(ses_) else {}
             remain = src.get("SessionTimeRemain")
             self.put("session", {"ts": now, "remain": remain if isinstance(remain, (int, float)) and 0 <= remain < 604000 else None,
                                  "tod": src.get("SessionTimeOfDay"), "air": src.get("AirTemp"), "track": src.get("TrackTempCrew"),
                                  "sky": {0: "Clear", 1: "Partly Cloudy", 2: "Mostly Cloudy", 3: "Overcast"}.get(src.get("Skies"), wk.get("TrackSkies")),
-                                 "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName")})
+                                 "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName"),
+                                 "sn": sn, "type": scur.get("SessionType"), "sname": scur.get("SessionName")})
         # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
         me = drv.get("DriverCarIdx")
         if src.get("IsSpectator", False) or me is None or not src.get("IsOnTrack", False):
@@ -1129,6 +1138,10 @@ class Pusher:
         if sess != self.sess:
             num0 = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
             if self.sess is not None and num0:
+                # kuskinvaihdot talteen session mukaan, jotta Sorsa Coach tietää Practicen kuskit myöhemmin
+                old = self.get(f"drivers/{num0}")
+                if old:
+                    self.put(f"drivershist/{self.sess[1]}/{num0}", old)
                 # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
                 for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", "stops"):
                     self.put(path, None)

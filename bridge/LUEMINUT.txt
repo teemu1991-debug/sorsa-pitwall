@@ -1,4 +1,4 @@
-SORSA BRIDGE v2.0 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
+SORSA BRIDGE v2.1 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -69,3 +69,10 @@ v2.0: osuusajat kaikille autoille Sorsa Coachiin
   ensimmäisestä puhtaasta kierroksesta ja jaetaan muille Bridgeille Firebasen kautta.
 - Sorsa Coach: https://teemu1991-debug.github.io/sorsa-pitwall/coach/#k=TIIMIN_AVAIN
   (sama avain kuin Pitwallissa).
+
+v2.1: sessiot
+- Pitwall näyttää session tyypin (Practice, Qualify, Race). Practicessa ja Qualifyssa standings
+  ja autokorttien sijoitus ovat parhaan kierroksen mukaan.
+- Osuusajat tallennetaan session mukaan. Practicen ja Qualifyn kierrokset säilyvät, ja Sorsa
+  Coachin kuskianalyysiin voi ottaa ne mukaan. Kuskinvaihdot tallentuvat session mukaan, jotta
+  Practicen kierrokset osuvat oikeille kuskeille.
