@@ -28,6 +28,7 @@ button{font:inherit;cursor:pointer}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
 .brand b{color:var(--acc)}
+.rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
 .clock{font:700 34px/1 "Barlow Condensed",sans-serif}
 .stat{display:flex;flex-direction:column;line-height:1.1}
 .stat span{font-size:12px;color:var(--mute)}
@@ -40,7 +41,7 @@ button{font:inherit;cursor:pointer}
 .demo{background:var(--warn);color:#111;font-size:13px;padding:6px max(2vw,16px);font-weight:600}
 </style>
 <header class="top">
-  <div class="brand">SORSA <b>PITWALL</b></div>
+  <div class="brand">SORSA <b>PITWALL</b><span class="rname" id="rname"></span></div>
   <div class="stat"><span>Kisaa jäljellä</span><strong class="clock" id="remain">--:--:--</strong></div>
   <div class="stat"><span>Kellonaika radalla</span><strong id="tod">--:--</strong></div>
   <div class="stat"><span>Ilma / rata</span><strong id="temps">-- / --</strong></div>
@@ -267,11 +268,22 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 <dialog id="cfg">
   <h2>Asetukset</h2>
   <p class="mute" style="margin:0;font-size:14px">Tallennetaan tiimin yhteisiin asetuksiin, joten muutos näkyy kaikilla näytöillä.</p>
+  <label class="mute" style="display:grid;gap:4px;font-size:13px;margin-top:8px">Kisan nimi<input id="cfgName" placeholder="esim. Rengas Turku 24h 2027" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></label>
   <div id="cfgCars"></div>
   <div class="cfgcar" style="margin-top:8px"><label>Tankkausnopeus (l/s)<input id="pcRate" inputmode="decimal" placeholder="2.0"></label><label>Aika per rengas (s)<input id="pcTt" inputmode="decimal" placeholder="5.5"></label><label>Pitin vakioaika (s)<input id="pcC" inputmode="decimal" placeholder="2"></label><label class="w" style="color:var(--mute)">Pittipäätelmän kalibrointi. Kun omista piteistä on kolme mittausta, arvot lasketaan niistä automaattisesti.</label></div>
   <label class="mute" style="display:grid;gap:4px;font-size:13px;margin-top:8px">Radan lämpöennuste (kilpailunjohdon ennuste, rivi per aika radan kellossa, esim. 14:00 32)
     <textarea id="cfgFc" rows="4" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea></label>
-  <div class="dlgb"><button class="ghost" id="cfgCancel">Peruuta</button><button class="swap" id="cfgSave">Tallenna</button></div>
+  <div class="dlgb"><button class="ghost" id="newBtn" style="margin-right:auto">Uusi kisa…</button><button class="ghost" id="cfgCancel">Peruuta</button><button class="swap" id="cfgSave">Tallenna</button></div>
+</dialog>
+
+<dialog id="newDlg">
+  <h2>Uusi kisa</h2>
+  <p class="mute" style="margin:0 0 10px;font-size:14px">Tyhjentää edellisen kisan datan kaikilta näytöiltä: kuskinvaihdot, stint planin käsimuutokset, pitit, kierrokset, osuusajat, lämpötilat ja kentän. Tyhjennystä ei voi perua. Avain ja linkit pysyvät samoina, joten Bridgeihin ei tarvitse koskea.</p>
+  <label class="mute" style="display:grid;gap:4px;font-size:13px">Kisan nimi<input id="newName" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></label>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="newKeep" checked style="width:20px;height:20px"> Säilytä autot, kuskilistat, kuskijärjestys ja spotterit</label>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:14px"><input type="checkbox" id="newCal" checked style="width:20px;height:20px"> Säilytä pittien kalibrointi</label>
+  <p class="mute" id="newMsg" style="font-size:13px;min-height:1.2em"></p>
+  <div class="dlgb"><button class="ghost" id="newCancel">Peruuta</button><button class="swap" id="newOk" style="background:var(--bad);color:#111">Tyhjennä ja aloita uusi kisa</button></div>
 </dialog>
 
 <dialog id="visDlg">
@@ -701,6 +713,7 @@ function renderPits(){
 
 /* ---------- piirto ---------- */
 function render(){
+  $('rname').textContent=S.config?.name||'';
   const ss=S.session||{}, now=Date.now()/1000;
   $('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN);
   $('tod').textContent=ss.tod!=null?fmtHMS((ss.tod+(now-(ss.ts||now)))%86400).slice(0,-3):'--:--';
@@ -803,6 +816,7 @@ $('swapOk').onclick=async()=>{
   if(KEY)await fetch(`${DB}/t/${KEY}/drivers/${swapCar}/swaps.json`,{method:'PUT',body:JSON.stringify(d.swaps)}).catch(()=>{});
 };
 $('cfgBtn').onclick=()=>{
+  $('cfgName').value=S.config?.name||'';
   const cars=S.config?.cars||{}, list=[...Object.entries(cars),['','']].slice(0,4);
   $('cfgCars').innerHTML=list.map(([num,c],i)=>`<div class="cfgcar" data-i="${i}"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew)}"></label><label>Luokka<select name="cls">${['Pro','Pro-Am','Rataketut','Aloittelijat'].map(x=>`<option ${x===c.cls?'selected':''}>${x}</option>`).join('')}</select></label><label>Tankki (l)<input name="tank" value="${esc(c.tank||100)}" inputmode="decimal"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label></div>`).join('');
   $('cfgFc').value=(S.config?.forecast||[]).map(r=>r.join(' ')).join('\n');
@@ -815,15 +829,30 @@ $('cfgSave').onclick=async()=>{
   const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&!isNaN(parseFloat(a[1].replace(',','.')))).map(a=>[a[0],parseFloat(a[1].replace(',','.'))]);
   const num_=id=>{const v=parseFloat($(id).value.replace(',','.'));return isNaN(v)?null:v};
   const pitcal={rate:num_('pcRate'),tt:num_('pcTt'),c:num_('pcC')};
-  S.config={...(S.config||{}),cars,forecast,pitcal};$('cfg').close();render();
+  S.config={...(S.config||{}),cars,forecast,pitcal,name:$('cfgName').value.trim()};$('cfg').close();render();
   if(KEY)await fetch(`${DB}/t/${KEY}/config.json`,{method:'PUT',body:JSON.stringify(S.config)}).catch(()=>{});
+};
+
+/* ---------- uusi kisa ---------- */
+$('newBtn').onclick=()=>{$('newName').value='';$('newMsg').textContent='';$('newDlg').showModal()};
+$('newCancel').onclick=()=>$('newDlg').close();
+$('newOk').onclick=async()=>{
+  const keep=$('newKeep').checked,old=S.config||{},plan={};
+  if(keep&&old.plan){Object.assign(plan,old.plan,{cars:{}});for(const[n,q]of Object.entries(old.plan.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}}
+  const cfg={name:$('newName').value.trim(),cars:keep?(old.cars||{}):{},forecast:[],pitcal:$('newCal').checked?(old.pitcal||{}):{},plan};
+  const body={config:cfg};for(const k of ['drivers','pits','laps','stops','temps','sec','secu','secmeta','cars','field','pos','session'])body[k]=null;
+  if(KEY){$('newMsg').textContent='Tyhjennetään…';
+    try{const r=await fetch(`${DB}/t/${KEY}.json`,{method:'PATCH',body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status)}
+    catch(e){$('newMsg').textContent='Tyhjennys epäonnistui ('+e.message+'). Mitään ei muutettu.';return}}
+  S={config:cfg,cars:{},field:null,session:null,drivers:{}};$('newDlg').close();$('cfg').close();render();
+  if(!cfg.cars||!Object.keys(cfg.cars).length)$('cfgBtn').click();
 };
 
 /* ---------- data ---------- */
 function setLive(on,txt){$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt}
 function apply(path,data,patch){
   const parts=path.split('/').filter(Boolean);
-  if(!parts.length){if(patch)Object.assign(S,data||{});else S={config:null,cars:{},field:null,session:null,drivers:{},...(data||{})};return}
+  if(!parts.length){if(patch)Object.assign(S,data||{});else S={config:null,cars:{},field:null,session:null,drivers:{},...(data||{})};for(const k of ['cars','drivers'])if(!S[k])S[k]={};return}
   let o=S;for(let i=0;i<parts.length-1;i++){o[parts[i]]=o[parts[i]]||{};o=o[parts[i]]}
   const k=parts[parts.length-1];if(patch&&o[k]&&typeof o[k]==='object')Object.assign(o[k],data);else o[k]=data;
 }

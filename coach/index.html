@@ -17,7 +17,7 @@ button,select,input{font:inherit;color:inherit}
 </style></head><body>
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}.brand b{color:var(--acc)}
+.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}.brand b{color:var(--acc)}.rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
 .clock{font:700 34px/1 "Barlow Condensed",sans-serif}
 .stat{display:flex;flex-direction:column;line-height:1.1}.stat span{font-size:12px;color:var(--mute)}
 .top .sp{flex:1}
@@ -33,7 +33,7 @@ button,select,input{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 <header class="top">
-<div class="brand">SORSA <b>COACH</b></div>
+<div class="brand">SORSA <b>COACH</b><span class="rname" id="rname"></span></div>
 <div class="stat"><span>Kisa-aika</span><strong class="clock num" id="clock">--:--:--</strong></div>
 <div class="seg" id="carsel" role="group" aria-label="Tiimin auto"></div>
 <label class="stat">Vertailuauto<select id="rival" class="sel"></select></label>
@@ -109,8 +109,8 @@ const label=c=>{const x=D.cars[c];if(!x)return '#'+c;const l=upto(c).at(-1);retu
 /* ---------- data: demo-tiedosto tai Firebase ---------- */
 function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
  for(const[num,c]of Object.entries(J.cars))D.cars[num]={team:c.team,pos:c.pos,laps:c.laps.map(r=>{const o={};F.forEach((k,i)=>o[k]=r[i]);o.d=c.drivers[o.d]||c.drivers[0];return o})};
- car=J.team[0];rival=J.rival;init()}
-const S={sec:{},secu:{},field:null,cars:null,drivers:{}};
+ car=J.team[0];rival=J.rival;$('rname').textContent='Clicra Endurance · Okayama';init()}
+const S={sec:{},secu:{},field:null,cfg:null,drivers:{}};
 function apply(obj,ev){const p=ev.path.split('/').filter(Boolean);let o={root:obj},k='root';for(const s of p){o[k]??={};o=o[k];k=s}
  if(ev.type=='put'){if(ev.data===null)delete o[k];else o[k]=ev.data}else{o[k]??={};Object.assign(o[k],ev.data)}return o.root??obj}
 function stream(path,key){const es=new EventSource(`${DB}/t/${KEY}/${path}.json`);
@@ -118,7 +118,7 @@ function stream(path,key){const es=new EventSource(`${DB}/t/${KEY}/${path}.json`
  es.addEventListener('put',on('put'));es.addEventListener('patch',on('patch'));es.onerror=()=>{$('liveDot').classList.remove('on');$('liveTxt').textContent='Yhteys katkesi, yritetään uudelleen'}}
 function driverAt(num,n,d){const sw=S.drivers?.[num]?.swaps;if(!sw)return d;const a=(Array.isArray(sw)?sw:Object.values(sw)).filter(Boolean).filter(s=>(s.lap??0)<=n).sort((x,y)=>x.lap-y.lap);return a.length?a.at(-1).name:d}
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
- const rows=S.field?.rows||[],team=Object.keys(S.cars||{});D={team:team.length?team:[],tend:0,cars:{}};
+ const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{}};
  for(const[num,L]of Object.entries(S.sec||{})){const r=rows.find(x=>x.num==num);const own=team.includes(num);
   const laps=Object.values(L||{}).filter(Boolean).map(x=>({n:x.n,te:x.te,lt:x.lt,seg:x.s&&x.s.length?x.s:null,pit:x.pit?1:0,tr:x.tr||0,u:S.secu?.[num]?.['l'+x.n],d:own?driverAt(num,x.n,x.d):x.d})).sort((a,b)=>a.n-b.n);
   const us=laps.filter(l=>clean(l)&&l.u).map(l=>l.u);const base=us.length>=5?med(us):null;
@@ -127,7 +127,7 @@ let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  if(!D.team.length)D.team=Object.keys(D.cars).slice(0,1);
  T=D.tend;if(!car||!D.cars[car])car=D.team.find(c=>D.cars[c])||null;
  if(!rival||!D.cars[rival]){const me=rows.find(x=>x.num==car),ahead=me&&rows.filter(x=>x.cls==me.cls&&x.pos<me.pos).sort((a,b)=>b.pos-a.pos)[0];rival=ahead?.num||Object.keys(D.cars).find(c=>c!=car)||null}
- init()},300)}
+ $('rname').textContent=S.cfg?.name||'';init()},300)}
 function init(){DRV=[...new Set(D.team.flatMap(c=>(D.cars[c]?.laps||[]).map(l=>l.d)))];
  $('carsel').innerHTML=D.team.filter(c=>D.cars[c]).map(c=>`<button data-c="${esc(c)}">#${esc(c)}</button>`).join('');
  const opts=Object.keys(D.cars).sort((a,b)=>(D.cars[a].pos||99)-(D.cars[b].pos||99));
@@ -244,7 +244,7 @@ $('dsel').onclick=e=>{const b=e.target.closest('button');if(b){dsel=b.dataset.d;
 $('tl').onclick=()=>{view='live';draw()};$('ta').onclick=()=>{view='ana';draw()};
 const ro=new ResizeObserver(()=>draw());ro.observe(document.body);
 if(KEY){$('pb').hidden=true;$('pb').style.display='none';$('liveBox').hidden=false;$('demo').hidden=true;
- stream('sec','sec');stream('secu','secu');stream('field','field');stream('config/cars','cars');stream('drivers','drivers');
+ stream('sec','sec');stream('secu','secu');stream('field','field');stream('config','cfg');stream('drivers','drivers');
  setInterval(()=>{if(D.tend)draw()},5000)}
 else{setInterval(()=>{if(!playing||!D.tend)return;T=Math.min(D.tend,T+speed*0.25);if(T>=D.tend)playing=false;draw()},250);
  fetch('okayama_demo.json').then(r=>r.json()).then(fromDemo).catch(e=>{$('say').textContent='Demodatan lataus epäonnistui.'})}
