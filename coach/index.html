@@ -39,6 +39,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <div class="seg" id="carsel" role="group" aria-label="Tiimin auto"></div>
 <label class="stat">Vertailuauto<select id="rival" class="sel"></select></label>
 <div class="sp"></div>
+<a class="play lnk" id="pwLnk" href="../" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none;color:var(--ink);font-weight:600">Sorsa Pitwall</a>
 <span class="live" id="liveBox" hidden><span class="ldot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
 <span id="pb" style="display:contents"><button class="play" id="play" aria-label="Toista tai pysäytä"></button>
 <div class="seg" id="spd" role="group" aria-label="Nopeus"></div>
@@ -99,6 +100,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[n>>1]:(s[n/2-1]+s[n/2])/2):NaN},mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
 const DB='https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
 const KEY=(location.hash.match(/k=([a-z0-9]{16,})/)||[])[1];
+$('pwLnk').href='../'+(KEY?'#k='+KEY:'');
 let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,view='live',dsel=null,DRV=[];
 const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;
 const clean=l=>!l.pit&&l.seg;

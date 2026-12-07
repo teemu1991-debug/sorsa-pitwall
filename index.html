@@ -39,6 +39,7 @@ button{font:inherit;cursor:pointer}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
 .dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
 .ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:8px 12px;min-height:40px}
+.lnk{text-decoration:none;display:inline-flex;align-items:center}
 .demo{background:var(--warn);color:#111;font-size:13px;padding:6px max(2vw,16px);font-weight:600}
 </style>
 <header class="top">
@@ -50,6 +51,7 @@ button{font:inherit;cursor:pointer}
   <div class="stat"><span>Sää</span><strong id="sky">--</strong></div>
   <div class="sp"></div>
   <span class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
+  <a class="ghost lnk" id="coachLnk" href="coach/" target="_blank" rel="noopener">Sorsa Coach</a>
   <button class="ghost" id="visBtn">Näkymät</button>
   <button class="ghost" id="cfgBtn">Asetukset</button>
 </header>
@@ -315,6 +317,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 {
 const DB='https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
 const KEY=(location.hash.match(/k=([a-z0-9]{16,})/)||[])[1]||'';
+document.getElementById('coachLnk').href='coach/'+(KEY?'#k='+KEY:'');
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtLap=s=>!(s>0)?'–':(s>=60?Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1));
