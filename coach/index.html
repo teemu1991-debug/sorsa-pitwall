@@ -22,8 +22,7 @@ h2{font-size:22px}h3{font-size:20px}
 <div class="seg" id="carsel" role="group" aria-label="Tiimin auto"></div>
 <label class="stat">Vertailuauto<select id="rival" class="sel"></select></label>
 <div class="sp"></div>
-<a class="play lnk" id="pwLnk" href="../" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none;color:var(--ink);font-weight:600">Sorsa Pitwall</a>
-<a class="play lnk" id="plLnk" href="../planner/" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none;color:var(--ink);font-weight:600">Sorsa Planner</a>
+<nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
 <span class="live" id="liveBox" hidden><span class="ldot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
 <span id="pb" style="display:contents"><button class="play" id="play" aria-label="Toista tai pysäytä"></button>
 <div class="seg" id="spd" role="group" aria-label="Nopeus"></div>
@@ -80,7 +79,7 @@ const $=id=>document.getElementById(id),css=v=>getComputedStyle(document.documen
 const fl=t=>{const m=Math.floor(t/60);return m+':'+(t-60*m).toFixed(3).padStart(6,'0')};
 const f2=Sorsa.dec,sg=Sorsa.sgn,hms=Sorsa.hms,esc=Sorsa.esc,med=Sorsa.med,mean=Sorsa.mean;
 const KEY=Sorsa.KEY;
-$('pwLnk').href=Sorsa.link('');$('plLnk').href=Sorsa.link('planner/');
+Sorsa.nav('coach/',$('snav'));
 let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,view='live',dsel=null,DRV=[];
 const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;
 const clean=l=>!l.pit&&l.seg;
@@ -97,7 +96,7 @@ function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
 const S={sec:{},secu:{},secsess:{},session:null,field:null,cfg:null,drivers:{},drivershist:{}};let incPrac=false;
 const status=(on,txt)=>{$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt};
 /* kaksi striimiä: Pitwallin data (d) ja osuusajat (s) */
-function streams(){Sorsa.stream('',st=>{st=st||{};S.session=st.session;S.field=st.field;S.cfg=st.config;S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
+function streams(){Sorsa.stream('',st=>{st=st||{};S.session=st.session;S.field=st.field;S.cfg=st.config;if(S.cfg?.name&&!S._rem){Sorsa.remember(S.cfg.name);S._rem=1}S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
 function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;return sw?Sorsa.driverAt(sw,n,d):d}
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};

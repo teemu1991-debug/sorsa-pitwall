@@ -52,6 +52,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
   <span class="sp"></span>
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
+  <nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
 </header>
 <div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa kuskinäkymä Pitwallin linkistä oikeaa kisaa varten.</div>
 <div class="msg" id="msg" role="alert" aria-live="assertive"></div>
@@ -59,6 +60,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
 let S={}, live=false, car=null;
+Sorsa.nav('driver/',$('snav'));if(new URLSearchParams(location.search).get('tv'))document.body.classList.add('tv');
 try{car=new URLSearchParams(location.search).get('auto')||localStorage.getItem('sorsa-kuski-auto')}catch(e){}
 const R=()=>Sorsa.rulesOf(S.config);
 const H={};   // erohistoria kierroksittain: H[num][lap]={a,b}
@@ -118,14 +120,14 @@ function render(){
   renderMsg();
 }
 function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300;
-  if(!fresh){el.classList.remove('on');el.dataset.ts='';return}
+  if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){el.innerHTML=`${esc(a.t.toUpperCase())}<small>Sorsa</small>`;el.classList.add('on');el.dataset.ts='a'+a.k;return}el.classList.remove('on');el.dataset.ts='';return}
   if(el.dataset.ts!==String(m.ts)){el.dataset.ts=String(m.ts);el.classList.remove('on');void el.offsetWidth}
   el.innerHTML=`${esc(m.t)}<small>Pitwall ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}</small>`;el.classList.add('on')}
 
 $('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
-if(Sorsa.KEY){let t=0;Sorsa.stream('',st=>{S=st||{};clearTimeout(t);t=setTimeout(render,150)},status)}
+if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
 else{$('demoBar').hidden=false;status(false,'Demo');car=car||'54';
   Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Date.now()/1000}};render()}).catch(()=>status(false,'Demon lataus epäonnistui'))}
 </script>

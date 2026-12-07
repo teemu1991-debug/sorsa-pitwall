@@ -61,3 +61,18 @@ table.t th,table.t td{padding:6px 8px;border-bottom:1px solid var(--line);text-a
 table.t td{font-family:"Barlow Condensed",sans-serif;font-size:16px}
 table.t th{font-weight:500;color:var(--mute);font-size:12px;vertical-align:bottom}
 table.t td.l,table.t th.l{text-align:left}
+
+/* yhteinen näkymävalitsin ja Kisa-valikko */
+.snav{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.snav a{padding:8px 12px;min-height:40px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;border-left:1px solid var(--line)}
+.snav a:first-child{border-left:0}
+.snav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.snav a:hover:not([aria-current]){background:var(--panel2)}
+.kmenu{position:relative}
+.kmenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center}
+.kmenu>summary::-webkit-details-marker{display:none}
+.kmenu-l{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:grid;min-width:190px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.kmenu-l button{background:none;border:0;color:var(--ink);text-align:left;padding:10px 12px;border-radius:6px;font-weight:600;min-height:40px}
+.kmenu-l button:hover{background:var(--panel2)}
+body.tv .snav{display:none}
+@media (max-width:700px){.snav{order:10;width:100%;overflow-x:auto}.snav a{flex:1;justify-content:center;padding:8px 6px}}

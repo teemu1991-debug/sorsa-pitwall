@@ -65,6 +65,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
   <div class="stat"><span>Kellonaika radalla</span><strong id="tod">--:--</strong></div>
   <span class="sp"></span>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
+  <nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
 </header>
 <div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa Standings Pitwallin linkistä oikeaa kisaa varten.</div>
 <main>
@@ -82,6 +83,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
 const P=new URLSearchParams(location.search);
+Sorsa.nav('standings/',$('snav'));if(P.get('tv'))document.body.classList.add('tv');
 const CYCLE=+(P.get('kierto')||15)*1000;      // luokan vaihto TV:llä, ?kierto=0 lukitsee
 let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0, cycAt=Date.now(), live=false;
 const R=()=>Sorsa.rulesOf(S.config);
@@ -134,6 +136,7 @@ function renderAlerts(){
     const br=Object.values(S.bridges||{}).some(x=>x&&String(x.car)===num&&x.driving&&now-(x.ts||0)<30);
     if(live&&S.session?.ts&&now-S.session.ts<60&&!br)out.push(['w','!',`#${esc(num)}: ei ajavaa Bridgeä`]);
   });
+  Sorsa.alerts(S).filter(a=>a.lv>=2&&a.k!=='bridge').forEach(a=>out.push(['w','!',`<b>#${esc(a.car)}</b> ${esc(a.t)}`]));
   if(!o.size)out.push(['i','i','Tiimin autot valitaan Pitwallin Asetuksista.']);
   $('alerts').innerHTML=out.map(([k,ic,t])=>`<div class="${k}"><span class="ic">${ic}</span><span>${t}</span></div>`).join('');
 }
@@ -165,7 +168,7 @@ setInterval(()=>{const cl=classes();
 addEventListener('resize',()=>renderRows());
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
 
-if(Sorsa.KEY){let t=0;Sorsa.stream('',st=>{S=st||{};clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
+if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
 else{
   $('demoBar').hidden=false;status(false,'Demo');
   Sorsa.demoState().then(st=>{S=st;render()}).catch(()=>status(false,'Demon lataus epäonnistui'));

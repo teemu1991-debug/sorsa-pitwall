@@ -175,6 +175,42 @@
   const HOME = 'https://thiimu.github.io/sorsa-pitwall/';
   const PUBLIC = /\.github\.io$/.test(location.hostname) ? ROOT : HOME;
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
+  /* Yhteinen näkymävalitsin kaikkiin näkymiin, aina samassa järjestyksessä. */
+  const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], ['planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Kuski']];
+  function nav(cur, el) {
+    if (!el) return;
+    el.innerHTML = VIEWS.map(([p, n]) => `<a href="${link(p)}"${p === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
+  }
+  /* Yhteiset hälytykset tiimin autoille (Standings, kuskinäkymä). Taso 3 = toimi nyt, 2 = varoitus, 1 = tieto. */
+  function alerts(st, onlyCar) {
+    const out = [], now = Date.now() / 1000, R = rulesOf(st && st.config), rows = (st && st.field && st.field.rows) || [];
+    Object.keys((st && st.config && st.config.cars) || {}).filter(n => !onlyCar || n === String(onlyCar)).forEach(num => {
+      const c = (st.cars && st.cars[num]) || {}, me = rows.find(r => String(r.num) === num), fpl = c.fpl || c.fplEst;
+      const lf = c.fuel != null && fpl ? c.fuel / fpl : null;
+      if (lf != null && !c.onPit) { if (lf < 1.5) out.push({ lv: 3, car: num, t: 'Pittiin tällä kierroksella', k: 'fuel' }); else if (lf < 2.5) out.push({ lv: 2, car: num, t: 'Pitti seuraavalla kierroksella', k: 'fuel' }) }
+      const lim = R.incidentLimit; if (lim > 0 && c.inc != null) { if (c.inc >= lim) out.push({ lv: 3, car: num, t: `Incident-raja täynnä (${c.inc}/${lim})`, k: 'inc' }); else if (c.inc >= lim * 0.8) out.push({ lv: 2, car: num, t: `Incidentit ${c.inc}/${lim}`, k: 'inc' }) }
+      const sw = ((st.drivers && st.drivers[num] && st.drivers[num].swaps) || []).filter(Boolean).slice().sort((a, b) => a.lap - b.lap), cur = sw[sw.length - 1];
+      const nD = ((st.config.cars[num] || {}).drivers || []).length || 1, L = driverLimits(R, nD, c.avg3 || c.avg5 || 120), laps = c.laps != null ? c.laps : me ? me.laps : 0;
+      if (cur && isFinite(L.lc)) { const left = L.lc - Math.max(0, laps - cur.lap); if (left <= 0) out.push({ lv: 3, car: num, t: `${cur.name}: ajoraja täynnä, vaihto tässä pitissä`, k: 'drv' }); else if (left <= 3) out.push({ lv: 2, car: num, t: `${cur.name}: ${left} krs ajorajaan`, k: 'drv' }) }
+      if (me) { const cl = rows.filter(r => r.cls === me.cls), i = cl.indexOf(me);
+        [[cl[i - 1], 'Edellä'], [cl[i + 1], 'Takana']].forEach(([r, w]) => { if (r && r.onPit) out.push({ lv: 1, car: num, t: `${w} #${r.num} pitissä`, k: 'rival' }) }) }
+      const br = Object.values(st.bridges || {}).some(b => b && String(b.car) === num && b.driving && now - (b.ts || 0) < 30);
+      if (KEY && me && st.session && now - (st.session.ts || 0) < 60 && !br) out.push({ lv: 2, car: num, t: 'Ei ajavaa Bridgeä', k: 'bridge' });
+    });
+    return out.sort((a, b) => b.lv - a.lv);
+  }
+  /* Viimeksi avatut kisat tähän selaimeen (aloitussivulle). */
+  function remember(name) {
+    if (!KEY) return;
+    try {
+      const L = JSON.parse(localStorage.getItem('sorsa-recent') || '[]').filter(x => x && x.key !== KEY);
+      L.unshift({ key: KEY, name: name || KEY, ts: Date.now() });
+      localStorage.setItem('sorsa-recent', JSON.stringify(L.slice(0, 8)));
+    } catch (e) {}
+  }
+  function recent() { try { return JSON.parse(localStorage.getItem('sorsa-recent') || '[]') } catch (e) { return [] } }
+  function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
+  const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
-  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT, HOME: PUBLIC };
+  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();
