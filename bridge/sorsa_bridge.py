@@ -1284,7 +1284,7 @@ class Pusher:
             if prev and isinstance(old, dict):
                 self.put(f"drivershist/{old.get('sn')}/{num0}", prev)
             # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
-            for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", "stops"):
+            for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", f"events/{num0}", f"fb/{num0}", "stops"):
                 self.put(path, None)
             log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
         self.put(f"carsess/{num0}", mark)
@@ -1468,6 +1468,8 @@ class Pusher:
         pct = src.get("CarIdxLapDistPct") or []
         f2 = src.get("CarIdxF2Time") or []
         best = src.get("CarIdxBestLapTime") or []
+        comp = src.get("CarIdxTireCompound") or []
+        wetidx = {t.get("TireIndex") for t in (drv.get("DriverTires") or []) if "wet" in str(t.get("TireCompoundType", "")).lower()}
         now = round(time.time(), 1)
         rows = []
         for d in drivers:
@@ -1482,7 +1484,8 @@ class Pusher:
                          "last": ll[-1] if ll else None, "avg3": round(sum(cl[-3:]) / len(cl[-3:]), 3) if len(cl) >= 1 else None,
                          "best": round(best[i], 3) if i < len(best) and best[i] and best[i] > 0 else None,
                          "pits": field.pits.get(i, 0), "onPit": bool(field.inpit.get(i)),
-                         "stint": laps[i] - field.exit_lap.get(i, 0), "prevStint": field.prev_stint.get(i)})
+                         "stint": laps[i] - field.exit_lap.get(i, 0), "prevStint": field.prev_stint.get(i),
+                         "wet": (comp[i] in wetidx) if wetidx and i < len(comp) and isinstance(comp[i], int) and comp[i] >= 0 else None})
         rows.sort(key=lambda r: -r["prog"])
         for k, r in enumerate(rows):
             r["pos"] = k + 1
@@ -1500,7 +1503,8 @@ class Pusher:
             self.put("pos", {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]})
         st_ = src.get("SessionTime") or 0
         if self.leader and self.due("temps", 60):           # lämpötilahistoria minuutin välein
-            self.put(f"temps/m{int(st_ // 60)}", {"tod": src.get("SessionTimeOfDay"), "track": src.get("TrackTempCrew"), "air": src.get("AirTemp"), "ts": now})
+            self.put(f"temps/m{int(st_ // 60)}", {"tod": src.get("SessionTimeOfDay"), "track": src.get("TrackTempCrew"), "air": src.get("AirTemp"),
+                                                 "wet": src.get("TrackWetness"), "rain": src.get("Precipitation"), "ts": now})
         ses_ = (info.get("SessionInfo") or {}).get("Sessions") or []
         scur = ses_[sn] if 0 <= sn < len(ses_) else {}
         if self.leader and self.due("session", 10):
@@ -1512,6 +1516,7 @@ class Pusher:
                                  "sn": sn, "type": scur.get("SessionType"), "sname": scur.get("SessionName"),
                                  "tid": wk.get("TrackID"),
                                  "len": num(scur.get("SessionTime")),          # session pituus sekunteina iRacingista (None = rajaton)
+                                 "flags": src.get("SessionFlags"),             # turva-auto (caution) ja liput Pitwallin päätöstukeen
                                  "lapsTotal": num(scur.get("SessionLaps"))})
         # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
         me = drv.get("DriverCarIdx")
@@ -1555,6 +1560,15 @@ class Pusher:
         if isinstance(fu, (int, float)) and fu > 0 and not src.get("OnPitRoad", False):
             self.fuph = fu if self.fuph is None else self.fuph * 0.98 + fu * 0.02
         fpl_est = round(self.fuph / kgl * est / 3600, 3) if self.fuph and est else None
+        # tapahtumaloki: incidentit ja fast repairit oman auton kohdalle (Pitwallin tapahtumaloki ja raportti)
+        inc, frp = src.get("PlayerCarTeamIncidentCount"), src.get("FastRepairUsed")
+        prev = getattr(self, "ev_prev", None)
+        if prev and prev[0] == r["num"]:
+            if isinstance(inc, int) and isinstance(prev[1], int) and inc > prev[1]:
+                self.put(f"events/{r['num']}/e{int(now * 1000)}", {"t": "inc", "d": inc - prev[1], "tot": inc, "lap": r["laps"], "ts": now, "tod": src.get("SessionTimeOfDay")})
+            if isinstance(frp, int) and isinstance(prev[2], int) and frp > prev[2]:
+                self.put(f"events/{r['num']}/f{int(now * 1000)}", {"t": "fr", "tot": frp, "lap": r["laps"], "ts": now, "tod": src.get("SessionTimeOfDay")})
+        self.ev_prev = (r["num"], inc, frp)
         self.put(f"cars/{r['num']}", {"ts": now, "src": "rigi", "num": r["num"], "team": r["team"], "cls": r["cls"],
                                       "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
                                       "avg5": avg_lap, "avg3": r["avg3"], "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
