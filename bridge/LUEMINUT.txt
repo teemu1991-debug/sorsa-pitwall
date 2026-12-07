@@ -1,11 +1,12 @@
-SORSA BRIDGE v3.1 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.2 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
 1. Lataa SorsaBridge.exe: https://github.com/teemu1991-debug/sorsa-pitwall/releases/latest
 2. Laita se omaan kansioon, esim. Dokumentit\SorsaBridge, ja tuplaklikkaa.
    Windows voi varoittaa tuntemattomasta julkaisijasta: "Lisätietoja" > "Suorita silti".
-3. Avaa Chromessa  http://localhost:8765  (Bensalaskuri live-datalla).
+3. Avaa Chromessa  http://localhost:8765  (Sorsa Planner live-datalla).
+   Planner toimii myös verkossa: Pitwallin "Sorsa Planner" -linkki näyttää ajavan auton live-datan.
 Lokit tallentuvat exen viereen kansioon "lokit". Lopetus: sulje ikkuna tai Ctrl+C.
 
 SORSA PITWALL
@@ -18,7 +19,7 @@ Katsojana (spectator) ajettu Bridge lähettää vain kentän tilanteen.
 PYTHON-VERSIO (vaihtoehto exelle)
 1. Asenna Python 3 (python.org, ruksaa "Add python.exe to PATH").
 2. Kerran:   pip install pyirsdk
-3. Käynnistä:  python sorsa_bridge.py   (bensalaskuri.html samaan kansioon)
+3. Käynnistä:  python sorsa_bridge.py   (Bridge löytää Plannerin repon planner-kansiosta)
 Testi ilman iRacingia:  python sorsa_bridge.py --replay tiedosto.ibt --speed 20
 
 v1.1: silta tallentaa kaiken datan kansioon "lokit" (1 kerta sekunnissa) ja näyttää
@@ -92,3 +93,9 @@ SorsaOverlay.exe (aiemmin iRacing Overlays) näyttää Standings-, Relative- ja 
 iRacingin päällä. Vaatii .NET 8 Desktop Runtimen. Vanhat asetukset siirtyvät automaattisesti.
 
 v3.1: osuusajat tallennetaan erilleen Pitwallin datasta, jolloin Pitwall avautuu nopeasti myös 24 h kisan lopussa.
+
+v3.2: Sorsa Planner verkossa (ajavan auton live-data kisan tietokantaan 5 s välein).
+Online-kisoissa kuskinvaihdot kirjautuvat automaattisesti iRacingin kuljettajanimestä
+(Pitwallin Asetukset > Muut säännöt > Kuskinvaihtojen kirjaus). Ajava Bridge piirtää
+ratakartan ensimmäiseltä puhtaalta kierrokselta, jos radalle ei vielä ole karttaa.
+Pitwall varoittaa, jos tiimiauton ajavalta koneelta ei tule dataa tai Bridge on vanha.

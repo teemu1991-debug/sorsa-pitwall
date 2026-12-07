@@ -3,8 +3,8 @@
 <title>Sorsa Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.1">
-<script src="../core/sorsa-core.js?v=3.1"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.2">
+<script src="../core/sorsa-core.js?v=3.2"></script>
 <style>
 :root{--zone:var(--panel2);--rule:var(--line);--mut:var(--mute);--grid:var(--line);--good:var(--ok);--strip:var(--acc);--push:var(--ok);--hold:var(--panel2);--ease:var(--warn);--pit:var(--mute)}
 h2{font-size:22px}h3{font-size:20px}
@@ -23,6 +23,7 @@ h2{font-size:22px}h3{font-size:20px}
 <label class="stat">Vertailuauto<select id="rival" class="sel"></select></label>
 <div class="sp"></div>
 <a class="play lnk" id="pwLnk" href="../" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none;color:var(--ink);font-weight:600">Sorsa Pitwall</a>
+<a class="play lnk" id="plLnk" href="../planner/" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none;color:var(--ink);font-weight:600">Sorsa Planner</a>
 <span class="live" id="liveBox" hidden><span class="ldot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
 <span id="pb" style="display:contents"><button class="play" id="play" aria-label="Toista tai pysäytä"></button>
 <div class="seg" id="spd" role="group" aria-label="Nopeus"></div>
@@ -79,7 +80,7 @@ const $=id=>document.getElementById(id),css=v=>getComputedStyle(document.documen
 const fl=t=>{const m=Math.floor(t/60);return m+':'+(t-60*m).toFixed(3).padStart(6,'0')};
 const f2=Sorsa.dec,sg=Sorsa.sgn,hms=Sorsa.hms,esc=Sorsa.esc,med=Sorsa.med,mean=Sorsa.mean;
 const KEY=Sorsa.KEY;
-$('pwLnk').href=Sorsa.link('');
+$('pwLnk').href=Sorsa.link('');$('plLnk').href=Sorsa.link('planner/');
 let D={cars:{},team:[],tend:0},T=1820,car=null,rival=null,speed=60,playing=!KEY,view='live',dsel=null,DRV=[];
 const DC=d=>'--d'+Math.max(0,DRV.indexOf(d))%3;
 const clean=l=>!l.pit&&l.seg;

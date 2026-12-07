@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v3.1): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v3.2): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -401,6 +401,87 @@ class Field:
         return rows
 
 
+class TrackMap:
+    """Ratakartta ajavan auton telemetriasta: nopeus × suunta (YawNorth) integroidaan yhden puhtaan kierroksen yli,
+    suunta- ja paikkavirhe korjataan sulkemalla kierros. Validoitu IBT:n Lat/Lon-dataa vasten: n. 4 m keskivirhe 10 Hz:llä."""
+    N = 1000
+
+    def __init__(self):
+        self.buf, self.last_pct, self.yaw_int, self.done = [], None, 0.0, set()
+
+    def step(self, src):
+        """Palauttaa valmiin kartan {pts, len} kun puhdas kierros on ajettu, muuten None."""
+        p, v, yaw, t = src.get("LapDistPct"), src.get("Speed"), src.get("YawNorth"), src.get("SessionTime")
+        if not all(isinstance(x, (int, float)) for x in (p, v, yaw, t)):
+            return None
+        out = None
+        if self.last_pct is not None and self.last_pct > 0.9 and p < 0.1:          # lähtöviiva ylitetty
+            out = self.build(self.buf)
+            self.buf, self.yaw_int = [], 0.0
+        elif self.last_pct is not None and (p < self.last_pct - 0.02 or p - self.last_pct > 0.1):
+            self.buf = [None]                                                        # hyppy (reset, tow): kierros hylätään
+        if src.get("OnPitRoad", False) or not src.get("IsOnTrack", False):
+            self.buf = [None]
+        yr = src.get("YawRate")
+        if self.buf and self.buf[-1] is not None and isinstance(yr, (int, float)):
+            self.yaw_int += yr * (t - self.buf[-1][0])
+        self.buf.append((t, p, v, yaw))
+        self.last_pct = p
+        return out
+
+    def build(self, buf):
+        import math
+        if not buf or any(b is None for b in buf) or len(buf) < 150:
+            return None
+        if any(b[0] - a[0] > 0.6 for a, b in zip(buf, buf[1:])) or buf[0][1] > 0.05 or buf[-1][1] < 0.95:
+            return None
+        # YawNorthin kiertosuunta tarkistetaan YawRatesta, jotta kartta ei peilaudu
+        h, prev = [], None
+        for _, _, _, y in buf:
+            if prev is not None:
+                d = (y - prev[1] + math.pi) % (2 * math.pi) - math.pi
+                h.append(h[-1] + d)
+            else:
+                h.append(y)
+            prev = (None, y)
+        tot = h[-1] - h[0]
+        if abs(abs(tot) - 2 * math.pi) > 0.8:
+            return None
+        sign = -1.0 if self.yaw_int and (self.yaw_int > 0) != (tot > 0) else 1.0
+        n = len(buf)
+        corr = tot - math.copysign(2 * math.pi, tot)
+        x = y = 0.0
+        X, Y = [], []
+        for k in range(n):
+            dt = buf[k][0] - buf[k - 1][0] if k else 0.0
+            a = sign * (h[k] - corr * k / (n - 1))
+            x += buf[k][2] * math.cos(a) * dt
+            y += buf[k][2] * math.sin(a) * dt
+            X.append(x); Y.append(y)
+        ex, ey = X[-1] - X[0], Y[-1] - Y[0]
+        X = [X[k] - ex * k / (n - 1) for k in range(n)]
+        Y = [Y[k] - ey * k / (n - 1) for k in range(n)]
+        length = sum(buf[k][2] * (buf[k][0] - buf[k - 1][0]) for k in range(1, n))
+        P = [b[1] for b in buf]
+        def interp(g, arr):
+            lo, hi = 0, n - 1
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                if P[mid] <= g: lo = mid
+                else: hi = mid
+            span = P[hi] - P[lo]
+            f = (g - P[lo]) / span if span > 0 else 0
+            return arr[lo] + (arr[hi] - arr[lo]) * max(0, min(1, f))
+        g = [i / self.N for i in range(self.N)]
+        gx, gy = [interp(v, X) for v in g], [interp(v, Y) for v in g]
+        mnx, mxx, mny, mxy = min(gx), max(gx), min(gy), max(gy)
+        sc = 900 / max(mxx - mnx, mxy - mny, 1)
+        ox, oy = (1000 - (mxx - mnx) * sc) / 2, (1000 - (mxy - mny) * sc) / 2
+        # SVG:n y kasvaa alaspäin
+        pts = [[round(ox + (a - mnx) * sc, 1), round(1000 - (oy + (b - mny) * sc), 1)] for a, b in zip(gx, gy)]
+        return {"pts": pts, "len": round(length)}
+
+
 class Drivers:
     """Seuraa tiimiauton kuljettajia: ajoaika ja kierrokset kuskeittain."""
     def __init__(self):
@@ -432,7 +513,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.1"
+VERSION = "3.2"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -728,7 +809,7 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
             pusher.step(src, info, tr, field, sn)
         except Exception as e:
             log(f"Pitwall-datan koonti epäonnistui: {e}"); __import__("traceback").print_exc() if os.environ.get("SORSA_DEBUG") else None
-    return {
+    out = {
         "weather": {"wet": src.get("TrackWetness"), "declaredWet": bool(src.get("WeatherDeclaredWet", False)),
                     "rain": round(src.get("Precipitation", 0) or 0, 3), "air": round(src.get("AirTemp", 0) or 0, 1),
                     "track": round(src.get("TrackTempCrew", 0) or 0, 1)},
@@ -750,6 +831,12 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
         "tireAges": {c: (src.get("LapCompleted", 0) or 0) - tr.corner_start[c] for c in CORNERS},
         "cornerReadings": tr.corner_readings,
     }
+    # Sorsa Planner verkossa: ajavan koneen koko live-data kisan p-osaan 5 s välein
+    if pusher is not None and src.get("IsOnTrack", False) and not src.get("IsSpectator", False) and pusher.due("live", 5):
+        cn = next((str(d.get("CarNumber")) for d in drv.get("Drivers") or [] if d.get("CarIdx") == idx), None)
+        if cn:
+            pusher.put(f"live/{cn}", {**out, "ts": time.time()})
+    return out
 
 
 
@@ -1041,6 +1128,7 @@ class Pusher:
     def __init__(self, key, field_s=10, pos_s=2):
         self.base = f"{DB_URL}/e/{key}/d"       # Pitwallin data
         self.sbase = f"{DB_URL}/e/{key}/s"      # osuusajat (Coach), erillään jotta Pitwall ei lataa niitä
+        self.pbase = f"{DB_URL}/e/{key}/p"      # ajavan auton koko live-data Sorsa Plannerille
         self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or __import__("socket").gethostname() or "kone")[:40]
         self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
@@ -1065,7 +1153,51 @@ class Pusher:
 
     SPLIT = ("sec", "secu", "secsess", "secmeta", "track")
 
+    def track_map(self, src, wk):
+        """Ratakartta Pitwalliin, jos kisan tietokannassa ei vielä ole karttaa tälle radalle."""
+        tid = wk.get("TrackID")
+        if tid is None:
+            return
+        if getattr(self, "tm_tid", None) != tid:
+            self.tm_tid, self.tm = tid, TrackMap()
+            self.tm_need = self.get(f"trackmap/{tid}/len") is None
+        if not self.tm_need:
+            return
+        m = self.tm.step(src)
+        if m:
+            self.put(f"trackmap/{tid}", {**m, "tid": tid, "name": wk.get("TrackDisplayName"), "v": VERSION, "ts": time.time()})
+            self.tm_need = False
+            log(f"Ratakartta tallennettu Pitwalliin ({wk.get('TrackDisplayName')}, {m['len']} m).")
+
+    def swap_mode(self):
+        m = (self.rules or {}).get("swapMode")
+        return m if m in ("auto", "manual") else ("auto" if getattr(self, "etype", "lan") == "online" else "manual")
+
+    def auto_swaps(self, src, drivers, sn):
+        """Online-kisa: tiimiauton kuljettajanimi vaihtuu iRacingissa, kun kuski vaihtuu. Kirjataan drivers/{auto}/swaps.
+        Mikä tahansa tiimin Bridge (kuski tai katsoja) voi kirjata; sama vaihto ei tallennu kahdesti."""
+        if self.swap_mode() != "auto" or not getattr(self, "team", None):
+            return
+        if getattr(self, "sw_sn", None) != sn:
+            self.sw_sn, self.sw_seen = sn, {}
+        laps = src.get("CarIdxLapCompleted") or []
+        for d in drivers:
+            num, name, i = str(d.get("CarNumber")), d.get("UserName"), d.get("CarIdx")
+            if num not in self.team or not name or self.sw_seen.get(num) == name:
+                continue
+            lap = laps[i] if i is not None and i < len(laps) and isinstance(laps[i], int) and laps[i] > 0 else 0
+            sw = self.get(f"drivers/{num}/swaps")
+            sw = sw if isinstance(sw, list) else [x for x in (sw or {}).values()] if isinstance(sw, dict) else []
+            sw = sorted([x for x in sw if isinstance(x, dict)], key=lambda x: x.get("lap", 0))
+            if not sw or sw[-1].get("name") != name:
+                sw.append({"lap": lap if sw else 0, "name": name, "ts": int(time.time() * 1000), "auto": True})
+                self.put(f"drivers/{num}/swaps", sw)
+                log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
+            self.sw_seen[num] = name
+
     def url(self, path):
+        if path.startswith("live/"):                 # Sorsa Plannerin live-data: p/{auto}
+            return f"{self.pbase}/{path[5:]}.json"
         return f"{self.sbase if path.split('/')[0] in self.SPLIT else self.base}/{path}.json"
 
     def get(self, path):
@@ -1180,6 +1312,14 @@ class Pusher:
             got = self.get("config/rules")
             if isinstance(got, dict):
                 self.rules = got
+            self.etype = self.get("config/type") or "lan"
+            cars = self.get("config/cars")
+            self.team = set(cars.keys()) if isinstance(cars, dict) else set()
+        try:
+            self.auto_swaps(src, drivers, sn)
+        except Exception as e:
+            if self.due("swaperr", 60):
+                log(f"Kuskinvaihtojen kirjaus epäonnistui: {e}")
         if self.due("hb", 10):                            # Bridge-tilanäkymä
             me_d = next((d for d in drivers if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
             self.put(f"bridges/{''.join(ch if ch.isalnum() or ch in '-_' else '-' for ch in self.machine)}", {
@@ -1235,7 +1375,8 @@ class Pusher:
                                  "tod": src.get("SessionTimeOfDay"), "air": src.get("AirTemp"), "track": src.get("TrackTempCrew"),
                                  "sky": {0: "Clear", 1: "Partly Cloudy", 2: "Mostly Cloudy", 3: "Overcast"}.get(src.get("Skies"), wk.get("TrackSkies")),
                                  "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName"),
-                                 "sn": sn, "type": scur.get("SessionType"), "sname": scur.get("SessionName")})
+                                 "sn": sn, "type": scur.get("SessionType"), "sname": scur.get("SessionName"),
+                                 "tid": wk.get("TrackID")})
         # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
         me = drv.get("DriverCarIdx")
         if src.get("IsSpectator", False) or me is None or not src.get("IsOnTrack", False):
@@ -1251,8 +1392,10 @@ class Pusher:
                 # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
                 for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", "stops"):
                     self.put(path, None)
+                getattr(self, "sw_seen", {}).pop(num0, None)   # automaattinen kuskikirjaus alkaa alusta
                 log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
             self.sess, self.stint, self.stall, self.sent_lap = sess, None, False, None
+        self.track_map(src, wk)
         self.pit_history(src, tr, drivers, me, now)
         if tr.laps and tr.laps[-1]["n"] != self.sent_lap:
             l = tr.laps[-1]
@@ -1348,13 +1491,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(200, body, "application/json")
         if path in ("/", "/index.html"):
             try:
-                path = os.path.join(HERE, "bensalaskuri.html")   # exen vieressä oleva korvaa sisäänrakennetun
-                if not os.path.exists(path):
-                    path = os.path.join(BUNDLE, "bensalaskuri.html")
+                # Sorsa Planner: exen vieressä oleva planner.html korvaa sisäänrakennetun
+                cands = [os.path.join(HERE, "planner.html"), os.path.join(BUNDLE, "planner", "index.html"),
+                         os.path.join(HERE, "..", "planner", "index.html")]
+                path = next((c for c in cands if os.path.exists(c)), cands[-1])
                 with open(path, "rb") as f:
                     return self.send_body(200, f.read(), "text/html; charset=utf-8")
             except OSError:
-                return self.send_body(500, "bensalaskuri.html puuttuu sorsa_bridge.py:n kansiosta".encode(), "text/plain; charset=utf-8")
+                return self.send_body(500, "Sorsa Planner (planner/index.html) puuttuu".encode(), "text/plain; charset=utf-8")
         self.send_body(404, b"not found", "text/plain")
 
     def websocket(self):

@@ -11,8 +11,8 @@
     return m && KEY_RE.test(m[1]) ? m[1] : '';
   }
   const KEY = keyFrom(location.hash);
-  /* d = Pitwallin data, s = osuusajat (Coach). Polku 's:sec' osoittaa s-osaan. */
-  const url = (path, key) => { const m = String(path || '').match(/^s:(.*)$/); const part = m ? 's' : 'd', p = m ? m[1] : path; return `${DB}/e/${key || KEY}/${part}${p ? '/' + p : ''}.json` };
+  /* d = Pitwallin data, s = osuusajat (Coach), p = ajavan auton live-data (Planner). Polku 's:sec' osoittaa s-osaan. */
+  const url = (path, key) => { const m = String(path || '').match(/^([sp]):(.*)$/); const part = m ? m[1] : 'd', p = m ? m[2] : path; return `${DB}/e/${key || KEY}/${part}${p ? '/' + p : ''}.json` };
 
   async function req(method, path, data, key) {
     const r = await fetch(url(path, key), { method, body: data === undefined ? undefined : JSON.stringify(data) });
@@ -78,7 +78,12 @@
     return r.json();
   }
   const DEFAULT_RULES = { classes: { source: 'iracing', list: [] }, drivers: { unit: 'laps', limits: [] }, coach: { usLimit: 1.10, pushDelta: 0.25 } };
-  const rulesOf = cfg => ({ ...DEFAULT_RULES, ...(cfg && cfg.rules || {}), coach: { ...DEFAULT_RULES.coach, ...(cfg && cfg.rules && cfg.rules.coach || {}) } });
+  /* swapMode: 'auto' = Bridge kirjaa kuskinvaihdot iRacingin kuljettajanimestä (online), 'manual' = Pitwallin napista (LAN).
+     Oletus kisatyypin mukaan, mutta asetuksista voi valita kumman tahansa. */
+  const rulesOf = cfg => { const r = cfg && cfg.rules || {}; return { ...DEFAULT_RULES, swapMode: cfg && cfg.type === 'online' ? 'auto' : 'manual', ...r, coach: { ...DEFAULT_RULES.coach, ...(r.coach || {}) } } };
+  const BRIDGE_VERSION = '3.2';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
+  const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
   /* Luokka: sääntöjen numerovälit tai iRacingin oma luokka. */
   function classOf(rules, num, iracingClass) {
@@ -122,5 +127,5 @@
   /* ---------- linkit näkymien välillä ---------- */
   const link = (path) => ROOT + path + (KEY ? '#k=' + KEY : '');
 
-  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, rulesOf, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT };
+  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT };
 })();

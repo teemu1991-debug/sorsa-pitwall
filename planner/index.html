@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Bensalaskuri</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap">
+<title>Sorsa Planner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<script src="https://teemu1991-debug.github.io/sorsa-pitwall/core/sorsa-core.js?v=3.2"></script>
 <style>
-:root{--bg:#f3f4f2;--panel:#fff;--ink:#16191c;--mute:#5d666e;--line:#d5d9dc;--in:#ffe94d;--inInk:#16191c;--ok:#0b7a4b;--bad:#b3261e;--acc:#c8102e;--hl:#fff6bf;--hov:#f1f3f4;
---trk:#eceff1;--st1:#c9d1d7;--st2:#b6c0c8;--stInk:#16191c;--save:#f2c46b;--scb:#ffd23f;
+:root{--bg:#0e1113;--panel:#171b1f;--ink:#eef1f3;--mute:#8c979f;--line:#2b3238;--in:#ffe94d;--inInk:#16191c;--ok:#3ddc84;--bad:#ff5a5a;--acc:#3ddc84;--hl:#3a3520;--hov:#1e2328;
+--trk:#1e2328;--st1:#3c4853;--st2:#4a5763;--stInk:#eef1f3;--save:#8a6420;--scb:#ffc53d;color-scheme:dark;
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171a;--panel:#1d2227;--ink:#eceff1;--mute:#98a2ab;--line:#333b42;--ok:#4cd694;--bad:#ff8a80;--acc:#ff5a6e;--hl:#3a3520;--hov:#252b31;--trk:#262c32;--st1:#3c4853;--st2:#4a5763;--stInk:#eceff1;--save:#8a6420}}
-:root[data-theme="dark"]{--bg:#14171a;--panel:#1d2227;--ink:#eceff1;--mute:#98a2ab;--line:#333b42;--ok:#4cd694;--bad:#ff8a80;--acc:#ff5a6e;--hl:#3a3520;--hov:#252b31;--trk:#262c32;--st1:#3c4853;--st2:#4a5763;--stInk:#eceff1;--save:#8a6420}
+:root[data-theme="light"]{color-scheme:light;--bg:#eef0f2;--panel:#fff;--ink:#111518;--mute:#5d6870;--line:#d9dde1;--ok:#10964f;--bad:#d42a2a;--acc:#10964f;--hl:#fff6bf;--hov:#f5f6f7;--trk:#eceff1;--st1:#c9d1d7;--st2:#b6c0c8;--stInk:#16191c;--save:#f2c46b;--scb:#ffd23f}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1120px;margin:0 auto;padding:18px 16px 60px}
 h1{font-size:26px;margin:0}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
@@ -30,7 +30,10 @@ button.link{font:inherit;font-size:13px;background:none;border:1px solid var(--l
 .chip.w2{grid-column:span 2}
 .tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
 .tabs button{font:inherit;padding:7px 16px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);cursor:pointer}
-.tabs button[aria-pressed="true"]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600}
+.brand{font:700 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em;margin:0}.brand b{color:var(--acc)}
+.navl{font-size:13px;border:1px solid var(--line);color:var(--ink);border-radius:4px;padding:4px 10px;text-decoration:none}
 button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start}
 section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
@@ -148,8 +151,8 @@ ul.plain{margin:6px 0;padding-left:18px}
 <body>
 <main>
 <div class="top">
-<div><h1>Bensalaskuri</h1><p class="sub">Endurance-kisan taktiikat iRacingiin. Keltaiset kentät ovat syötettäviä, arvot tallentuvat tähän selaimeen.</p></div>
-<div class="btns"><button class="link" id="setdef" type="button">Tallenna nykyiset oletusarvoiksi</button><button class="link" id="reset" type="button">Palauta oletusarvot</button></div>
+<div><h1 class="brand">SORSA <b>PLANNER</b></h1><p class="sub">Endurance-kisan taktiikat iRacingiin. Keltaiset kentät ovat syötettäviä, arvot tallentuvat tähän selaimeen.</p></div>
+<div class="btns"><a class="navl" id="lnkPw" href="https://teemu1991-debug.github.io/sorsa-pitwall/" target="_blank" rel="noopener">Sorsa Pitwall</a><a class="navl" id="lnkCo" href="https://teemu1991-debug.github.io/sorsa-pitwall/coach/" target="_blank" rel="noopener">Sorsa Coach</a><button class="link" id="setdef" type="button">Tallenna nykyiset oletusarvoiksi</button><button class="link" id="reset" type="button">Palauta oletusarvot</button></div>
 </div>
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
@@ -734,13 +737,31 @@ function showTab(t){document.querySelectorAll("[data-tab]").forEach(e=>e.classLi
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 
 // ---- live iRacing (vain siltaohjelman kautta avattuna) ----
-const LIVE=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const FB=!LOCAL&&!!(window.Sorsa&&Sorsa.KEY);   // GitHub Pages + kisan avain: live-data Firebasesta (Bridge lähettää ajavan auton tiedot)
+const LIVE=LOCAL||FB;
+if(window.Sorsa&&Sorsa.KEY){$("lnkPw").href=Sorsa.link("");$("lnkCo").href=Sorsa.link("coach/")}
 let LD=null,liveLast={lap:-1,t:0};
 // iRacingin omat termit (TrackWetness), ei käännetä
 const WET=["?","Dry","Mostly Dry","Very Lightly Wet","Lightly Wet","Moderately Wet","Very Wet","Extremely Wet"];
 const wxSm=W=>`${W.rain>0.01?"Precipitation "+Math.round(W.rain*100)+" % · ":""}${W.declaredWet?"Declared Wet · ":""}ilma ${fx(W.air,0)} °C · rata ${fx(W.track,0)} °C`;
 const CK=["LF","RF","LR","RR"];
+let fbCar=null;
+function liveConnectFB(){
+  /* autot, joilta tulee live-dataa (p/{numero}); valinta tallentuu selaimeen */
+  fetch(Sorsa.url("p:")+"?shallow=true").then(r=>r.json()).then(o=>{
+    const cars=Object.keys(o||{}).sort((a,b)=>a-b);let pick="";try{pick=localStorage.getItem(KEY+"-fbcar")||""}catch(e){}
+    fbCar=cars.includes(pick)?pick:cars[0]||null;
+    const bar=$("liveBar");bar.classList.remove("hide");
+    if(!fbCar){LD=null;bar.innerHTML='<span>Odotetaan Sorsa Bridgeä: yksikään ajava kone ei vielä lähetä tähän kisaan.</span>';return setTimeout(liveConnectFB,10000)}
+    if(!$("fbSel")){const sel=document.createElement("select");sel.id="fbSel";sel.className="in";sel.style.cssText="width:auto;margin:0 0 6px";bar.before(sel);sel.onchange=()=>{try{localStorage.setItem(KEY+"-fbcar",sel.value)}catch(e){}location.reload()}}
+    $("fbSel").innerHTML=cars.map(c=>`<option value="${c}" ${c===fbCar?"selected":""}>Live: auto #${c}</option>`).join("");
+    Sorsa.stream("p:"+fbCar,st=>{LD=st?{...st,connected:(Date.now()/1000-(st.ts||0))<30}:null;liveRender();liveAuto();drvRender()},()=>{});
+    setInterval(()=>{if(LD&&LD.ts&&Date.now()/1000-LD.ts>30&&LD.connected){LD.connected=false;liveRender()}},5000);
+  }).catch(()=>setTimeout(liveConnectFB,5000));
+}
 function liveConnect(){
+  if(FB)return liveConnectFB();
   let ws;try{ws=new WebSocket(`ws://${location.host}/ws`)}catch(e){return setTimeout(liveConnect,2000)}
   ws.onmessage=ev=>{try{LD=JSON.parse(ev.data);liveRender();liveAuto();drvRender()}catch(e){}};
   ws.onclose=()=>{LD=null;liveRender();drvRender();setTimeout(liveConnect,2000)};
@@ -755,8 +776,8 @@ function liveShares(){
 }
 function liveRender(){
   if(!LIVE)return;const bar=$("liveBar");bar.classList.remove("hide");
-  if(!LD){bar.innerHTML='<span class="bad">Ei yhteyttä Sorsa Bridgeen.</span> Onko sorsa_bridge.py käynnissä?';set("liveStatus","Ei yhteyttä Sorsa Bridgeen.");return}
-  if(!LD.connected){bar.innerHTML='<span>Sorsa Bridge käynnissä, odotetaan iRacingia…</span>';set("liveStatus","Odotetaan iRacingia.");return}
+  if(!LD){bar.innerHTML='<span class="bad">Ei yhteyttä Sorsa Bridgeen.</span> Onko Sorsa Bridge käynnissä?';set("liveStatus","Ei yhteyttä Sorsa Bridgeen.");return}
+  if(!LD.connected){bar.innerHTML=FB?'<span>Auton Bridge ei ole lähettänyt dataa 30 sekuntiin.</span>':'<span>Sorsa Bridge käynnissä, odotetaan iRacingia…</span>';set("liveStatus",FB?"Ei tuoretta dataa.":"Odotetaan iRacingia.");return}
   const fpl=LD.avgFuel||I.f||0,onTank=fpl>0&&LD.fuel!=null?Math.max(0,LD.fuel-(I.res||0))/fpl:null;
   const flag=LD.caution?'<b class="bad">TURVA-AUTO</b>':(LD.onPit?"<b>Varikolla</b>":'<span class="ok">Vihreä</span>');
   bar.innerHTML=[`<b class="ok">● Live${LD.src==="replay"?" (toisto)":""}</b>`,esc(LD.track||""),flag,`Bensa <b>${fx(LD.fuel,1)} l</b>`,`Tankilla <b>${fx(onTank,1)} krs</b>`,
@@ -864,7 +885,7 @@ function drvFoot(S){
 function drvRender(){
   const el=$("drvBody");if(!el||$("drv").classList.contains("hide"))return;
   const S=drvState();
-  if(!S){el.style.cssText="grid-template-columns:1fr;min-height:100vh;grid-template-rows:1fr auto";el.innerHTML=`<div class="bx"><span class="lb">Bensalaskuri · kuskinäkymä</span><span class="bg bgt">Odotetaan dataa…</span><span class="sm">Sorsa Bridge ja iRacing pitää olla käynnissä.</span></div>`+drvFoot(null);return}
+  if(!S){el.style.cssText="grid-template-columns:1fr;min-height:100vh;grid-template-rows:1fr auto";el.innerHTML=`<div class="bx"><span class="lb">Sorsa Planner · kuskinäkymä</span><span class="bg bgt">Odotetaan dataa…</span><span class="sm">Sorsa Bridge ja iRacing pitää olla käynnissä.</span></div>`+drvFoot(null);return}
   const sc=LD.caution,d=S.dec,box=(lb,bg,sm,cls)=>`<div class="bx ${cls||""}"><span class="lb">${lb}</span><span class="bg">${bg}</span><span class="sm">${sm}</span></div>`,u=t=>`<small> ${t}</small>`;
   const car=r=>`#${esc(r.num||"")} ${esc((r.team||"").slice(0,22))}`;
   const rj=S.rejoin?` Pitti nyt: palaat P${S.rejoin.pos}${S.rejoin.a?`, ${fx(S.rejoin.a.g,1)} s ${car(S.rejoin.a.r)} takana`:""}${S.rejoin.b?`, ${fx(S.rejoin.b.g,1)} s ${car(S.rejoin.b.r)} edellä`:""}.`:"";

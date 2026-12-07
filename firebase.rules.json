@@ -16,6 +16,10 @@
           ".read": "root.child('e').child($k).child('c').exists()",
           ".write": "root.child('e').child($k).child('c').exists()"
         },
+        "p": {
+          ".read": "root.child('e').child($k).child('c').exists()",
+          ".write": "root.child('e').child($k).child('c').exists()"
+        },
         "s": {
           ".read": "root.child('e').child($k).child('c').exists()",
           ".write": "root.child('e').child($k).child('c').exists()"
