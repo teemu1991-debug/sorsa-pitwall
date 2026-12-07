@@ -98,7 +98,10 @@ main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
 .panel h2{font:600 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .rot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .rot h3{margin:0 0 6px;font-size:15px}
-.rrow{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.rrow{display:grid;grid-template-columns:7.5em minmax(40px,1fr) 4.2em 4.6em 4.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.rrow.hd{font-size:12px;color:var(--mute);padding:0}
+.rrow .t{font-family:"Barlow Condensed",sans-serif;font-weight:600;text-align:right;font-size:15px}
+.rrow .t.hi{color:var(--acc)}
 .rrow.cur b{color:var(--acc)}
 .rrow .n{text-align:right}
 </style>
@@ -129,7 +132,7 @@ main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
   </section>
 </section>
 <section class="panel" aria-label="Kuskikierto">
-  <h2>Kuskikierto <span class="mute" style="font:400 13px Barlow">kierrokset yhteensä suhteessa rajaan</span></h2>
+  <h2>Kuskikierto <span class="mute" style="font:400 13px Barlow">kierrokset suhteessa rajaan · paras ja keskiarvo puhtaista kierroksista</span></h2>
   <div class="rot" id="rot"></div>
 </section>
 
@@ -210,7 +213,7 @@ const fmtGap=g=>g==null?'':(typeof g==='string'?g:(g>=0?'+':'')+g.toFixed(1));
 const LIMITS={2:[Infinity,Infinity],3:[31,70]};
 const limitsFor=n=>LIMITS[n]||[24,63];
 
-let S={config:null,cars:{},field:null,session:null,drivers:{},pits:{},pos:null},cls='Kaikki',swapCar=null;
+let S={config:null,cars:{},field:null,session:null,drivers:{},pits:{},pos:null,laps:{}},cls='Kaikki',swapCar=null;
 
 /* ---------- esimerkkidata ---------- */
 function demo(){
@@ -237,8 +240,10 @@ function demo(){
     }
     pitsD[num]=out;
   }
+  const lapsD={};
+  for(const num of [24,25,224]){const r=rows.find(x=>x.num==num),o={};for(let n=1;n<r.laps;n++){const d=[...swapsD[num]].reverse().find(s=>s.lap<n)?.name,sk=(skill[d]||1);o['l'+n]={t:+(r.best+2+(sk-1)*18+((n*13)%9)/3).toFixed(3),ok:n%8!==0&&n%8!==1,fuel:11.8}}lapsD[num]=o}
   return{
-    pits:pitsD,
+    laps:lapsD,pits:pitsD,
     config:{forecast:[['14:00',33],['18:00',30],['21:00',25],['01:00',19],['05:00',17],['09:00',24],['13:00',31]],cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
     cars:{24:{...mk(24,'HAVU #24',41.2,{LF:5,RF:5,LR:13,RR:13},6),wearPit:{age:{LF:16,RF:16,LR:8,RR:8},w:{LF:78.4,RF:83.1,LR:89.6,RR:91.2}}},25:{...mk(25,'HAVU #25',14.9,{LF:6,RF:6,LR:6,RR:6},11),wearPit:{age:{LF:24,RF:24,LR:24,RR:24},w:{LF:58.2,RF:66.0,LR:71.5,RR:74.9}}},224:{...mk(224,'NAAVA',76.0,{LF:2,RF:2,LR:2,RR:2},3),wearPit:{age:{LF:8,RF:8,LR:8,RR:8},w:{LF:88.9,RF:91.0,LR:92.4,RR:93.8}}}},
     field:{ts:t0-2,rows},
@@ -399,9 +404,18 @@ function carCard(num,now){
   <div class="src ${age>15?'stale':''}">${c.ts?`Lähde: ${esc(c.src||'silta')} · päivitetty ${age<90?Math.round(age)+' s':Math.round(age/60)+' min'} sitten`:'Ei dataa sillalta'}</div>
  </article>`;
 }
+function drvLaps(num){
+  const L=Object.entries(S.laps?.[num]||{}).map(([k,v])=>({n:+k.slice(1),...v})).filter(l=>l.t>0),sw=swapsOf(num),out={};
+  for(const l of L){const d=[...sw].reverse().find(s=>s.lap<l.n)?.name;if(!d)continue;(out[d]=out[d]||[]).push(l)}
+  const st={};Object.entries(out).forEach(([d,ls])=>{const ok=ls.filter(l=>l.ok).map(l=>l.t).sort((a,b)=>a-b);
+    if(!ok.length)return;const med=ok[Math.floor(ok.length/2)],clean=ok.filter(t=>t<med*1.03);
+    st[d]={best:ok[0],avg:clean.reduce((a,b)=>a+b,0)/clean.length,n:ok.length,fuel:ls.filter(l=>l.ok&&l.fuel>0).reduce((a,l,_,A)=>a+l.fuel/A.length,0)}});
+  return st;
+}
 function rotCard(num){
-  const cfg=S.config.cars[num], r=rotation(num), names=Object.keys(r.tot);
-  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0;return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div>`}).join('')}</div>`;
+  const cfg=S.config.cars[num], r=rotation(num), names=Object.keys(r.tot), ls=drvLaps(num);
+  const bests=Object.values(ls).map(x=>x.best),topB=bests.length?Math.min(...bests):null,avgs=Object.values(ls).map(x=>x.avg),topA=avgs.length?Math.min(...avgs):null;
+  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3><div class="rrow hd"><span>Kuski</span><span>Kierrokset</span><span></span><span style="text-align:right">Paras</span><span style="text-align:right">Ka</span></div>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0,x=ls[d];return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span><span class="t ${x&&x.best===topB?'hi':''}">${x?fmtLap(x.best):'–'}</span><span class="t ${x&&x.avg===topA?'hi':''}">${x?fmtLap(x.avg):'–'}</span></div>`}).join('')}</div>`;
 }
 function renderField(){
   const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
