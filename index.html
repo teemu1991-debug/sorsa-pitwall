@@ -189,7 +189,7 @@ function demo(){
   const mk=(num,crew,fuel,ta,inc)=>{const r=rows.find(x=>x.num==num);return{ts:t0-1.2,src:'rigi',num,crew,cls:r.cls,pos:r.pos,cpos:rows.filter(x=>x.cls===r.cls).indexOf(r)+1,laps:r.laps,last:r.last,avg5:r.last+.4,best:r.best,fuel,fpl:11.8,tyres:ta,stint:r.stint,pits:r.pits,onPit:r.onPit,inc,fr:0,gapA:4.6,gapB:-11.3}};
   return{
     config:{cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
-    cars:{24:mk(24,'HAVU #24',41.2,{LF:5,RF:5,LR:13,RR:13},6),25:mk(25,'HAVU #25',14.9,{LF:6,RF:6,LR:6,RR:6},11),224:mk(224,'NAAVA',76.0,{LF:2,RF:2,LR:2,RR:2},3)},
+    cars:{24:{...mk(24,'HAVU #24',41.2,{LF:5,RF:5,LR:13,RR:13},6),wearPit:{age:{LF:16,RF:16,LR:8,RR:8},w:{LF:78.4,RF:83.1,LR:89.6,RR:91.2}}},25:{...mk(25,'HAVU #25',14.9,{LF:6,RF:6,LR:6,RR:6},11),wearPit:{age:{LF:24,RF:24,LR:24,RR:24},w:{LF:58.2,RF:66.0,LR:71.5,RR:74.9}}},224:{...mk(224,'NAAVA',76.0,{LF:2,RF:2,LR:2,RR:2},3),wearPit:{age:{LF:8,RF:8,LR:8,RR:8},w:{LF:88.9,RF:91.0,LR:92.4,RR:93.8}}}},
     field:{ts:t0-2,rows},
     session:{ts:t0-1,remain:24*3600-el,tod:13*3600+el,air:21.4,track:27.8,sky:'Partly Cloudy'},
     drivers:{24:{swaps:[{lap:0,name:'Teemu Korhonen'},{lap:22,name:'Ari Lindqvist'},{lap:45,name:'Sami Peltonen'},{lap:61,name:'Jukka Vainio'}]},
@@ -246,7 +246,8 @@ function carCard(num,now){
    <div><span>Kierrokset</span><b>${c.laps??'–'}</b></div><div><span>Paras</span><b>${fmtLap(c.best)}</b></div>
    <div><span>Incidentit</span><b>${c.inc??'–'}x</b></div><div><span>Fast repair</span><b>${c.fr??0}</b></div>
   </div>
-  <div class="tyres">${['LF','RF','LR','RR'].map(k=>`<div class="tyre"><span>${k} ikä</span><b>${tt[k]??'–'}</b></div>`).join('')}</div>
+  <div class="src" style="margin-bottom:-6px">Renkaat: ikä nyt (krs) · jäljellä edellisessä pitissä (% ja ikä silloin)</div>
+  <div class="tyres">${['LF','RF','LR','RR'].map(k=>{const wp=c.wearPit,w=wp?.w?.[k],a=wp?.age?.[k],lo=w!=null&&w<60;return`<div class="tyre"><span>${k} ikä</span><b>${tt[k]??'–'}</b><span style="margin-top:4px;white-space:nowrap">${w!=null?`<b style="font-size:15px;${lo?'color:var(--bad)':''}">${w.toFixed(0)} %</b>${a!=null?` · ${a} krs`:''}`:'–'}</span></div>`}).join('')}</div>
   <div class="drv">
    <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button></div>
    <div class="barl"><span>Peräkkäin ${r.cons}${isFinite(r.lc)?' / '+r.lc:''} krs</span><span>Yhteensä ${r.tot[r.cur]||0}${isFinite(r.lt)?' / '+r.lt:''} krs</span></div>
