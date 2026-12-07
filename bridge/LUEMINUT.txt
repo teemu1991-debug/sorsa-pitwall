@@ -1,0 +1,60 @@
+SORSA BRIDGE v1.7 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
+======================================================================
+
+HELPOIN TAPA: SorsaBridge.exe
+1. Lataa SorsaBridge.exe: https://github.com/teemu1991-debug/sorsa-pitwall/releases/latest
+2. Laita se omaan kansioon, esim. Dokumentit\SorsaBridge, ja tuplaklikkaa.
+   Windows voi varoittaa tuntemattomasta julkaisijasta: "Lisätietoja" > "Suorita silti".
+3. Avaa Chromessa  http://localhost:8765  (Bensalaskuri live-datalla).
+Lokit tallentuvat exen viereen kansioon "lokit". Lopetus: sulje ikkuna tai Ctrl+C.
+
+SORSA PITWALL
+Ensimmäisellä käynnistyksellä exen viereen syntyy tiedosto sorsa_bridge_asetukset.json.
+Avaa se Muistiolla ja liitä kohtaan "pitwall_avain" tiimin pitwall-linkki (tai pelkkä avain),
+tallenna ja käynnistä Sorsa Bridge uudelleen. Ikkunassa lukee silloin "lähetys päällä".
+Ajava kone lähettää oman auton bensan, renkaat ja stintit sekä koko kentän tilanteen.
+Katsojana (spectator) ajettu Bridge lähettää vain kentän tilanteen.
+
+PYTHON-VERSIO (vaihtoehto exelle)
+1. Asenna Python 3 (python.org, ruksaa "Add python.exe to PATH").
+2. Kerran:   pip install pyirsdk
+3. Käynnistä:  python sorsa_bridge.py   (bensalaskuri.html samaan kansioon)
+Testi ilman iRacingia:  python sorsa_bridge.py --replay tiedosto.ibt --speed 20
+
+v1.1: silta tallentaa kaiken datan kansioon "lokit" (1 kerta sekunnissa) ja näyttää
+oman luokan kilpailijat (sijoitus, kierrosajat, pitit, stintin pituus) Kisa-välilehdellä.
+Lähetä lokit-kansion tiedostot kisan jälkeen analysoitavaksi.
+
+v1.5: silta seuraa renkaiden ikää renkaittain (myös kun vaihdetaan vain osa renkaista) ja
+tallentaa rengaskohtaiset pittilukemat. Laskurin "Päivitä lähtötiedot live-datasta" laskee
+niistä kuluman jakautumisen renkaille. Kuskinäkymän ruudut valitaan Näkymä-painikkeesta.
+
+v1.6: silta kirjaa lokit-kansioon myös tapahtumalokin (..._events.jsonl), 10 kertaa sekunnissa:
+maaliviivan ylitykset tarkalla ajalla, pitlanelle tulot ja lähdöt, ruutuun pysähtymiset,
+radalta poistumiset (OffTrack), hinaukset, fast repairit, kuskinvaihdot, liput ja
+uudelleenkäynnistykset kaikille autoille. Oman auton piteistä erittely: tankattu määrä,
+tankkauksen ja renkaiden valmistumisaika, vaihdetut renkaat, pakollinen ja vapaaehtoinen
+korjaus sekä fast repair. Ajat ovat iRacingin SessionTimena, joten ne pysyvät oikeina
+myös yhteyskatkojen yli. Tapahtumaloki on pieni (noin 1 MB / 4 h).
+
+Vinkki: aja Sorsa Bridgeä useammalla tiimiläisellä tai katsojana (spectator) kisan ajan.
+Lokit voi yhdistää, jolloin yhden koneen yhteyskatkot eivät jätä aukkoja dataan.
+Lähetä kisan jälkeen kaikki lokit-kansion tiedostot.
+
+VIRALLISET TULOKSET KIERROSTASOLLA
+hae_tulokset.js (helpoin):
+ 1. Kirjaudu Chromessa members-ng.iracing.com
+ 2. F12 > Console. Jos Chrome pyytää, kirjoita  allow pasting  ja Enter.
+ 3. Liitä hae_tulokset.js:n sisältö konsoliin ja paina Enter.
+ 4. Anna kisan subsession ID (tulossivun osoitteesta).
+ 5. Selain lataa iracing_tulokset_<ID>.json. Lähetä se analysoitavaksi.
+hae_tulokset.py vaatii iRacingin OAuth-tunnisteen (client_id), jonka luonti on
+iRacingilla tällä hetkellä tauolla:
+   python hae_tulokset.py <ID> --client-id OMA_ID --user sahkoposti
+Tiedostossa on joka auton jokainen kierros (aika, iRacingin kierrostapahtumat kuten
+off track, contact, lost control, pitted ja tow), sijoitukset kierroksittain ja
+iRacingin tapahtumaloki.
+
+v1.7: lähetys Sorsa Pitwalliin (Firebase), exe-versio, luokat kilpailunumeron mukaan
+(Rengas Turku 24h: 1–99 Pro, 100–199 Pro-Am, 200–299 Rataketut, 300–399 Aloittelijat),
+kentälle edellisen stintin pituus ja kolmen puhtaan kierroksen keskiarvo.

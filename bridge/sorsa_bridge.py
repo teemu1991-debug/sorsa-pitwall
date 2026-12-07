@@ -1,0 +1,972 @@
+"""Sorsa Bridge (v1.7): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+
+Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
+jossa laskuri saa live-arvot automaattisesti.
+
+Asennus kerran:  pip install pyirsdk
+Käyttö:          python sorsa_bridge.py
+Testi ilman iRacingia:  python sorsa_bridge.py --replay tiedosto.ibt --speed 20
+Lopetus:         Ctrl+C
+"""
+import argparse
+import base64
+import hashlib
+import json
+import math
+import mmap
+import os
+import socket
+import statistics
+import struct
+import sys
+import threading
+import time
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = 8765
+if getattr(sys, "frozen", False):          # exe: lokit ja asetukset exen viereen
+    HERE = os.path.dirname(os.path.abspath(sys.executable))
+    BUNDLE = getattr(sys, "_MEIPASS", HERE)
+else:
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    BUNDLE = HERE
+DB_URL = "https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app"
+CONFIG_FILE = os.path.join(HERE, "sorsa_bridge_asetukset.json")
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+CAUTION = 0x4000 | 0x8000
+CORNERS = ("LF", "RF", "LR", "RR")   # PitSvFlags-bitit 0x01, 0x02, 0x04, 0x08
+
+try:
+    import irsdk
+except ImportError:
+    irsdk = None
+
+
+def log(msg):
+    print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
+
+
+# ---------------------------------------------------------------- lähteet
+class LiveSource:
+    name = "live"
+
+    def __init__(self):
+        self.ir = irsdk.IRSDK()
+        self._info_upd = None
+        self._info = {}
+
+    def ok(self):
+        ir = self.ir
+        if not (ir.is_initialized and ir.is_connected):
+            if ir.is_initialized:
+                ir.shutdown()
+            ir.startup()
+        return bool(ir.is_initialized and ir.is_connected)
+
+    def freeze(self):
+        self.ir.freeze_var_buffer_latest()
+
+    def get(self, k, d=None):
+        try:
+            v = self.ir[k]
+            return d if v is None else v
+        except Exception:
+            return d
+
+    def info(self):
+        upd = self.ir._header.session_info_update
+        if upd != self._info_upd:
+            self._info_upd = upd
+            self._info = {}
+            for key in ("WeekendInfo", "SessionInfo", "DriverInfo"):
+                try:
+                    self._info[key] = self.ir[key] or {}
+                except Exception:
+                    self._info[key] = {}
+        return self._info
+
+
+class ReplaySource:
+    """Toistaa .ibt-tiedostoa kuin live-dataa (testausta varten)."""
+    name = "replay"
+
+    def __init__(self, path, speed):
+        import yaml
+        self.ibt = irsdk.IBT()
+        self.ibt.open(path)
+        self.n = self.ibt._disk_header.session_record_count
+        self.rate = self.ibt._header.tick_rate or 60
+        self.speed = speed
+        self.t0 = time.time()
+        self.i = 0
+        self.names = set(self.ibt.var_headers_names)
+        with open(path, "rb") as f:
+            mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+            h = self.ibt._header
+            raw = mm[h.session_info_offset:h.session_info_offset + h.session_info_len].rstrip(b"\x00").decode("cp1252", "replace")
+        self._info = yaml.load(raw.replace("\t", "  "), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or {}
+
+    def ok(self):
+        return True
+
+    def freeze(self):
+        self.i = min(self.n - 1, int((time.time() - self.t0) * self.rate * self.speed))
+        if self.i >= self.n - 1:
+            self.t0 = time.time()  # aloita alusta
+
+    def get(self, k, d=None):
+        if k not in self.names:
+            return d
+        try:
+            v = self.ibt.get(self.i, k)
+            return d if v is None else v
+        except Exception:
+            return d
+
+    def info(self):
+        return self._info
+
+
+# ---------------------------------------------------------------- tila
+def num(s):
+    try:
+        return float(str(s).split()[0])
+    except Exception:
+        return None
+
+
+def yesno(v):
+    """YAML lukee 'off'/'on' totuusarvoiksi: palautetaan teksteiksi."""
+    return "off" if v is False else ("on" if v is True else v)
+
+
+class Tracker:
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.laps = []           # {n,t,fuel,valid,pit,caution}
+        self.prev_done = None
+        self.lap_start_t = None
+        self.lap_start_fuel = None
+        self.lap_pit = False
+        self.lap_caution = False
+        self.wear_readings = []  # {age,w}
+        self.tire_age_start = 0  # LapCompleted, kun renkaat vaihdettiin
+        self.in_stall = False
+        self.stall_min = None
+        self.tyres_changed = False
+        self.chg_bits = 0
+        self.stall_min_c = {}
+        self.corner_start = {c: 0 for c in CORNERS}   # LapCompleted, kun rengas vaihdettiin
+        self.corner_readings = []                     # {age:{LF..}, w:{LF..}}
+        self.track_id = None
+
+    def wear_now(self, src):
+        out = {}
+        for c in ("LF", "RF", "LR", "RR"):
+            vals = [src.get(f"{c}wear{p}") for p in "LMR"]
+            vals = [v for v in vals if isinstance(v, (int, float))]
+            out[c] = round(sum(vals) / len(vals) * 100, 1) if vals else None
+        return out
+
+    def step(self, src):
+        info = src.info()
+        wk = info.get("WeekendInfo") or {}
+        tid = (wk.get("TrackID"), wk.get("SessionID"), wk.get("SubSessionID"))
+        if tid != self.track_id:
+            self.reset()
+            self.track_id = tid
+        t = src.get("SessionTime", 0.0)
+        done = src.get("LapCompleted", 0)
+        fuel = src.get("FuelLevel", 0.0)
+        onpit = bool(src.get("OnPitRoad", False))
+        stall = bool(src.get("PlayerCarInPitStall", False))
+        flags = int(src.get("SessionFlags", 0) or 0)
+        caution = bool(flags & CAUTION)
+        if onpit:
+            self.lap_pit = True
+        if caution:
+            self.lap_caution = True
+        # kierroksen vaihtuminen
+        if self.prev_done is None or done < self.prev_done:
+            if self.prev_done is not None:
+                self.laps, self.wear_readings, self.tire_age_start = [], [], 0
+                self.corner_start, self.corner_readings = {c: 0 for c in CORNERS}, []
+            self.prev_done = done
+            self.lap_start_t, self.lap_start_fuel = t, fuel
+            self.lap_pit, self.lap_caution = onpit, caution
+        elif done > self.prev_done:
+            if self.lap_start_t is not None and done == self.prev_done + 1:
+                lt = t - self.lap_start_t
+                used = self.lap_start_fuel - fuel
+                valid = (not self.lap_pit) and (not self.lap_caution) and used > 0 and 20 < lt < 1200
+                self.laps.append({"n": int(done), "t": round(lt, 3), "fuel": round(used, 3), "valid": valid,
+                                  "pit": self.lap_pit, "caution": self.lap_caution})
+                self.laps = self.laps[-200:]
+            self.prev_done = done
+            self.lap_start_t, self.lap_start_fuel = t, fuel
+            self.lap_pit, self.lap_caution = onpit, caution
+        # tankkaus kesken kierroksen: nollaa bensan lähtöpiste
+        if self.lap_start_fuel is not None and fuel > self.lap_start_fuel + 0.3:
+            self.lap_start_fuel = fuel
+            self.lap_pit = True
+        # rengaskuluma luetaan pittipaikalla
+        w = self.wear_now(src)
+        vals = [v for v in w.values() if v is not None]
+        avg = sum(vals) / len(vals) if vals else None
+        if stall and avg is not None:
+            if not self.in_stall:
+                self.in_stall, self.stall_min, self.tyres_changed, self.chg_bits = True, avg, False, 0
+                self.stall_min_c = {c: v for c, v in w.items() if v is not None}
+            else:
+                self.stall_min = min(self.stall_min, avg)
+                for c, v in w.items():
+                    if v is not None:
+                        self.stall_min_c[c] = min(self.stall_min_c.get(c, v), v)
+            bits = int(src.get("PitSvFlags", 0) or 0) & 0x0F
+            if src.get("PitstopActive", False) and bits:
+                self.tyres_changed = True
+                self.chg_bits |= bits
+        elif self.in_stall and not stall:
+            self.in_stall = False
+            ages = {c: int(done) - self.corner_start[c] for c in CORNERS}
+            # rengaskohtainen lukema (kuluman jakautuminen renkaille)
+            if self.stall_min_c and min(self.stall_min_c.values()) < 99.5 and max(ages.values()) > 0:
+                self.corner_readings.append({"age": ages, "w": {c: round(v, 1) for c, v in self.stall_min_c.items()}})
+                self.corner_readings = self.corner_readings[-8:]
+            # keskiarvolukema vain, kun kaikki renkaat ovat yhtä vanhoja
+            age = int(done) - self.tire_age_start
+            if self.stall_min is not None and self.stall_min < 99.5 and age > 0 and len(set(ages.values())) == 1:
+                self.wear_readings.append({"age": age, "w": round(self.stall_min, 1)})
+                self.wear_readings = self.wear_readings[-8:]
+            bits = self.chg_bits
+            if not bits and avg is not None and avg > 99.5:   # kaikki uudet, vaikka bittejä ei nähty
+                bits = 0x0F
+            for i, c in enumerate(CORNERS):
+                if bits & (1 << i):
+                    self.corner_start[c] = int(done)
+            self.tire_age_start = min(self.corner_start.values())
+        return info, w
+
+    def averages(self):
+        v = [l for l in self.laps if l["valid"]][-10:]
+        if not v:
+            return None, None, 0
+        med = statistics.median(l["t"] for l in v)
+        clean = [l for l in v if l["t"] < med * 1.05] or v
+        return (round(sum(l["t"] for l in clean) / len(clean), 3),
+                round(sum(l["fuel"] for l in v) / len(v), 3), len(v))
+
+
+CARIDX = ["CarIdxLap", "CarIdxLapCompleted", "CarIdxLapDistPct", "CarIdxPosition", "CarIdxClassPosition", "CarIdxClass",
+          "CarIdxOnPitRoad", "CarIdxTrackSurface", "CarIdxLastLapTime", "CarIdxBestLapTime", "CarIdxF2Time", "CarIdxEstTime",
+          "CarIdxFastRepairsUsed", "CarIdxTireCompound", "CarIdxSessionFlags"]
+PLAYER = ["SessionTime", "SessionNum", "SessionState", "SessionFlags", "SessionTimeRemain", "SessionLapsRemainEx", "PlayerCarIdx",
+          "CamCarIdx", "FuelLevel", "FuelUsePerHour", "Lap", "LapCompleted", "LapDistPct", "OnPitRoad", "PlayerCarInPitStall",
+          "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
+          "Precipitation", "WeatherDeclaredWet", "PitstopActive", "PitRepairLeft", "PitOptRepairLeft", "PlayerCarPitSvStatus",
+          "FastRepairUsed", "FastRepairAvailable", "PlayerCarDriverIncidentCount", "PlayerTrackSurface",
+          "LFwearM", "RFwearM", "LRwearM", "RRwearM"]
+
+
+class Field:
+    """Seuraa kaikkia autoja: pitit, stintin pituus, kierrosajat."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.pits, self.inpit, self.exit_lap, self.lastlaps, self.prev_last = {}, {}, {}, {}, {}
+        self.prev_stint, self.lap_pit, self.pit_laps, self.prev_lc, self.clean = {}, {}, {}, {}, {}
+
+    def step(self, src):
+        onpit = src.get("CarIdxOnPitRoad") or []
+        laps = src.get("CarIdxLapCompleted") or []
+        last = src.get("CarIdxLastLapTime") or []
+        for i in range(min(len(onpit), len(laps))):
+            if laps[i] is None or laps[i] < 0:
+                continue
+            p = bool(onpit[i])
+            if p and not self.inpit.get(i):
+                self.pits[i] = self.pits.get(i, 0) + 1
+                self.prev_stint[i] = laps[i] - self.exit_lap.get(i, 0)
+            if not p and self.inpit.get(i):
+                self.exit_lap[i] = laps[i]
+            self.inpit[i] = p
+            # merkitään kierrokset, joilla auto kävi varikolla (ei mukaan keskiarvoon)
+            if laps[i] != self.prev_lc.get(i):
+                if i in self.prev_lc:
+                    self.pit_laps.setdefault(i, {})[laps[i]] = self.lap_pit.get(i, False)
+                    if len(self.pit_laps[i]) > 20:
+                        self.pit_laps[i].pop(min(self.pit_laps[i]))
+                self.prev_lc[i] = laps[i]
+                self.lap_pit[i] = p
+            elif p:
+                self.lap_pit[i] = True
+            if i < len(last) and last[i] and last[i] > 0 and last[i] != self.prev_last.get(i):
+                self.prev_last[i] = last[i]
+                self.lastlaps.setdefault(i, []).append(round(last[i], 3))
+                self.lastlaps[i] = self.lastlaps[i][-10:]
+                if not self.pit_laps.get(i, {}).get(laps[i], False) and not p:
+                    self.clean.setdefault(i, []).append(round(last[i], 3))
+                    self.clean[i] = self.clean[i][-5:]
+
+    def others(self, src, info, team_idx):
+        """Muiden luokkien autot: luokka, sijainti radalla, varikolla."""
+        drv = (info.get("DriverInfo") or {}).get("Drivers") or []
+        cls = src.get("CarIdxClass") or []
+        pct = src.get("CarIdxLapDistPct") or []
+        onpit = src.get("CarIdxOnPitRoad") or []
+        surf = src.get("CarIdxTrackSurface") or []
+        tcls = cls[team_idx] if team_idx is not None and team_idx < len(cls) else None
+        out = []
+        for d in drv:
+            i = d.get("CarIdx")
+            if i is None or d.get("CarIsPaceCar") or d.get("IsSpectator") or i >= len(pct) or i >= len(cls):
+                continue
+            if cls[i] == tcls or pct[i] is None or pct[i] < 0:
+                continue
+            if i < len(surf) and surf[i] is not None and surf[i] < 0:
+                continue
+            out.append({"cls": d.get("CarClassShortName"), "pct": round(pct[i], 4), "onPit": bool(onpit[i]) if i < len(onpit) else False})
+        return out
+
+    def table(self, src, info, team_idx):
+        drv = (info.get("DriverInfo") or {}).get("Drivers") or []
+        cls = src.get("CarIdxClass") or []
+        pos = src.get("CarIdxClassPosition") or []
+        opos = src.get("CarIdxPosition") or []
+        laps = src.get("CarIdxLapCompleted") or []
+        pct = src.get("CarIdxLapDistPct") or []
+        best = src.get("CarIdxBestLapTime") or []
+        comp = src.get("CarIdxTireCompound") or []
+        tires = {}
+        for t in (info.get("DriverInfo") or {}).get("DriverTires") or []:
+            tires[t.get("TireIndex")] = t.get("TireCompoundType")
+        tcls = cls[team_idx] if team_idx is not None and team_idx < len(cls) else None
+        rows = []
+        for d in drv:
+            i = d.get("CarIdx")
+            if i is None or d.get("CarIsPaceCar") or d.get("IsSpectator") or i >= len(laps):
+                continue
+            if tcls is not None and i < len(cls) and cls[i] != tcls:
+                continue
+            ll = self.lastlaps.get(i, [])
+            prog = (laps[i] if laps[i] is not None and laps[i] >= 0 else 0) + (pct[i] if i < len(pct) and pct[i] and pct[i] > 0 else 0)
+            rows.append({"idx": i, "num": d.get("CarNumber"), "team": d.get("TeamName") or d.get("UserName"), "driver": d.get("UserName"),
+                         "cls": d.get("CarClassShortName"), "pos": pos[i] if i < len(pos) else 0, "opos": opos[i] if i < len(opos) else 0,
+                         "laps": laps[i], "prog": round(prog, 4), "last": ll[-1] if ll else None,
+                         "avg5": round(sum(ll[-5:]) / len(ll[-5:]), 3) if ll else None,
+                         "best": round(best[i], 3) if i < len(best) and best[i] and best[i] > 0 else None,
+                         "onPit": bool(self.inpit.get(i)), "pits": self.pits.get(i, 0),
+                         "tire": tires.get(comp[i], comp[i]) if i < len(comp) and comp[i] is not None and comp[i] >= 0 else None,
+                         "stint": (laps[i] - self.exit_lap[i]) if i in self.exit_lap and laps[i] is not None else None,
+                         "team_car": i == team_idx})
+        rows.sort(key=lambda r: (r["pos"] if r["pos"] and r["pos"] > 0 else 999, -r["prog"]))
+        return rows
+
+
+class Drivers:
+    """Seuraa tiimiauton kuljettajia: ajoaika ja kierrokset kuskeittain."""
+    def __init__(self):
+        self.cur, self.since, self.since_lap, self.time, self.laps, self.sn = None, None, None, {}, {}, None
+
+    def step(self, src, info, team_idx, sn):
+        if sn != self.sn:
+            self.__init__()
+            self.sn = sn
+        name = None
+        for d in (info.get("DriverInfo") or {}).get("Drivers") or []:
+            if d.get("CarIdx") == team_idx:
+                name = d.get("UserName")
+        t = src.get("SessionTime") or 0.0
+        laps = src.get("CarIdxLapCompleted") or []
+        lap = laps[team_idx] if team_idx is not None and team_idx < len(laps) and laps[team_idx] is not None else 0
+        lap = max(0, lap)
+        if name != self.cur:
+            if self.cur is not None and self.since is not None:
+                self.time[self.cur] = self.time.get(self.cur, 0) + (t - self.since)
+                self.laps[self.cur] = self.laps.get(self.cur, 0) + (lap - self.since_lap)
+            self.cur, self.since, self.since_lap = name, t, lap
+        tot = dict(self.time)
+        lp = dict(self.laps)
+        if self.cur is not None and self.since is not None:
+            tot[self.cur] = tot.get(self.cur, 0) + (t - self.since)
+            lp[self.cur] = lp.get(self.cur, 0) + (lap - self.since_lap)
+        return {"current": self.cur, "stintTime": round(t - self.since, 1) if self.since is not None else None,
+                "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
+
+
+VERSION = "1.7"
+TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
+CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
+
+
+def r3(v):
+    return round(v, 3) if isinstance(v, float) else v
+
+
+def at(arr, i):
+    return arr[i] if arr is not None and i < len(arr) else None
+
+
+class Events:
+    """Tapahtumaloki: kirjaa muutokset heti kun ne tapahtuvat (10 kertaa sekunnissa).
+
+    Aika on iRacingin SessionTime (kenttä "st"), joten se pysyy oikeana myös yhteyskatkojen yli.
+    """
+
+    def __init__(self, base):
+        self.f = open(base + "_events.jsonl", "a", encoding="utf-8")
+        self.sn = object()
+        self.sub = None
+        self.reset()
+
+    def reset(self):
+        self.prev = {}        # CarIdx -> edellinen tila
+        self.niw = {}         # CarIdx -> (pinta ja varikkotila ennen NotInWorldia, aika)
+        self.stall_t = {}     # CarIdx -> ruutuun pysähtymisen aika
+        self.pit_t = {}       # CarIdx -> pitlanelle tulon aika
+        self.roster = {}
+        self.state = self.flags = None
+        self.own = None
+        self.last_st = None
+
+    def w(self, st, ev, **kw):
+        row = {"st": round(st, 3), "sn": self.sn, "ev": ev}
+        row.update({k: r3(v) for k, v in kw.items()})
+        row["_t"] = round(time.time(), 2)
+        self.f.write(json.dumps(row, separators=(",", ":"), ensure_ascii=False, default=str) + "\n")
+        self.f.flush()
+
+    def step(self, src, info):
+        st = src.get("SessionTime")
+        if not isinstance(st, (int, float)):
+            return
+        wk = info.get("WeekendInfo") or {}
+        sn = src.get("SessionNum", 0) or 0
+        sub = wk.get("SubSessionID")
+        if sn != self.sn or sub != self.sub:
+            self.sn, self.sub = sn, sub
+            self.reset()
+            sess = (info.get("SessionInfo") or {}).get("Sessions") or []
+            cur = sess[sn] if 0 <= sn < len(sess) else {}
+            drv = info.get("DriverInfo") or {}
+            me = drv.get("DriverCarIdx")
+            user = next((d.get("UserName") for d in drv.get("Drivers") or [] if d.get("CarIdx") == me), None)
+            self.w(st, "session", version=VERSION, type=cur.get("SessionType"), subsession=sub,
+                   session_id=wk.get("SessionID"), track=wk.get("TrackDisplayName"), own_idx=me, logger_user=user,
+                   spectator=bool(src.get("IsSpectator", False)))
+        if self.last_st is not None and st < self.last_st - 5:
+            # SessionTime hyppäsi taaksepäin: kisa käynnistettiin uudelleen
+            self.w(st, "restart", prev_st=self.last_st)
+            roster = self.roster
+            self.reset()
+            self.roster = roster
+        self.last_st = st
+        self._roster(st, info)
+        ss = src.get("SessionState")
+        if ss != self.state:
+            self.state = ss
+            self.w(st, "state", value=ss)
+        fl = int(src.get("SessionFlags", 0) or 0) & 0xFFFF
+        if fl != self.flags:
+            self.flags = fl
+            self.w(st, "flags", value=fl, caution=bool(fl & CAUTION))
+        self._cars(src, st)
+        self._own(src, st)
+
+    def _roster(self, st, info):
+        cur = {}
+        for d in (info.get("DriverInfo") or {}).get("Drivers") or []:
+            i = d.get("CarIdx")
+            if i is None or d.get("CarIsPaceCar") or d.get("IsSpectator"):
+                continue
+            cur[i] = (d.get("UserName"), d.get("TeamName"), d.get("CarNumber"), d.get("UserID"))
+        if not self.roster:
+            self.w(st, "roster", cars=[{"car": i, "num": v[2], "team": v[1], "driver": v[0], "uid": v[3]} for i, v in sorted(cur.items())])
+        else:
+            for i, v in cur.items():
+                old = self.roster.get(i)
+                if old is None or old[0] != v[0]:
+                    self.w(st, "driver", car=i, num=v[2], team=v[1], driver=v[0], uid=v[3], prev=old[0] if old else None)
+        self.roster = cur
+
+    def _cars(self, src, st):
+        lc_a = src.get("CarIdxLapCompleted") or []
+        pct_a = src.get("CarIdxLapDistPct")
+        pit_a = src.get("CarIdxOnPitRoad")
+        surf_a = src.get("CarIdxTrackSurface")
+        fr_a = src.get("CarIdxFastRepairsUsed")
+        last_a = src.get("CarIdxLastLapTime")
+        pos_a = src.get("CarIdxPosition")
+        cpos_a = src.get("CarIdxClassPosition")
+        cfl_a = src.get("CarIdxSessionFlags")
+        for i in range(len(lc_a)):
+            lc, pct, surf = lc_a[i], at(pct_a, i), at(surf_a, i)
+            if i not in self.roster:
+                continue
+            pit = bool(at(pit_a, i))
+            fr, last, cfl = at(fr_a, i), at(last_a, i), at(cfl_a, i)
+            cur = {"lc": lc, "pct": pct, "st": st, "pit": pit, "surf": surf, "fr": fr, "last": last, "cfl": cfl}
+            p = self.prev.get(i)
+            self.prev[i] = cur
+            if p is None:
+                continue
+            # maaliviivan ylitys, aika interpoloituna LapDistPct:n avulla
+            if isinstance(lc, int) and isinstance(p["lc"], int) and lc > p["lc"] and lc >= 0:
+                tx, exact = st, False
+                p0 = p["pct"]
+                if isinstance(p0, float) and isinstance(pct, float) and 0 <= pct < p0 and lc == p["lc"] + 1:
+                    d = (1 - p0) + pct
+                    if d > 0:
+                        tx, exact = p["st"] + (st - p["st"]) * (1 - p0) / d, True
+                self.w(tx, "cross", car=i, lap=lc, pos=at(pos_a, i), cpos=at(cpos_a, i), pit=pit, exact=exact,
+                       window=st - p["st"])
+            if pit != p["pit"]:
+                if pit:
+                    self.pit_t[i] = st
+                    self.w(st, "pit_in", car=i, lap=lc, pct=pct, surf=TRK.get(surf, surf))
+                else:
+                    t0 = self.pit_t.pop(i, None)
+                    self.w(st, "pit_out", car=i, lap=lc, pct=pct, pitroad_s=(st - t0) if t0 is not None else None)
+            if surf != p["surf"]:
+                self.w(st, "surf", car=i, lap=lc, pct=pct, frm=TRK.get(p["surf"], p["surf"]), to=TRK.get(surf, surf), pit=pit)
+                if surf == -1:
+                    self.niw[i] = (p["surf"], p["pit"], st)
+                elif p["surf"] == -1:
+                    before = self.niw.pop(i, None)
+                    if surf == 1 and before is not None and not before[1] and before[0] in (0, 2, 3):
+                        # hävisi radalta ja ilmestyi suoraan ruutuun ilman pitlanelle ajoa = hinaus
+                        self.w(st, "tow", car=i, lap=lc, from_surf=TRK.get(before[0], before[0]), niw_s=st - before[2])
+                if surf == 1:
+                    self.stall_t[i] = st
+                    self.w(st, "stall_in", car=i, lap=lc)
+                elif p["surf"] == 1:
+                    t0 = self.stall_t.pop(i, None)
+                    self.w(st, "stall_out", car=i, lap=lc, stall_s=(st - t0) if t0 is not None else None)
+            if isinstance(fr, int) and isinstance(p["fr"], int) and fr > p["fr"]:
+                self.w(st, "fast_repair", car=i, lap=lc, used=fr)
+            if isinstance(last, float) and last > 0 and last != p["last"]:
+                self.w(st, "lap_time", car=i, lap=lc, t=last)
+            if isinstance(cfl, int) and isinstance(p["cfl"], int) and (cfl ^ p["cfl"]) & CAR_FLAG_MASK:
+                self.w(st, "car_flags", car=i, lap=lc, value=cfl & CAR_FLAG_MASK)
+
+    def _own(self, src, st):
+        """Oman auton pitin erittely: tankkaus, renkaat, pakollinen ja vapaaehtoinen korjaus."""
+        stall = bool(src.get("PlayerCarInPitStall", False))
+        fuel = src.get("FuelLevel")
+        rep = src.get("PitRepairLeft") or 0.0
+        opt = src.get("PitOptRepairLeft") or 0.0
+        active = bool(src.get("PitstopActive", False))
+        bits = int(src.get("PitSvFlags", 0) or 0)
+        lap = src.get("LapCompleted")
+        o = self.own
+        if stall and o is None:
+            self.own = o = {"t0": st, "last": st, "fuel0": fuel, "fuel1": fuel, "lastfuel": fuel, "rep_max": rep, "opt_max": opt,
+                            "active_s": 0.0, "fuel_s": 0.0, "tyre_end": None, "fuel_end": None, "rep_s": 0.0, "opt_s": 0.0, "tyres": 0,
+                            "fr0": src.get("FastRepairUsed"), "lap": lap, "first_active": None, "last_active": None}
+            self.w(st, "own_stall_in", lap=lap, fuel=fuel, repair_left=rep, opt_repair_left=opt, sv_flags=bits)
+            return
+        if o is None:
+            return
+        if stall:
+            dt = max(0.0, min(1.0, st - o["last"]))
+            o["last"] = st
+            o["rep_max"], o["opt_max"] = max(o["rep_max"], rep), max(o["opt_max"], opt)
+            if active:
+                o["active_s"] += dt
+                o["first_active"] = o["first_active"] if o["first_active"] is not None else st
+                o["last_active"] = st
+                if bits & 0x0F:
+                    o["tyre_end"] = st
+                    o["tyres"] |= bits & 0x0F
+            if isinstance(fuel, float) and isinstance(o["lastfuel"], float) and fuel > o["lastfuel"] + 0.0005:
+                o["fuel_s"] += dt
+                o["fuel_end"] = st
+            if isinstance(fuel, float):
+                o["fuel1"] = max(o["fuel1"] or 0.0, fuel)
+                o["lastfuel"] = fuel
+            if rep > 0:
+                o["rep_s"] += dt
+            elif opt > 0:
+                o["opt_s"] += dt
+            return
+        fr1 = src.get("FastRepairUsed")
+        fa = o["first_active"]
+        added = (o["fuel1"] - o["fuel0"]) if isinstance(o["fuel1"], float) and isinstance(o["fuel0"], float) else None
+        self.w(st, "own_pit", lap=o["lap"], stall_s=st - o["t0"], service_active_s=o["active_s"],
+               wait_before_service_s=(o["first_active"] - o["t0"]) if o["first_active"] is not None else None,
+               fuel_added=added, fuel_s=o["fuel_s"],
+               fuel_done_s=(o["fuel_end"] - fa) if fa is not None and o["fuel_end"] is not None else None,
+               tyres_done_s=(o["tyre_end"] - fa) if fa is not None and o["tyre_end"] is not None else None,
+               tyres=[c for k, c in enumerate(CORNERS) if o["tyres"] & (1 << k)],
+               repair_s=o["rep_max"], repair_counted_s=o["rep_s"], opt_repair_s=o["opt_max"], opt_repair_counted_s=o["opt_s"],
+               fast_repair=bool(isinstance(fr1, int) and isinstance(o["fr0"], int) and fr1 > o["fr0"]),
+               sv_status=src.get("PlayerCarPitSvStatus"))
+        self.own = None
+
+
+class Logger:
+    def __init__(self):
+        os.makedirs(os.path.join(HERE, "lokit"), exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M")
+        self.base = os.path.join(HERE, "lokit", f"iracing_{stamp}")
+        self.f = open(self.base + ".jsonl", "a", encoding="utf-8")
+        self.last = 0
+        self.info_upd = None
+        self.info_n = 0
+        self.events = Events(self.base)
+        log(f"Loki: {self.base}.jsonl (+ _events.jsonl)")
+
+    def step(self, src, info):
+        try:
+            self.events.step(src, info)
+        except Exception as e:
+            log(f"Tapahtumalokin virhe: {e}")
+        now = time.time()
+        if now - self.last < 1.0:
+            return
+        self.last = now
+        upd = getattr(getattr(src, "ir", None), "_header", None)
+        upd = upd.session_info_update if upd is not None else id(info)
+        if upd != self.info_upd:
+            self.info_upd = upd
+            self.info_n += 1
+            with open(f"{self.base}_session_{self.info_n:03d}.json", "w", encoding="utf-8") as g:
+                json.dump(info, g, ensure_ascii=False, default=str)
+        row = {"_t": round(now, 2)}
+        for k in PLAYER + CARIDX:
+            v = src.get(k)
+            if isinstance(v, float):
+                v = round(v, 4)
+            elif isinstance(v, (list, tuple)):
+                v = [round(x, 4) if isinstance(x, float) else x for x in v]
+            row[k] = v
+        self.f.write(json.dumps(row, separators=(",", ":"), default=str) + "\n")
+        self.f.flush()
+
+
+def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
+    if not src.ok():
+        return {"seq": seq, "connected": False, "src": src.name}
+    src.freeze()
+    info, wear = tr.step(src)
+    wk = info.get("WeekendInfo") or {}
+    opts = wk.get("WeekendOptions") or {}
+    drv = info.get("DriverInfo") or {}
+    sess = (info.get("SessionInfo") or {}).get("Sessions") or []
+    sn = src.get("SessionNum", 0) or 0
+    cur = sess[sn] if 0 <= sn < len(sess) else (sess[-1] if sess else {})
+    idx = drv.get("DriverCarIdx")
+    car = ""
+    for d in drv.get("Drivers") or []:
+        if d.get("CarIdx") == idx:
+            car = d.get("CarScreenName") or ""
+    fmax = num(drv.get("DriverCarFuelMaxLtr"))
+    fpct = num(drv.get("DriverCarMaxFuelPct")) or 1.0
+    tank = round(fmax * fpct, 2) if fmax else None
+    race_s = num(cur.get("SessionTime"))
+    avg_lap, avg_fuel, n_avg = tr.averages()
+    remain = src.get("SessionTimeRemain")
+    if isinstance(remain, (int, float)) and (remain < 0 or remain >= 604000):
+        remain = None
+    laps_ex = src.get("SessionLapsRemainEx")
+    if not isinstance(laps_ex, int) or laps_ex >= 32767:
+        laps_ex = None
+    fl = src.get("FuelLevel")
+    fld, oth, drvs = [], [], None
+    if field is not None:
+        if getattr(field, "sn", None) != sn:
+            field.reset()
+            field.sn = sn
+        field.step(src)
+        fld = field.table(src, info, idx)
+        oth = field.others(src, info, idx)
+        if not hasattr(field, "drivers"):
+            field.drivers = Drivers()
+        drvs = field.drivers.step(src, info, idx, sn)
+    if logger is not None:
+        logger.step(src, info)
+    if pusher is not None and field is not None:
+        try:
+            pusher.step(src, info, tr, field, sn)
+        except Exception as e:
+            log(f"Pitwall-datan koonti epäonnistui: {e}")
+    return {
+        "weather": {"wet": src.get("TrackWetness"), "declaredWet": bool(src.get("WeatherDeclaredWet", False)),
+                    "rain": round(src.get("Precipitation", 0) or 0, 3), "air": round(src.get("AirTemp", 0) or 0, 1),
+                    "track": round(src.get("TrackTempCrew", 0) or 0, 1)},
+        "field": fld, "others": oth, "teamDrivers": drvs, "teamIdx": idx, "camIdx": src.get("CamCarIdx"), "spectator": bool(src.get("IsSpectator", False)),
+        "onTrack": bool(src.get("IsOnTrack", False)),
+        "seq": seq, "connected": True, "src": src.name,
+        "track": wk.get("TrackDisplayName"), "car": car, "sessionType": cur.get("SessionType"),
+        "tank": tank, "raceMin": round(race_s / 60, 1) if race_s and race_s < 1e6 else None,
+        "cautions": yesno(opts.get("CourseCautions")), "incLimit": yesno(opts.get("IncidentLimit")),
+        "timeRemain": round(remain, 1) if isinstance(remain, (int, float)) else None, "lapsRemainEx": laps_ex,
+        "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
+        "lap": src.get("Lap"), "lapDone": src.get("LapCompleted"), "lapPct": round(src.get("LapDistPct", 0) or 0, 4),
+        "onPit": bool(src.get("OnPitRoad", False)), "inStall": bool(src.get("PlayerCarInPitStall", False)),
+        "caution": bool(int(src.get("SessionFlags", 0) or 0) & CAUTION),
+        "inc": src.get("PlayerCarTeamIncidentCount"),
+        "avgLap": avg_lap, "avgFuel": avg_fuel, "nAvg": n_avg,
+        "laps": tr.laps[-40:], "wear": wear, "wearReadings": tr.wear_readings,
+        "tireAge": (src.get("LapCompleted", 0) or 0) - tr.tire_age_start,
+        "tireAges": {c: (src.get("LapCompleted", 0) or 0) - tr.corner_start[c] for c in CORNERS},
+        "cornerReadings": tr.corner_readings,
+    }
+
+
+
+def event_class(num):
+    """Rengas Turku 24h -luokat kilpailunumeron mukaan."""
+    try:
+        n = int(num)
+    except (TypeError, ValueError):
+        return None
+    return "Pro" if n < 100 else "Pro-Am" if n < 200 else "Rataketut" if n < 300 else "Aloittelijat" if n < 400 else None
+
+
+def load_config():
+    cfg = {"pitwall_avain": "", "lahetys": True}
+    try:
+        with open(CONFIG_FILE, encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    except FileNotFoundError:
+        try:
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except OSError:
+            pass
+    except Exception as e:
+        log(f"Asetustiedosto virheellinen ({e}), Pitwall-lähetys pois päältä.")
+    key = str(cfg.get("pitwall_avain") or "").strip()
+    m = __import__("re").search(r"k=([a-z0-9]{16,})", key)   # koko pitwall-linkin voi liittää
+    cfg["key"] = m.group(1) if m else key
+    return cfg
+
+
+class Pusher:
+    """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
+
+    def __init__(self, key):
+        self.base = f"{DB_URL}/t/{key}"
+        self.q, self.lock, self.last = {}, threading.Lock(), {}
+        self.ok, self.fail = 0, 0
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def due(self, name, every):
+        now = time.time()
+        if now - self.last.get(name, 0) >= every:
+            self.last[name] = now
+            return True
+        return False
+
+    def put(self, path, data):
+        with self.lock:
+            self.q[path] = data       # uusin korvaa vanhan, jos verkko on hidas
+
+    def loop(self):
+        import urllib.request
+        while True:
+            with self.lock:
+                items, self.q = list(self.q.items()), {}
+            for path, data in items:
+                try:
+                    req = urllib.request.Request(f"{self.base}/{path}.json", data=json.dumps(data, default=str).encode(),
+                                                 method="PUT", headers={"Content-Type": "application/json"})
+                    urllib.request.urlopen(req, timeout=8).read()
+                    if self.fail:
+                        log("Pitwall-yhteys palasi.")
+                    self.ok, self.fail = self.ok + 1, 0
+                except Exception as e:
+                    self.fail += 1
+                    if self.fail in (1, 10) or self.fail % 100 == 0:
+                        log(f"Pitwall-lähetys epäonnistui ({e}). Data tallentuu silti lokiin.")
+            time.sleep(0.5)
+
+    def step(self, src, info, tr, field, sn):
+        if not field.__dict__.get("sn") == sn:
+            return
+        wk = info.get("WeekendInfo") or {}
+        drv = info.get("DriverInfo") or {}
+        drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator")]
+        laps = src.get("CarIdxLapCompleted") or []
+        pct = src.get("CarIdxLapDistPct") or []
+        f2 = src.get("CarIdxF2Time") or []
+        best = src.get("CarIdxBestLapTime") or []
+        now = round(time.time(), 1)
+        rows = []
+        for d in drivers:
+            i = d.get("CarIdx")
+            if i is None or i >= len(laps) or laps[i] is None or laps[i] < 0:
+                continue
+            ll, cl = field.lastlaps.get(i, []), field.clean.get(i, [])
+            rows.append({"idx": i, "num": str(d.get("CarNumber")), "team": d.get("TeamName") or d.get("UserName"),
+                         "cls": event_class(d.get("CarNumber")) or d.get("CarClassShortName"), "laps": laps[i],
+                         "prog": round(laps[i] + (pct[i] if i < len(pct) and pct[i] and pct[i] > 0 else 0), 4),
+                         "f2": round(f2[i], 2) if i < len(f2) and f2[i] and f2[i] > 0 else None,
+                         "last": ll[-1] if ll else None, "avg3": round(sum(cl[-3:]) / len(cl[-3:]), 3) if len(cl) >= 1 else None,
+                         "best": round(best[i], 3) if i < len(best) and best[i] and best[i] > 0 else None,
+                         "pits": field.pits.get(i, 0), "onPit": bool(field.inpit.get(i)),
+                         "stint": laps[i] - field.exit_lap.get(i, 0), "prevStint": field.prev_stint.get(i)})
+        rows.sort(key=lambda r: -r["prog"])
+        for k, r in enumerate(rows):
+            r["pos"] = k + 1
+        if rows and self.due("field", 5):
+            self.put("field", {"ts": now, "rows": rows})
+        if self.due("session", 10):
+            remain = src.get("SessionTimeRemain")
+            self.put("session", {"ts": now, "remain": remain if isinstance(remain, (int, float)) and 0 <= remain < 604000 else None,
+                                 "tod": src.get("SessionTimeOfDay"), "air": src.get("AirTemp"), "track": src.get("TrackTempCrew"),
+                                 "sky": {0: "Clear", 1: "Partly Cloudy", 2: "Mostly Cloudy", 3: "Overcast"}.get(src.get("Skies"), wk.get("TrackSkies")),
+                                 "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName")})
+        # oma auto vain ajavalta koneelta (katsoja ei näe bensaa)
+        me = drv.get("DriverCarIdx")
+        if src.get("IsSpectator", False) or me is None or not self.due("car", 2):
+            return
+        r = next((x for x in rows if x["idx"] == me), None)
+        if r is None:
+            return
+        cls_rows = [x for x in rows if x["cls"] == r["cls"]]
+        k = cls_rows.index(r)
+        def gap(a, b):
+            if a and b and a.get("f2") is not None and b.get("f2") is not None and a["laps"] == b["laps"]:
+                return round(b["f2"] - a["f2"], 1)
+            return round((a["prog"] - b["prog"]) * (r["last"] or 0), 1) if a and b and r["last"] else None
+        avg_lap, avg_fuel, _ = tr.averages()
+        lc = src.get("LapCompleted", 0) or 0
+        fl = src.get("FuelLevel")
+        self.put(f"cars/{r['num']}", {"ts": now, "src": "rigi", "num": r["num"], "team": r["team"], "cls": r["cls"],
+                                      "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
+                                      "avg5": avg_lap, "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
+                                      "fpl": avg_fuel, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
+                                      "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],
+                                      "inc": src.get("PlayerCarTeamIncidentCount"), "fr": src.get("FastRepairUsed"),
+                                      "gapA": gap(cls_rows[k - 1], r) if k > 0 else None,
+                                      "gapB": -gap(r, cls_rows[k + 1]) if k + 1 < len(cls_rows) and gap(r, cls_rows[k + 1]) is not None else None})
+
+
+# ---------------------------------------------------------------- palvelin
+STATE = {"payload": {"connected": False}, "lock": threading.Lock()}
+
+
+def reader(src, force_log=False, pusher=None):
+    tr = Tracker()
+    field = Field()
+    logger = Logger() if (force_log or getattr(src, "name", "") != "replay") else None
+    seq, was = 0, None
+    while True:
+        try:
+            seq += 1
+            p = build_payload(src, tr, seq, field, logger, pusher)
+            with STATE["lock"]:
+                STATE["payload"] = p
+            if p.get("connected") != was:
+                was = p.get("connected")
+                log("iRacing yhdistetty." if was else "Odotetaan iRacingia…")
+        except Exception as e:
+            log(f"Lukuvirhe: {e}")
+        time.sleep(0.1)
+
+
+ALLOWED = {f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "SorsaBridge/" + VERSION
+
+    def log_message(self, *a):
+        pass
+
+    def send_body(self, code, body, ctype):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        origin = self.headers.get("Origin")
+        if path == "/ws" and self.headers.get("Upgrade", "").lower() == "websocket":
+            if origin and origin not in ALLOWED:
+                return self.send_body(403, b"forbidden", "text/plain")
+            return self.websocket()
+        if path == "/data":
+            with STATE["lock"]:
+                body = json.dumps(STATE["payload"]).encode()
+            return self.send_body(200, body, "application/json")
+        if path in ("/", "/index.html"):
+            try:
+                path = os.path.join(HERE, "bensalaskuri.html")   # exen vieressä oleva korvaa sisäänrakennetun
+                if not os.path.exists(path):
+                    path = os.path.join(BUNDLE, "bensalaskuri.html")
+                with open(path, "rb") as f:
+                    return self.send_body(200, f.read(), "text/html; charset=utf-8")
+            except OSError:
+                return self.send_body(500, "bensalaskuri.html puuttuu sorsa_bridge.py:n kansiosta".encode(), "text/plain; charset=utf-8")
+        self.send_body(404, b"not found", "text/plain")
+
+    def websocket(self):
+        key = self.headers.get("Sec-WebSocket-Key", "")
+        accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+        self.send_response(101, "Switching Protocols")
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", accept)
+        self.end_headers()
+        self.close_connection = True
+        log("Laskuri yhdistetty.")
+        try:
+            while True:
+                with STATE["lock"]:
+                    data = json.dumps(STATE["payload"]).encode()
+                n = len(data)
+                head = struct.pack("!BB", 0x81, n) if n < 126 else (struct.pack("!BBH", 0x81, 126, n) if n < 65536 else struct.pack("!BBQ", 0x81, 127, n))
+                self.wfile.write(head + data)
+                self.wfile.flush()
+                time.sleep(0.5)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.error):
+            log("Laskuri sulki yhteyden.")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Sorsa Bridge")
+    ap.add_argument("--replay", help="toista .ibt-tiedostoa iRacingin sijaan")
+    ap.add_argument("--speed", type=float, default=10, help="toistonopeus (oletus 10x)")
+    ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--log", action="store_true", help=argparse.SUPPRESS)
+    args = ap.parse_args()
+    if irsdk is None:
+        print("pyirsdk puuttuu. Asenna:  pip install pyirsdk")
+        sys.exit(1)
+    src = ReplaySource(args.replay, args.speed) if args.replay else LiveSource()
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    except OSError as e:
+        print(f"Porttia {args.port} ei saatu ({e}). Onko Sorsa Bridge jo käynnissä?")
+        sys.exit(1)
+    server.daemon_threads = True
+    cfg = load_config()
+    pusher = None
+    if cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
+        pusher = Pusher(cfg["key"])
+    threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
+    print("=" * 60)
+    print(f" Sorsa Bridge v{VERSION} käynnissä" + (" (toisto)" if args.replay else ""))
+    print(" Sorsa Pitwall: " + ("lähetys päällä" if pusher else f"ei käytössä (lisää avain tiedostoon {os.path.basename(CONFIG_FILE)})"))
+    print(f" Avaa Chromessa: http://localhost:{args.port}/")
+    print(" Lopetus: Ctrl+C")
+    print("=" * 60, flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nLopetettu.")
+
+
+if __name__ == "__main__":
+    main()
