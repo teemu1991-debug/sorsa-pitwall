@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.0 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.1 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -90,3 +90,5 @@ v3.0: kisat omilla avaimillaan
 SORSA OVERLAY (valinnainen)
 SorsaOverlay.exe (aiemmin iRacing Overlays) näyttää Standings-, Relative- ja Weather-overlayt
 iRacingin päällä. Vaatii .NET 8 Desktop Runtimen. Vanhat asetukset siirtyvät automaattisesti.
+
+v3.1: osuusajat tallennetaan erilleen Pitwallin datasta, jolloin Pitwall avautuu nopeasti myös 24 h kisan lopussa.

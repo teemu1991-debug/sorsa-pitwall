@@ -95,7 +95,8 @@ function fromDemo(J){const F=J.fields;D={team:J.team,tend:J.tend,cars:{}};
  car=J.team[0];rival=J.rival;$('rname').textContent='Clicra Endurance · Okayama';init()}
 const S={sec:{},secu:{},secsess:{},session:null,field:null,cfg:null,drivers:{},drivershist:{}};let incPrac=false;
 const status=(on,txt)=>{$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt};
-function stream(path,key){Sorsa.stream(path,st=>{S[key]=st;rebuild()},status)}
+/* kaksi striimiä: Pitwallin data (d) ja osuusajat (s) */
+function streams(){Sorsa.stream('',st=>{st=st||{};S.session=st.session;S.field=st.field;S.cfg=st.config;S.drivers=st.drivers||{};S.drivershist=st.drivershist||{};rebuild()},status);Sorsa.stream('s:',st=>{st=st||{};S.sec=st.sec||{};S.secu=st.secu||{};S.secsess=st.secsess||{};rebuild()},status)}
 function driverAt(num,n,d,src){const sw=(src||S.drivers)?.[num]?.swaps;return sw?Sorsa.driverAt(sw,n,d):d}
 let rbT=0;function rebuild(){clearTimeout(rbT);rbT=setTimeout(()=>{
  const rows=S.field?.rows||[],team=Object.keys(S.cfg?.cars||{});D={team:team.length?team:[],tend:0,cars:{},extra:{}};
@@ -231,7 +232,7 @@ $('incPrac').onchange=e=>{incPrac=e.target.checked;draw()};
 $('tl').onclick=()=>{view='live';draw()};$('ta').onclick=()=>{view='ana';draw()};
 const ro=new ResizeObserver(()=>draw());ro.observe(document.body);
 if(KEY){$('pb').hidden=true;$('pb').style.display='none';$('liveBox').hidden=false;$('demo').hidden=true;
- stream('sec','sec');stream('secu','secu');stream('secsess','secsess');stream('session','session');stream('drivershist','drivershist');stream('field','field');stream('config','cfg');stream('drivers','drivers');
+ streams();
  setInterval(()=>{if(D.tend)draw()},5000)}
 else{setInterval(()=>{if(!playing||!D.tend)return;T=Math.min(D.tend,T+speed*0.25);if(T>=D.tend)playing=false;draw()},250);
  fetch('okayama_demo.json').then(r=>r.json()).then(fromDemo).catch(e=>{$('say').textContent='Demodatan lataus epäonnistui.'})}

@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v3.0): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v3.1): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -432,7 +432,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.0"
+VERSION = "3.1"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1039,7 +1039,8 @@ class Pusher:
     """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
 
     def __init__(self, key, field_s=10, pos_s=2):
-        self.base = f"{DB_URL}/e/{key}/d"
+        self.base = f"{DB_URL}/e/{key}/d"       # Pitwallin data
+        self.sbase = f"{DB_URL}/e/{key}/s"      # osuusajat (Coach), erillään jotta Pitwall ei lataa niitä
         self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or __import__("socket").gethostname() or "kone")[:40]
         self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
@@ -1062,10 +1063,15 @@ class Pusher:
         with self.lock:
             self.q[path] = data       # uusin korvaa vanhan, jos verkko on hidas
 
+    SPLIT = ("sec", "secu", "secsess", "secmeta", "track")
+
+    def url(self, path):
+        return f"{self.sbase if path.split('/')[0] in self.SPLIT else self.base}/{path}.json"
+
     def get(self, path):
         import urllib.request
         try:
-            with urllib.request.urlopen(f"{self.base}/{path}.json", timeout=8) as r:
+            with urllib.request.urlopen(self.url(path), timeout=8) as r:
                 return json.loads(r.read() or b"null")
         except Exception:
             return None
@@ -1121,7 +1127,7 @@ class Pusher:
                 items, self.q = list(self.q.items()), {}
             for path, data in items:
                 try:
-                    req = urllib.request.Request(f"{self.base}/{path}.json", data=json.dumps(data, default=str).encode(),
+                    req = urllib.request.Request(self.url(path), data=json.dumps(data, default=str).encode(),
                                                  method="PUT", headers={"Content-Type": "application/json"})
                     urllib.request.urlopen(req, timeout=8).read()
                     if self.fail:

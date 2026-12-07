@@ -941,8 +941,8 @@ if(KEY){
   $('shareBtn').hidden=false;
   const upd=p=>{if(p.startsWith('/pos')){if(vis('map'))renderMap()}else render()};
   /* vain Pitwallin tarvitsemat osat: osuusajat (sec) ovat Coachin ja voivat olla megatavuja */
-  for(const k of ['config','cars','field','session','pos','temps','pits','laps','stops','drivers','bridges'])
-    Sorsa.stream(k,(st,ev)=>{S[k]=st;norm();upd('/'+k+ev.path);if(k==='config'&&ev.path==='/'&&!st)setLive(false,'Kisaa ei löytynyt tällä avaimella')},setLive);
+  /* yksi striimi koko Pitwallin datalle; osuusajat ovat erillään (s), joten ne eivät kuormita Pitwallia */
+  Sorsa.stream('',(st,ev)=>{S=st;norm();upd(ev.path);if(ev.path==='/'&&!S.config)setLive(false,'Kisaa ei löytynyt tällä avaimella')},setLive);
 }else if(location.hash==='#demo'){
   demoOn=true;$('demoBar').hidden=false;S=demo();norm();setLive(true,'Esimerkkidata');
   Sorsa.template('rt24h').then(t=>{S.config.rules=t.rules;render()}).catch(()=>{});render();

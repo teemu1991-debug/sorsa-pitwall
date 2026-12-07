@@ -11,7 +11,8 @@
     return m && KEY_RE.test(m[1]) ? m[1] : '';
   }
   const KEY = keyFrom(location.hash);
-  const url = (path, key) => `${DB}/e/${key || KEY}/d${path ? '/' + path : ''}.json`;
+  /* d = Pitwallin data, s = osuusajat (Coach). Polku 's:sec' osoittaa s-osaan. */
+  const url = (path, key) => { const m = String(path || '').match(/^s:(.*)$/); const part = m ? 's' : 'd', p = m ? m[1] : path; return `${DB}/e/${key || KEY}/${part}${p ? '/' + p : ''}.json` };
 
   async function req(method, path, data, key) {
     const r = await fetch(url(path, key), { method, body: data === undefined ? undefined : JSON.stringify(data) });
