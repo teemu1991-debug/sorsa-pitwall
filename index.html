@@ -54,7 +54,7 @@ button{font:inherit;cursor:pointer}
 .views button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px 8px 0 0;padding:9px 18px;min-height:42px;font-weight:600}
 .views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
-<nav class="views" id="views"><button data-view="race" aria-pressed="true">Kisa</button><button data-view="plan" aria-pressed="false">Ajosuunnitelma</button></nav>
+<nav class="views" id="views"><button data-view="race" aria-pressed="true">Kisa</button><button data-view="plan" aria-pressed="false">Stint plan</button></nav>
 <div class="demo" id="demoBar" hidden>Esimerkkidata. Lisää osoitteeseen tiimiavain (#k=...), niin näkymä lukee siltojen oikeaa dataa.</div>
 
 <style>
@@ -105,7 +105,7 @@ main[hidden]{display:none}
 .panel h2{font:600 20px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .rot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .rot h3{margin:0 0 6px;font-size:15px}
-.rrow{display:grid;grid-template-columns:7.5em minmax(40px,1fr) 4.2em 4.6em 4.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.rrow{display:grid;grid-template-columns:7.5em minmax(40px,1fr) 4.2em 4.6em 4.6em 4.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
 .rrow.hd{font-size:12px;color:var(--mute);padding:0}
 .rrow .t{font-family:"Barlow Condensed",sans-serif;font-weight:600;text-align:right;font-size:15px}
 .rrow .t.hi{color:var(--acc)}
@@ -136,10 +136,16 @@ main[hidden]{display:none}
     <h2>Rengasennuste <span class="mute" style="font:400 13px Barlow">heikoin rengas, % jäljellä</span></h2>
     <div id="fc"></div>
     <p class="mute" style="font-size:13px;margin:6px 0 0" id="fcNote"></p>
+    <details style="font-size:14px;margin-top:8px"><summary style="cursor:pointer;font-weight:600">Miten ennuste lasketaan</summary>
+      <p style="margin:6px 0 0">Jokaisesta omasta pitistä lasketaan renkaiden kuluma kierrosta kohden: edellisen pitin lukema (tai 100 %, jos rengas vaihdettiin) miinus tämän pitin lukema, jaettuna stintin kierroksilla. Kuluma kohdistetaan stintin ajaneille kuskeille kuskinvaihtojen perusteella.</p>
+      <p style="margin:6px 0 0">Mallissa jokaisella kuskilla on oma kulumataso, ja radan lämpötila muuttaa sitä saman verran kaikilla kuskeilla. Lämpötilan vaikutus arvioidaan, kun stinttejä on ajettu vähintään neljä ja niiden välillä on vähintään 3 °C:n lämpöero. Siihen asti ennuste käyttää keskimääräistä kulumaa.</p>
+      <p style="margin:6px 0 0"><b>Nyt</b> = viimeisin pittilukema miinus nykyisen kuskin arvioitu kuluma pitin jälkeen ajetuilta kierroksilta. <b>+1–3 stintti</b> lasketaan täyden tankin pituisina stintteinä nykyisellä Ka 3 krs -kierrosajalla, ja ajankohdan radan lämpö tulee kilpailunjohdon ennusteesta. Ensimmäinen stintti lasketaan nykyisellä kuskilla, myöhemmät auton keskimääräisellä kulumalla, koska kuskia ei vielä tiedetä.</p>
+      <p style="margin:6px 0 0"><b>Heikoin</b> = eniten kulunut rengas. Alle 55 % keltainen, alle 35 % punainen. Suositus perustuu siihen, minkä stintin aikana heikoin rengas menee alle 35 %:n. Ennuste tarkentuu jokaisen pitin myötä, eikä se tiedä esimerkiksi kolareista tai jarrutuksessa lukittuneista renkaista.</p>
+    </details>
   </section>
 </section>
 <section class="panel" aria-label="Kuskikierto">
-  <h2>Kuskikierto <span class="mute" style="font:400 13px Barlow">kierrokset suhteessa rajaan · paras ja keskiarvo puhtaista kierroksista</span></h2>
+  <h2>Kuskikierto <span class="mute" style="font:400 13px Barlow">laps suhteessa rajaan · Best, Ka 3 krs (kuskin 3 viimeisintä) ja Ka puhtaista kierroksista</span></h2>
   <div class="rot" id="rot"></div>
 </section>
 
@@ -163,12 +169,12 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 </section>
 
 <section class="panel" aria-label="Kilpailutilanne">
-  <h2>Kilpailutilanne <span class="tabs" id="clsTabs"></span></h2>
+  <h2>Standings <span class="tabs" id="clsTabs"></span></h2>
   <div class="scroll"><table>
-    <thead><tr><th>Sija</th><th>Luokka</th><th class="l">#</th><th class="l">Tiimi</th><th>Kierr.</th><th>Gap</th><th>Int</th><th>Viim.</th><th>Ka 3 krs</th><th>Paras</th><th>Pitit</th><th>Ed. stintti</th><th>Stintti</th><th class="l"></th></tr></thead>
+    <thead><tr><th>Pos</th><th>Class</th><th class="l">#</th><th class="l">Tiimi</th><th>Laps</th><th>Gap</th><th>Int</th><th>Last</th><th>Ka 3 krs</th><th>Best</th><th>Pits</th><th>Prev stint</th><th>Stint</th><th class="l"></th></tr></thead>
     <tbody id="field"></tbody>
   </table></div>
-  <p class="mute" style="font-size:13px;margin:8px 0 0">Gap = ero luokan kärkeen, Int = ero edellä olevaan. Stintti = kierroksia edellisestä pitistä. Ed. stintti = edellisen stintin pituus kierroksina. Ka 3 krs = kolmen viimeisimmän kierroksen keskiarvo, pittikierrokset pois lukien.</p>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Gap = ero luokan kärkeen, Int = ero edellä olevaan. Stint = kierroksia edellisestä pitistä. Prev stint = edellisen stintin pituus kierroksina. Ka 3 krs = kolmen viimeisimmän kierroksen keskiarvo, pittikierrokset pois lukien.</p>
 </section>
 </main>
 
@@ -189,7 +195,7 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 </style>
 <main id="vPlan" hidden>
 <section class="panel" aria-label="Suunnitelman asetukset">
-  <h2>Ajosuunnitelma <span class="mute" style="font:400 13px Barlow">päivittyy kulutuksen, kierrosaikojen ja kuskinvaihtojen mukaan</span></h2>
+  <h2>Stint plan <span class="mute" style="font:400 13px Barlow">päivittyy kulutuksen, kierrosaikojen ja kuskinvaihtojen mukaan</span></h2>
   <div class="pcfg">
     <label>Yhteiset spotterit (kaikille autoille, pilkulla erotettuna)<input id="spAll" placeholder="esim. Liisa, Matti"></label>
     <label>Spotterivuoron pituus (h)<input id="spShift" inputmode="decimal" value="3"></label>
@@ -311,7 +317,7 @@ function renderMap(){
     return{o,svg:`<g opacity="${pit?.45:1}"><circle cx="${P[0]}" cy="${P[1]}" r="${o?17:10}" fill="${c}" stroke="${o?'var(--ink)':'#0008'}" stroke-width="${o?5:2}"/>${o?`<text x="${P[0]+22}" y="${P[1]+9}" font-size="30" font-weight="700" fill="var(--ink)" font-family="Barlow Condensed" paint-order="stroke" stroke="var(--bg)" stroke-width="6">#${esc(num)}${pit?' PIT':''}</text>`:''}</g>`}});
   const S0=TRACK.pts[0];
   $('map').innerHTML=`<path d="${trackD}" fill="none" stroke="var(--line)" stroke-width="18" stroke-linejoin="round"/><path d="${trackD}" fill="none" stroke="var(--panel2)" stroke-width="10" stroke-linejoin="round"/>${pitD?`<path d="${pitD}" fill="none" stroke="var(--warn)" stroke-opacity=".5" stroke-width="6"/>`:''}<rect x="${S0[0]-4}" y="${S0[1]-18}" width="8" height="36" fill="var(--ink)"/>`+dots.filter(d=>!d.o).map(d=>d.svg).join('')+dots.filter(d=>d.o).map(d=>d.svg).join('');
-  $('mapLeg').innerHTML=Object.entries(CLSC).filter(([k])=>rows.some(r=>r.cls===k)).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')+'<span>Iso merkki = oma auto · himmeä = varikolla</span>';
+  $('mapLeg').innerHTML=Object.entries(CLSC).filter(([k])=>rows.some(r=>r.cls===k)).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')+'<span>Iso merkki = oma auto · himmeä = in pit</span>';
 }
 
 /* ---------- rengaskuluma ---------- */
@@ -451,7 +457,7 @@ function renderPlan(){
     const cfg=S.config.cars[num],{rows,tot,r,order,spots}=buildPlan(num),dsel=(v)=>`<option value="">auto</option>`+(cfg.drivers||[]).map(d=>`<option ${d===v?'selected':''}>${esc(d)}</option>`).join('');
     const allSp=[...new Set([...(S.config?.plan?.spotters||[]),...Object.values(S.config?.plan?.cars||{}).flatMap(x=>x.spotters||[])])];
     return`<section class="panel pcar"><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(cfg.cls)}</span><span class="mute" style="font-weight:400;font-size:14px">${rows.length} stinttiä jäljellä · spotterit: ${esc(spots.join(', ')||'ei asetettu')}</span></h3>
-    <div class="scroll"><table class="ptab"><thead><tr><th>Stintti</th><th class="l">Kuski</th><th class="l">Spotteri</th><th>Kierrokset</th><th>Kisa-aika</th><th>Radalla klo</th><th>Renkaat pitissä</th><th class="l">Huom.</th><th></th></tr></thead><tbody>
+    <div class="scroll"><table class="ptab"><thead><tr><th>Stint</th><th class="l">Kuski</th><th class="l">Spotteri</th><th>Laps</th><th>Kisa-aika</th><th>Radalla klo</th><th>Renkaat pitissä</th><th class="l">Huom.</th><th></th></tr></thead><tbody>
     ${rows.map(x=>`<tr class="${x.cur?'cur':''} ${x.man?'man':''}" data-num="${esc(num)}" data-n="${x.n}"><td class="n">${x.n}${x.cur?' <span class="chip">nyt</span>':''}</td>
       <td class="l">${x.cur?`<b>${esc(x.d)}</b>`:`<select data-f="d" aria-label="Kuski">${dsel((S.config?.plan?.cars?.[num]?.over||{})[x.n]?.d||'').replace('<option value="">auto</option>',`<option value="">${esc(x.d)} (auto)</option>`)}</select>`}</td>
       <td class="l"><select data-f="s" aria-label="Spotteri"><option value="">${esc(x.spot&&!x.man?x.spot:(x.spot||'–'))}${(S.config?.plan?.cars?.[num]?.over||{})[x.n]?.s?'':' (auto)'}</option>${allSp.map(sp=>`<option ${(S.config?.plan?.cars?.[num]?.over||{})[x.n]?.s===sp?'selected':''}>${esc(sp)}</option>`).join('')}</select></td>
@@ -505,12 +511,12 @@ function carCard(num,now){
    <div class="posbox"><span class="n">P${esc(c.cpos??'–')}</span><small>luokassa · P${esc(c.pos??'–')} yht.</small></div></div>
   <div class="big">
    <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':lapsFuel.toFixed(1)}</span><small>krs · ${c.fuel!=null?c.fuel.toFixed(1)+' l':'–'} · ${c.fpl?c.fpl.toFixed(2)+' l/krs':''}</small></div>
-   <div class="kpi"><span>Stintti</span><span class="n">${c.stint??'–'}</span><small>krs · pittejä ${c.pits??'–'}</small></div>
+   <div class="kpi"><span>Stint</span><span class="n">${c.stint??'–'}</span><small>krs · pits ${c.pits??'–'}${c.prevStint!=null?' · prev stint '+c.prevStint:''}</small></div>
   </div>
   <div class="grid4">
-   <div><span>Viimeisin</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
+   <div><span>Last</span><b>${fmtLap(c.last)}</b></div><div><span>Ka 3 krs</span><b>${fmtLap(c.avg3??c.avg5)}</b></div>
    <div><span>Int edellä</span><b>${c.gapA!=null?c.gapA.toFixed(1):'–'}</b></div><div><span>Int takana</span><b>${c.gapB!=null?Math.abs(c.gapB).toFixed(1):'–'}</b></div>
-   <div><span>Kierrokset</span><b>${c.laps??'–'}</b></div><div><span>Paras</span><b>${fmtLap(c.best)}</b></div>
+   <div><span>Laps</span><b>${c.laps??'–'}</b></div><div><span>Best</span><b>${fmtLap(c.best)}</b></div>
    <div><span>Incidentit</span><b>${c.inc??'–'}x</b></div><div><span>Fast repair</span><b>${c.fr??0}</b></div>
   </div>
   <div class="src" style="margin-bottom:-6px">Renkaat: ikä nyt (krs) · jäljellä edellisessä pitissä (% ja ikä silloin)</div>
@@ -529,13 +535,14 @@ function drvLaps(num){
   for(const l of L){const d=[...sw].reverse().find(s=>s.lap<l.n)?.name;if(!d)continue;(out[d]=out[d]||[]).push(l)}
   const st={};Object.entries(out).forEach(([d,ls])=>{const ok=ls.filter(l=>l.ok).map(l=>l.t).sort((a,b)=>a-b);
     if(!ok.length)return;const med=ok[Math.floor(ok.length/2)],clean=ok.filter(t=>t<med*1.03);
-    st[d]={best:ok[0],avg:clean.reduce((a,b)=>a+b,0)/clean.length,n:ok.length,fuel:ls.filter(l=>l.ok&&l.fuel>0).reduce((a,l,_,A)=>a+l.fuel/A.length,0)}});
+    const l3=ls.filter(l=>l.ok).sort((a,b)=>a.n-b.n).slice(-3).map(l=>l.t);
+    st[d]={best:ok[0],avg:clean.reduce((a,b)=>a+b,0)/clean.length,avg3:l3.reduce((a,b)=>a+b,0)/l3.length,n:ok.length,fuel:ls.filter(l=>l.ok&&l.fuel>0).reduce((a,l,_,A)=>a+l.fuel/A.length,0)}});
   return st;
 }
 function rotCard(num){
   const cfg=S.config.cars[num], r=rotation(num), names=Object.keys(r.tot), ls=drvLaps(num);
   const bests=Object.values(ls).map(x=>x.best),topB=bests.length?Math.min(...bests):null,avgs=Object.values(ls).map(x=>x.avg),topA=avgs.length?Math.min(...avgs):null;
-  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3><div class="rrow hd"><span>Kuski</span><span>Kierrokset</span><span></span><span style="text-align:right">Paras</span><span style="text-align:right">Ka</span></div>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0,x=ls[d];return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span><span class="t ${x&&x.best===topB?'hi':''}">${x?fmtLap(x.best):'–'}</span><span class="t ${x&&x.avg===topA?'hi':''}">${x?fmtLap(x.avg):'–'}</span></div>`}).join('')}</div>`;
+  return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3><div class="rrow hd"><span>Kuski</span><span>Laps</span><span></span><span style="text-align:right">Best</span><span style="text-align:right">Ka 3 krs</span><span style="text-align:right">Ka</span></div>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0,x=ls[d];return`<div class="rrow ${d===r.cur?'cur':''}"><b>${esc(d)}</b><div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span class="n">${v}${isFinite(r.lt)?'/'+r.lt:''}</span><span class="t ${x&&x.best===topB?'hi':''}">${x?fmtLap(x.best):'–'}</span><span class="t">${x?fmtLap(x.avg3):'–'}</span><span class="t ${x&&x.avg===topA?'hi':''}">${x?fmtLap(x.avg):'–'}</span></div>`}).join('')}</div>`;
 }
 function renderField(){
   const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
