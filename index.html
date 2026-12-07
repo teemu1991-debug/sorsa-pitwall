@@ -171,10 +171,10 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 <section class="panel" aria-label="Kilpailutilanne">
   <h2>Standings <span class="tabs" id="clsTabs"></span></h2>
   <div class="scroll"><table>
-    <thead><tr><th>Pos</th><th>Class</th><th class="l">#</th><th class="l">Tiimi</th><th>Laps</th><th>Gap</th><th>Int</th><th>Last</th><th>Ka 3 krs</th><th>Best</th><th>Pits</th><th>Prev stint</th><th>Stint</th><th class="l"></th></tr></thead>
+    <thead><tr><th>Pos</th><th>Class</th><th class="l">#</th><th class="l">Tiimi</th><th class="l">Kuski</th><th>Laps</th><th>Gap</th><th>Int</th><th>Last</th><th>Ka 3 krs</th><th>Best</th><th>Pits</th><th>Prev stint</th><th>Stint</th><th class="l"></th></tr></thead>
     <tbody id="field"></tbody>
   </table></div>
-  <p class="mute" style="font-size:13px;margin:8px 0 0">Gap = ero luokan kärkeen, Int = ero edellä olevaan. Stint = kierroksia edellisestä pitistä. Prev stint = edellisen stintin pituus kierroksina. Ka 3 krs = kolmen viimeisimmän kierroksen keskiarvo. Kaikki kierrokset ovat mukana, myös offtrack- ja incident-kierrokset; vain pittiin ja varikolta ulos ajetut kierrokset jäävät pois.</p>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Gap = ero luokan kärkeen, Int = ero edellä olevaan. Omien autojen kuski tulee pitwallin kuskinvaihdoista, muiden autojen kohdalla iRacingiin kirjautunut tunnus (kuskit vaihtavat samalla tunnuksella, joten se ei välttämättä ole ajava kuski). Stint = kierroksia edellisestä pitistä. Prev stint = edellisen stintin pituus kierroksina. Ka 3 krs = kolmen viimeisimmän kierroksen keskiarvo. Kaikki kierrokset ovat mukana, myös offtrack- ja incident-kierrokset; vain pittiin ja varikolta ulos ajetut kierrokset jäävät pois.</p>
 </section>
 </main>
 
@@ -276,9 +276,10 @@ let S={config:null,cars:{},field:null,session:null,drivers:{},pits:{},pos:null,l
 /* ---------- esimerkkidata ---------- */
 function demo(){
   const t0=Date.now()/1000, el=9.5*3600+((t0%600)/600)*60, lap=500;
+  const dn=['Ron Hämäläinen','Martti Ritonen','Matti Kaidesoja','Timo Puustinen','Panu Siitonen','Mika Takala','Ilkka Tulppo'];
   const teams=[['HAVU','Pro',24],['HAVU','Pro',25],['Blue Rose Team','Pro',47],['Coffin Dancers','Pro',67],['Blue Rose Team','Pro',82],['Blue Rose Team','Pro',93],['RNG Racing','Pro-Am',142],['Rusty Spatulas','Rataketut',211],['NAAVA','Rataketut',224],['Simulaattorimaailma Rataketut','Rataketut',288]];
   const pace={Pro:497,'Pro-Am':507,Rataketut:516,Aloittelijat:524};
-  const rows=teams.map(([team,c,num],i)=>{const p=pace[c]+((i*37)%9)-4,dist=el/p+((i*13)%7)/10,laps=Math.floor(dist),st=laps%8;return{num:String(num),team,cls:c,laps,prog:dist,last:p+((laps*7+i)%5)/2-1,avg3:p+((laps*3+i)%4)/3-.5,best:p-3.2,pits:Math.floor(laps/8),prevStint:8+((i*5)%3)-1,stint:st,onPit:st===0&&dist%1<.08}});
+  const rows=teams.map(([team,c,num],i)=>{const p=pace[c]+((i*37)%9)-4,dist=el/p+((i*13)%7)/10,laps=Math.floor(dist),st=laps%8;return{num:String(num),team,driver:dn[i%dn.length],cls:c,laps,prog:dist,last:p+((laps*7+i)%5)/2-1,avg3:p+((laps*3+i)%4)/3-.5,best:p-3.2,pits:Math.floor(laps/8),prevStint:8+((i*5)%3)-1,stint:st,onPit:st===0&&dist%1<.08}});
   rows.sort((a,b)=>b.prog-a.prog);rows.forEach((r,i)=>{r.pos=i+1;r.gap=i?(rows[0].prog-r.prog)*lap:null;r.int=i?(rows[i-1].prog-r.prog)*lap:null});
   const mk=(num,crew,fuel,ta,inc)=>{const r=rows.find(x=>x.num==num);return{ts:t0-1.2,src:'rigi',num,crew,cls:r.cls,pos:r.pos,cpos:rows.filter(x=>x.cls===r.cls).indexOf(r)+1,laps:r.laps,last:r.last,avg5:r.last+.4,best:r.best,fuel,fpl:11.8,tyres:ta,stint:r.stint,pits:r.pits,onPit:r.onPit,inc,fr:0,gapA:4.6,gapB:-11.3}};
   const swapsD={24:[{lap:0,name:'Teemu Korhonen'},{lap:22,name:'Ari Lindqvist'},{lap:45,name:'Sami Peltonen'},{lap:61,name:'Jukka Vainio'}],
@@ -579,7 +580,7 @@ function renderField(){
   let list=cls==='Kaikki'?rows:rows.filter(r=>r.cls===cls), lead=list[0];
   $('field').innerHTML=list.map((r,i)=>{const gap=i?(lead.prog-r.prog)*(lead.last||500):null,int=i?(list[i-1].prog-r.prog)*(lead.last||500):null;
     const g=v=>v==null?'':(v>=lead.last?`+${Math.floor(v/(lead.last||500))} krs`:'+'+v.toFixed(1));
-    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}</td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${fmtLap(r.last)}</td><td>${fmtLap(r.avg3)}</td><td>${fmtLap(r.best)}</td><td>${r.pits??''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td class="l">${r.onPit?'<span class="pit">PIT</span>':''}</td></tr>`}).join('');
+    return`<tr class="${own.has(String(r.num))?'own':''}"><td class="n">${cls==='Kaikki'?r.pos:i+1}</td><td><span class="chip">${esc(r.cls)}</span></td><td class="l n">${esc(r.num)}</td><td class="l">${esc(r.team)}</td><td class="l">${esc(own.has(String(r.num))?rotation(String(r.num)).cur:(r.driver||''))}</td><td>${r.laps}</td><td>${g(gap)}</td><td>${g(int)}</td><td>${fmtLap(r.last)}</td><td>${fmtLap(r.avg3)}</td><td>${fmtLap(r.best)}</td><td>${r.pits??''}</td><td>${r.prevStint??'–'}</td><td><b>${r.stint??''}</b></td><td class="l">${r.onPit?'<span class="pit">PIT</span>':''}</td></tr>`}).join('');
 }
 
 /* ---------- tapahtumat ---------- */
