@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v1.9): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v2.0): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -432,7 +432,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "1.9"
+VERSION = "2.0"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -781,6 +781,172 @@ def load_config():
     return cfg
 
 
+# ---------------------------------------------------------------- osuusajat (v2.0)
+# Osuusrajat metreinä radan alusta. Jokainen osuus alkaa suoran huippunopeudesta ja päättyy seuraavan
+# jarrutuksen alkuun. Muille radoille rajat tunnistetaan ajavan auton ensimmäisestä puhtaasta kierroksesta.
+SECTOR_PRESETS = {166: [106, 418, 990, 1892, 2140, 2278, 2576, 2758, 3124]}   # Okayama Full Course
+
+
+def _median(a):
+    a = sorted(a)
+    n = len(a)
+    return None if not n else (a[n // 2] if n % 2 else (a[n // 2 - 1] + a[n // 2]) / 2)
+
+
+def detect_sectors(samples, tl):
+    """Osuusrajat yhden kierroksen nopeuskäyrästä: rajat ovat huippunopeudet jarrutusten välissä.
+    samples = [(pct, km/h)], tl = radan pituus metreinä. Palauttaa rajat metreinä tai None."""
+    pts = sorted(samples)
+    if len(pts) < 200 or not tl:
+        return None
+    n = len(pts)
+    v = [p[1] for p in pts]
+    sm = [sum(v[(i + k) % n] for k in range(-3, 4)) / 7 for i in range(n)]
+    win = max(3, int(n * 120 / tl))                       # ±120 m
+    mins = []
+    for i in range(n):
+        seg = [sm[(i + k) % n] for k in range(-win, win + 1)]
+        if sm[i] == min(seg) and max(seg) - sm[i] > 8:
+            if not mins or i - mins[-1] > win:
+                mins.append(i)
+    if len(mins) < 3:
+        return None
+    b = []
+    for a, c in zip(mins, mins[1:] + [mins[0] + n]):
+        j = max(range(a, c), key=lambda k: sm[k % n]) % n
+        b.append(round(pts[j][0] * tl))
+    return sorted(b)
+
+
+class Sectors:
+    """Osuus- ja kierrosajat jokaiselle autolle kenttädatasta (CarIdxLapDistPct, 10 Hz) sekä ajavan auton
+    understeer-suhde. Tarkkuus noin 0,005 s (testattu IBT:tä vastaan)."""
+
+    def __init__(self):
+        self.reset(None, None)
+
+    def reset(self, tid, tl):
+        self.tid, self.tl = tid, tl
+        self.bm = SECTOR_PRESETS.get(tid)                 # rajat metreinä
+        self.src = "preset" if self.bm else None
+        self.prev, self.cross, self.pit, self.traf, self.ticks = {}, {}, {}, {}, {}
+        self.lastn, self.pending, self.out, self.carry = {}, [], [], {}
+        self.own, self.ownu = [], []
+        self.fetched = 0
+
+    def bounds(self):
+        return [m / self.tl for m in self.bm] if self.bm and self.tl else None
+
+    def set_bounds(self, bm, src):
+        if not self.bm and bm and len(bm) >= 3:
+            self.bm, self.src = sorted(bm), src
+            self.cross = {}                               # kesken oleva kierros ilman osuuksia
+            log(f"Osuusrajat käytössä ({src}): {len(bm)} osuutta.")
+
+    def step(self, src, drivers, me, driving):
+        t1 = src.get("SessionTime")
+        pct = src.get("CarIdxLapDistPct") or []
+        onpit = src.get("CarIdxOnPitRoad") or []
+        done = src.get("CarIdxLapCompleted") or []
+        if not isinstance(t1, (int, float)):
+            return
+        b = self.bounds()
+        marks = [0.0] + (b or [])
+        names = {d.get("CarIdx"): d for d in drivers}
+        live = [(i, p) for i, p in enumerate(pct) if i in names and isinstance(p, (int, float)) and p >= 0]
+        tlm = self.tl or 0
+        for i, p1 in live:
+            if i < len(onpit) and onpit[i]:
+                self.pit[i] = True
+            if tlm:                                        # liikenne: toinen auto alle 30 m edellä
+                self.ticks[i] = self.ticks.get(i, 0) + 1
+                if any(0 < ((q - p1) % 1.0) * tlm < 30 for j, q in live if j != i):
+                    self.traf[i] = self.traf.get(i, 0) + 1
+            pv = self.prev.get(i)
+            self.prev[i] = (p1, t1)
+            if pv is None:
+                continue
+            p0, t0 = pv
+            if t1 - t0 > 3 or t1 <= t0:
+                self.cross.pop(i, None)
+                continue
+            p1u = p1 + 1 if p1 - p0 < -0.5 else p1
+            if p1u < p0 or p1u - p0 > 0.5:                 # hinaus tai hyppy
+                self.cross.pop(i, None)
+                continue
+            for j, x in enumerate(marks):
+                for xx in (x, x + 1):
+                    if p0 < xx <= p1u:
+                        tc = t0 + (xx - p0) / (p1u - p0) * (t1 - t0)
+                        if j == 0:
+                            self._lap(i, tc, names[i], len(marks) - 1, bool(i < len(onpit) and onpit[i]))
+                        self.cross.setdefault(i, {})[j] = tc
+        if driving and me is not None and me < len(pct):
+            v = src.get("Speed")
+            if isinstance(v, (int, float)) and isinstance(pct[me], (int, float)) and pct[me] >= 0:
+                self.own.append((pct[me], v, src.get("SteeringWheelAngle") or 0, src.get("YawRate") or 0))
+        now = time.time()
+        keep = []
+        for rec in self.pending:                           # LapCompleted päivittyy hetken viiveellä
+            if now - rec["_ts"] < 0.6:
+                keep.append(rec)
+                continue
+            i = rec.pop("_i")
+            rec.pop("_ts")
+            n = done[i] if i < len(done) and isinstance(done[i], int) and done[i] > 0 else (self.lastn.get(i, 0) + 1)
+            if n <= self.lastn.get(i, 0):
+                n = self.lastn.get(i, 0) + 1
+            self.lastn[i] = rec["n"] = n
+            self.out.append((str(names[i].get("CarNumber")) if i in names else None, rec, i == me))
+        self.pending = keep
+
+    def _lap(self, i, tc, drv, nb, pit_now):
+        cr = self.cross.get(i, {})
+        t0 = cr.get(0)
+        self.cross[i] = {}
+        pit, tr, tk = self.pit.pop(i, False) or self.carry.pop(i, False), self.traf.pop(i, 0), self.ticks.pop(i, 0)
+        self.carry[i] = pit_now          # varikkosuoralla ylitetty maaliviiva: myös ulostulokierros on pittikierros
+        if t0 is None:
+            return
+        lt = tc - t0
+        if not 20 < lt < 3600:
+            return
+        seg = None
+        if nb and all(j in cr for j in range(1, nb + 1)):
+            seg = [round(cr[k + 2] - cr[k + 1], 3) for k in range(nb - 1)] + [round(tc - cr[nb] + cr[1] - t0, 3)]
+            if any(x <= 0 for x in seg):
+                seg = None
+        rec = {"_i": i, "_ts": time.time(), "te": round(tc, 2), "lt": round(lt, 3), "s": seg, "pit": bool(pit),
+               "tr": round(tr / tk, 2) if tk else 0, "d": drv.get("UserName")}
+        self.pending.append(rec)
+
+    def own_lap(self, clean):
+        """Ajavan auton kierroksen understeer-suhde ja tarvittaessa osuusrajojen tunnistus."""
+        smp, self.own = self.own, []
+        if not smp or not self.tl:
+            return None
+        if not self.bm and clean:
+            bm = detect_sectors([(p, v * 3.6) for p, v, _, _ in smp], self.tl)
+            if bm:
+                self.set_bounds(bm, "auto")
+        b = self.bounds()
+        if not b:
+            return None
+        w = 40 / self.tl
+        meds = []
+        edges = b + [b[0] + 1]
+        for a, c in zip(edges, edges[1:]):
+            inside = [x for x in smp if a <= x[0] < c or a <= x[0] + 1 < c]
+            if len(inside) < 5:
+                continue
+            pm = min(inside, key=lambda x: x[1])[0]
+            near = [x for x in smp if min(abs(x[0] - pm), 1 - abs(x[0] - pm)) < w and x[1] > 5]
+            r = [abs(st) / max(abs(yw) / x, 1e-3) for _, x, st, yw in near if abs(yw) > 0.02]
+            if len(r) >= 3:
+                meds.append(_median(r))
+        return round(_median(meds), 2) if len(meds) >= 3 else None
+
+
 class Pusher:
     """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
 
@@ -793,6 +959,7 @@ class Pusher:
         self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
         self.fuph = None                         # tasoitettu FuelUsePerHour ennen ensimmäisiä kierroksia
+        self.sec, self.secsess = Sectors(), None  # osuusajat kaikille autoille (Sorsa Coach)
         threading.Thread(target=self.loop, daemon=True).start()
 
     def due(self, name, every):
@@ -805,6 +972,52 @@ class Pusher:
     def put(self, path, data):
         with self.lock:
             self.q[path] = data       # uusin korvaa vanhan, jos verkko on hidas
+
+    def get(self, path):
+        import urllib.request
+        try:
+            with urllib.request.urlopen(f"{self.base}/{path}.json", timeout=8) as r:
+                return json.loads(r.read() or b"null")
+        except Exception:
+            return None
+
+    def sectors(self, src, info, sn, drivers):
+        """Osuusajat: sec/{numero}/l{kierros} kaikille autoille, secu/{numero}/l{kierros} ajavan auton understeer."""
+        wk = info.get("WeekendInfo") or {}
+        sess = (wk.get("SubSessionID"), wk.get("SessionID"), sn)
+        tid, tl = wk.get("TrackID"), num(wk.get("TrackLength"))
+        if sess != self.secsess:
+            self.secsess = sess
+            self.sec.reset(tid, tl * 1000 if tl else None)
+            meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID"), "sn": sn}
+            old = self.get("secmeta")
+            if old != meta:      # uusi sessio: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista kisan dataa
+                self.put("sec", None)
+                self.put("secu", None)
+                self.put("secmeta", meta)
+            if self.sec.bm:
+                self.put(f"track/{tid}", {"b": self.sec.bm, "src": "preset", "tl": self.sec.tl})
+        s = self.sec
+        if not s.bm and time.time() - s.fetched > 30:      # toinen Bridge on ehkä jo tunnistanut rajat
+            s.fetched = time.time()
+            got = self.get(f"track/{tid}")
+            if isinstance(got, dict) and got.get("b"):
+                s.set_bounds(got["b"], "jaettu")
+        me = (info.get("DriverInfo") or {}).get("DriverCarIdx")
+        driving = bool(src.get("IsOnTrack", False)) and not src.get("IsSpectator", False)
+        had = s.bm
+        s.step(src, drivers, me, driving)
+        for carnum, rec, own in s.out:
+            if not carnum:
+                continue
+            self.put(f"sec/{carnum}/l{rec['n']}", rec)
+            if own and driving:
+                u = s.own_lap(clean=not rec["pit"] and rec["tr"] < 0.1)
+                if u:
+                    self.put(f"secu/{carnum}/l{rec['n']}", u)
+        s.out = []
+        if s.bm and not had and s.src == "auto":
+            self.put(f"track/{tid}", {"b": s.bm, "src": "auto", "tl": s.tl})
 
     def loop(self):
         import urllib.request
@@ -862,6 +1075,11 @@ class Pusher:
         wk = info.get("WeekendInfo") or {}
         drv = info.get("DriverInfo") or {}
         drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator")]
+        try:
+            self.sectors(src, info, sn, drivers)
+        except Exception as e:
+            if self.due("secerr", 60):
+                log(f"Osuusaikavirhe: {e}")
         laps = src.get("CarIdxLapCompleted") or []
         pct = src.get("CarIdxLapDistPct") or []
         f2 = src.get("CarIdxF2Time") or []

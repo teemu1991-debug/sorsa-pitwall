@@ -1,4 +1,4 @@
-SORSA BRIDGE v1.7 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
+SORSA BRIDGE v2.0 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -58,3 +58,14 @@ iRacingin tapahtumaloki.
 v1.7: lähetys Sorsa Pitwalliin (Firebase), exe-versio, luokat kilpailunumeron mukaan
 (Rengas Turku 24h: 1–99 Pro, 100–199 Pro-Am, 200–299 Rataketut, 300–399 Aloittelijat),
 kentälle edellisen stintin pituus ja kolmen puhtaan kierroksen keskiarvo.
+
+v2.0: osuusajat kaikille autoille Sorsa Coachiin
+- Bridge laskee kenttädatasta (kaikkien autojen sijainti radalla, 10 kertaa sekunnissa)
+  jokaiselle autolle kierros- ja osuusajat, pittikierrokset ja liikenteen. Kilpailijatkin
+  saadaan, koska data ei vaadi auton omaa telemetriaa. Yksi Bridge missä tahansa kisan
+  koneessa riittää (myös katsojakone).
+- Ajavalla koneella Bridge laskee lisäksi oman auton understeer-suhteen joka kierrokselta.
+- Osuusrajat: Okayamalle valmiina. Muilla radoilla rajat tunnistetaan ajavan auton
+  ensimmäisestä puhtaasta kierroksesta ja jaetaan muille Bridgeille Firebasen kautta.
+- Sorsa Coach: https://teemu1991-debug.github.io/sorsa-pitwall/coach/#k=TIIMIN_AVAIN
+  (sama avain kuin Pitwallissa).
