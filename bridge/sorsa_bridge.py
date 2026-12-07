@@ -729,7 +729,7 @@ def event_class(num):
 
 
 def load_config():
-    cfg = {"pitwall_avain": "", "lahetys": True}
+    cfg = {"pitwall_avain": "", "lahetys": True, "kentta_vali_s": 10, "kartta_vali_s": 2}
     try:
         with open(CONFIG_FILE, encoding="utf-8") as f:
             cfg.update(json.load(f))
@@ -750,8 +750,9 @@ def load_config():
 class Pusher:
     """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
 
-    def __init__(self, key):
+    def __init__(self, key, field_s=10, pos_s=2):
         self.base = f"{DB_URL}/t/{key}"
+        self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
         self.ok, self.fail = 0, 0
         self.stall, self.stint = False, None     # oman auton pittihistoria
@@ -847,9 +848,9 @@ class Pusher:
         rows.sort(key=lambda r: -r["prog"])
         for k, r in enumerate(rows):
             r["pos"] = k + 1
-        if rows and self.due("field", 5):
+        if rows and self.due("field", self.field_s):
             self.put("field", {"ts": now, "rows": rows})
-        if rows and self.due("pos", 1):      # ratakartta
+        if rows and self.due("pos", self.pos_s):      # ratakartta
             self.put("pos", {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]})
         st_ = src.get("SessionTime") or 0
         if self.due("temps", 60):           # lämpötilahistoria minuutin välein
@@ -1002,7 +1003,7 @@ def main():
     cfg = load_config()
     pusher = None
     if cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
-        pusher = Pusher(cfg["key"])
+        pusher = Pusher(cfg["key"], cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2))
     threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
     print("=" * 60)
     print(f" Sorsa Bridge v{VERSION} käynnissä" + (" (toisto)" if args.replay else ""))
