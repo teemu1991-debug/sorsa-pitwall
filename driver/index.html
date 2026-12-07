@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../core/sorsa.css?v=3.5">
 <script src="../core/sorsa-core.js?v=3.5"></script>
+<script src="../core/sorsa-models.js?v=3.5"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -67,7 +68,7 @@ let S={}, live=false, car=null;
 Sorsa.nav('driver/',$('snav'));if(new URLSearchParams(location.search).get('tv'))document.body.classList.add('tv');
 try{car=new URLSearchParams(location.search).get('auto')||localStorage.getItem('sorsa-kuski-auto')}catch(e){}
 const R=()=>Sorsa.rulesOf(S.config);
-const H={};   // erohistoria kierroksittain: H[num][lap]={a,b}
+const KF={};   // Kalman-suotimet erolle kilpailijaan
 const isRace=()=>!S.session?.type||/race/i.test(S.session.type);
 
 function cars(){return Object.keys(S.config?.cars||{})}
@@ -102,9 +103,15 @@ function render(){
   // erot luokassa
   const cl=rows.filter(r=>r.cls===me?.cls),k=me?cl.indexOf(me):-1,a=k>0?cl[k-1]:null,b=k>=0?cl[k+1]:null;
   const ga=a&&me?Sorsa.gap(a,me):null,gb=b&&me?Sorsa.gap(me,b):null;
-  const h=H[car]=H[car]||{};if(me&&isRace())h[me.laps]={a:gapSec(ga),b:gapSec(gb)};
-  const trend=(key,sign)=>{const n=me?.laps,x=h[n]?.[key],y=h[n-3]?.[key];if(x==null||y==null)return'';const d=(x-y)/3*sign;
-    return`<span class="${d<-.05?'ok':d>.05?'bad':'mute'}">${d<0?'▼':'▲'} ${Math.abs(d).toFixed(2)} s/krs</span>`};
+  /* Kalman-suodin erolle ja sen muutokselle (core/sorsa-models.js); päivittyy, kun kenttädata päivittyy */
+  const kf=(r,g)=>{if(!r||!g||g.t==null||!me||!window.SorsaModels)return null;const id=car+':'+r.num,f=KF[id]=KF[id]||new SorsaModels.Kalman();
+    if(f.ts!==S.field?.ts){f.ts=S.field?.ts;f.update(g.t,me.prog)}return f};
+  const lapsLeft=(()=>{const ss=S.session||{},lt=c.avg3||c.avg5||me?.avg3;return ss.remain!=null&&lt?(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0))/lt:null})();
+  const trend=(key)=>{const r=key==='a'?a:b,g=key==='a'?ga:gb,f=kf(r,g);if(!f||f.rate==null||!isRace())return'';const v=f.rate,ahead=key==='a';
+    if(Math.abs(v)<0.03)return'<span class="mute">ero pysyy</span>';
+    const good=ahead?v<0:v>0,word=ahead?(v<0?'kirii':'karkaa'):(v<0?'lähestyy':'jää');
+    const catchL=v<0&&f.gap>0?Math.ceil(f.gap/-v):null,cT=catchL&&(lapsLeft==null||catchL<lapsLeft)?` · kiinni ~${catchL} krs`:'';
+    return`<span class="${good?'ok':'bad'}">${word} ${Sorsa.dec(Math.abs(v),2)} s/krs${cT}</span>`};
   const gapBox=(lbl,r,g,key,sign)=>`<div class="t gap"><span class="lbl">${lbl}</span>${r?`<div class="who">#${esc(r.num)}<span>${esc(r.team||'')}</span></div><div class="tr">${r.onPit?'<span class="pit">PIT</span>':(()=>{const p=Sorsa.rivalPit(S,r);return p?`<span class="mute">${p.in>0?`pittaa ~${p.in} krs`:'pittaa pian'}</span>`:''})()}<br>${trend(key,sign)}</div><div class="v">${Sorsa.gapTxt(g)||'–'}</div>`:`<div class="who mute" style="grid-column:span 3">${lbl==='Edellä'?'Johtaa luokkaa':'Viimeisenä luokassa'}</div>`}</div>`;
   const best=c.best??me?.best,last=c.last??me?.last,avg=c.avg3??me?.avg3;
   const dl=last&&best?last-best:null;

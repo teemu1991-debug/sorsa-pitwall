@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="core/sorsa.css?v=3.5">
 <script src="core/sorsa-core.js?v=3.5"></script>
+<script src="core/sorsa-models.js?v=3.5"></script>
 </head>
 <body>
 
@@ -464,7 +465,8 @@ function fitWear(num){
     let num_=0,den=0;pts.forEach(p=>{const o=drv[p.d];num_+=p.l*(p.T-o.T)*(p.r-o.r);den+=p.l*(p.T-o.T)**2});
     const Ts=pts.map(p=>p.T),spread=Math.max(...Ts)-Math.min(...Ts);
     const b=(pts.length>=4&&spread>=3&&den>0)?num_/den:null;
-    const a={};Object.entries(drv).forEach(([d,o])=>a[d]=o.r-(b||0)*(o.T-Tm));
+    // kuskikohtainen kuluma kutistetaan yhteisen keskiarvon suuntaan, kun kuskilla on vähän kierroksia (20 krs paino)
+    const a={};Object.entries(drv).forEach(([d,o])=>{const own=o.r-(b||0)*(o.T-Tm);a[d]=window.SorsaModels?SorsaModels.shrink(own,o.W,mean,20):own});
     model[c]={mean,Tm,b,a,a0:mean,n:pts.length};
   }
   return{model,st};
@@ -732,13 +734,23 @@ function lapRows(num){
   return Object.entries(S.laps?.[num]||{}).map(([k,v])=>({n:+k.slice(1),...v})).filter(l=>l.ok&&l.t>0&&l.n>=1).sort((a,b)=>a.n-b.n)
     .map(l=>{let x=l.tod!=null?l.tod-T.start:null;if(x!=null&&x<-3600)x+=86400;return{...l,x,d:[...sw].reverse().find(s=>s.lap<l.n)?.name||'–'}});
 }
+/* Kierrosaikamalli (core/sorsa-models.js): kuski + bensa + renkaat + radan lämpö, Huber-regressio. Pittikierrokset pois. */
+function modelRows(num){
+  const pits=Object.values(S.pits?.[num]||{}).filter(Boolean).sort((a,b)=>a.lap-b.lap),stopL=Object.values(S.stops?.[num]||{}).filter(Boolean).map(s=>s.lap);
+  const pl=new Set();[...pits.map(p=>p.lap),...stopL].forEach(l=>{pl.add(l);pl.add(l+1)});
+  const sw=swapsOf(num),lt=carP(num).lt,L=lapRows(num);let burned=0,age=0,k=0;const rows=[];
+  L.forEach(l=>{while(k<pits.length&&pits[k].lap<l.n){burned=0;if((pits[k].changed||[]).length)age=0;k++}
+    const st=[...sw].reverse().find(s=>s.lap<l.n);
+    if(!pl.has(l.n))rows.push({t:l.t,d:l.d,burned,age,tt:l.tt,inStint:st?(l.n-st.lap)*lt/60:null});
+    burned+=l.fuel>0?l.fuel:(carP(num).fpl||0);age++});
+  return rows}
+const MODEL={};
 function paceModel(num){
-  const L=lapRows(num).filter(l=>l.tt!=null);if(L.length<6)return null;
-  const drv={};L.forEach(l=>{const o=drv[l.d]||(drv[l.d]={n:0,t:0,T:0});o.n++;o.t+=l.t;o.T+=l.tt});Object.values(drv).forEach(o=>{o.t/=o.n;o.T/=o.n});
-  let a=0,b=0;L.forEach(l=>{const o=drv[l.d];a+=(l.tt-o.T)*(l.t-o.t);b+=(l.tt-o.T)**2});
-  const Ts=L.map(l=>l.tt),spread=Math.max(...Ts)-Math.min(...Ts),k=spread>=2&&b>0?a/b:null,Tm=L.reduce((s,l)=>s+l.tt,0)/L.length;
-  const adj={};Object.entries(drv).forEach(([d,o])=>adj[d]=o.t-(k||0)*(o.T-Tm));
-  return{k,Tm,adj};
+  if(!window.SorsaModels)return null;
+  const rows=modelRows(num),key=num+':'+rows.length;if(MODEL[num]&&MODEL[num].key===key)return MODEL[num].v;
+  const m=SorsaModels.lapModel(rows);if(!m){MODEL[num]={key,v:null};return null}
+  const cp=carP(num),ref={burned:cp.tank/2,age:Math.round(cp.sl/2)},adj={};Object.keys(m.mu).forEach(d=>adj[d]=SorsaModels.fairPace(m,d,ref));
+  const v={k:m.temp,Tm:m.T0,adj,m,ref};MODEL[num]={key,v};return v;
 }
 const charts=[];
 function renderLaps(){
@@ -749,7 +761,7 @@ function renderLaps(){
     <div class="legend" style="margin-bottom:4px">${(cfg.drivers||[]).map((d,i)=>`<span><i style="background:${P[i%8]}"></i>${esc(d)}</span>`).join('')}</div>
     <div class="fig" style="min-height:220px"><svg data-lc="${esc(num)}" role="img" aria-label="Kierrosajat #${esc(num)}"></svg></div>
     <div class="fig" style="min-height:90px;margin-top:4px"><svg data-tc="${esc(num)}" role="img" aria-label="Radan lämpötila"></svg></div>
-    <p class="mute" style="font-size:13px;margin:4px 0 0">${pm&&pm.k!=null?`Radan kehitys: kierrosaika muuttuu ${pm.k>=0?'+':''}${pm.k.toFixed(2)} s jokaista radan lämpöastetta kohden (kuskien erot huomioitu). Kuskikierron "Ka °C" on lämpökorjattu keskiarvo ${pm.Tm.toFixed(1)} °C:ssa.`:'Radan lämmön vaikutus kierrosaikaan arvioidaan, kun lämpö on vaihdellut vähintään 2 °C.'}</p></div>`}).join('');
+    <p class="mute" style="font-size:13px;margin:4px 0 0">${modelText(pm)}</p></div>`}).join('');
   document.querySelectorAll('svg[data-lc]').forEach(drawLap);
 }
 function drawLap(svg){
@@ -883,12 +895,16 @@ function drvLaps(num){
     st[d]={best:ok[0],avg:clean.reduce((a,b)=>a+b,0)/clean.length,avg3:l3.reduce((a,b)=>a+b,0)/l3.length,n:ok.length,fuel:ls.filter(l=>l.ok&&l.fuel>0).reduce((a,l,_,A)=>a+l.fuel/A.length,0)}});
   return st;
 }
+function modelText(pm){if(!pm||!pm.m)return'Kierrosaikamalli tarvitsee vähintään 8 kierrosta ilman pittejä.';const m=pm.m,f=(v,d=3)=>(v>=0?'+':'−')+Sorsa.dec(Math.abs(v),d);
+  const parts=[m.useT?`radan lämpö ${f(m.temp,2)} s/°C`:'radan lämpö ei ole vaihdellut tarpeeksi (vähintään 2 °C)',m.sep?`bensa ${f(m.fuel)} s per poltettu litra, renkaat ${f(m.tyre)} s per ikäkierros`:`stintin aikana ${f(m.trend)} s/krs (bensa ja renkaat yhdessä, koska renkaat vaihdetaan joka pitissä)`];
+  return`Kierrosaikamalli ${m.n} kierroksesta, hajonta ±${Sorsa.dec(m.sigma,2)} s: ${parts.join(', ')}. Kuskikierron "Ka korj." on kuskin vauhti samoissa olosuhteissa (${Math.round(pm.ref.burned)} l poltettu, renkaat ${pm.ref.age} krs, rata ${Sorsa.dec(m.T0,1)} °C).`}
 function rotCard(num){
   const cfg=S.config.cars[num], r=rotation(num), names=Object.keys(r.tot), ls=drvLaps(num), pm=paceModel(num);
   const mn=k=>{const v=Object.values(ls).map(x=>x[k]).filter(x=>x>0);return v.length?Math.min(...v):null},topB=mn('best'),topA=mn('avg');
   return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="mute" style="font-weight:400">· ${r.n} kuskia${isFinite(r.lt)?`, raja ${r.lc}/${r.lt}`:', ei rajoja'}</span> <button class="ghost" style="min-height:32px;padding:3px 10px;font-size:13px" data-edsw="${esc(num)}">Muokkaa vaihtoja</button></h3>
-  <div class="scroll"><table class="rtab"><thead><tr><th class="l">Kuski</th><th class="l">Krs</th><th>Paras</th><th>Ka 3 krs</th><th>Ka</th><th>Ka °C</th><th>l/krs</th></tr></thead><tbody>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0,x=ls[d],adj=pm?.adj?.[d];
-    return`<tr class="${d===r.cur?'cur':''}"><td class="l"><b>${esc(d)}</b></td><td class="l"><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1;min-width:40px;max-width:120px"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span>${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div></td><td class="${x&&x.best===topB?'hi':''}">${x?fmtLap(x.best):'–'}</td><td>${x?fmtLap(x.avg3):'–'}</td><td class="${x&&x.avg===topA?'hi':''}">${x?fmtLap(x.avg):'–'}</td><td>${adj?fmtLap(adj):'–'}</td><td>${x&&x.fuel?Sorsa.dec(x.fuel,2):'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  <div class="scroll"><table class="rtab"><thead><tr><th class="l">Kuski</th><th class="l">Krs</th><th>Paras</th><th>Ka 3 krs</th><th>Ka</th><th title="Kuskin vauhti samoissa olosuhteissa: puolikas tankki, puoliksi ajetut renkaat, sama radan lämpö">Ka korj.</th><th>l/krs</th></tr></thead><tbody>${names.map(d=>{const v=r.tot[d],p=isFinite(r.lt)?Math.min(100,v/r.lt*100):0,x=ls[d],adj=pm?.adj?.[d];
+    const fg=pm?.m?.fatigue?.[d],fgT=fg&&fg.sig&&fg.perHour>0.3?`<br><span class="mute" style="font-size:12px;color:var(--warn)" title="Kuskin vauhti hiipuu vuoron aikana, kun bensa, renkaat ja radan lämpö on huomioitu">hiipuu +${Sorsa.dec(fg.perHour,1)} s/h</span>`:'';
+    return`<tr class="${d===r.cur?'cur':''}"><td class="l"><b>${esc(d)}</b>${fgT}</td><td class="l"><div style="display:flex;gap:6px;align-items:center"><div class="bar" style="flex:1;min-width:40px;max-width:120px"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div><span>${v}${isFinite(r.lt)?'/'+r.lt:''}</span></div></td><td class="${x&&x.best===topB?'hi':''}">${x?fmtLap(x.best):'–'}</td><td>${x?fmtLap(x.avg3):'–'}</td><td class="${x&&x.avg===topA?'hi':''}">${x?fmtLap(x.avg):'–'}</td><td>${adj?fmtLap(adj):'–'}</td><td>${x&&x.fuel?Sorsa.dec(x.fuel,2):'–'}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function renderField(){
   const rows=S.field?.rows||[], own=new Set(Object.keys(S.config?.cars||{}));
