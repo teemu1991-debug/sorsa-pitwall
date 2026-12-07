@@ -105,7 +105,7 @@
     if (own && c && c.fuel != null && c.fpl) return Math.max(0, Math.floor(c.fuel / c.fpl));
     return r.prevStint > 0 ? Math.max(0, r.prevStint - (r.stint || 0)) : null;
   }
-  const BRIDGE_VERSION = '3.2';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.3';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 

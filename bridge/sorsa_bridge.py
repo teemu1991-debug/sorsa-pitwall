@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v3.2): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v3.3): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -514,7 +514,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.2"
+VERSION = "3.3"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1492,7 +1492,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(200, body, "application/json")
         if path.startswith("/core/"):                  # Sorsa-ydin Plannerille (vain tunnetut tiedostot)
             rel = path[len("/core/"):]
-            if re.fullmatch(r"(sorsa-core\.js|sorsa\.css|tracks/\d+\.json)", rel):
+            if re.fullmatch(r"(sorsa-core\.js|ibt\.js|sorsa\.css|tracks/\d+\.json)", rel):
                 for base in (os.path.join(BUNDLE, "core"), os.path.join(HERE, "..", "core"), os.path.join(HERE, "core")):
                     f = os.path.join(base, *rel.split("/"))
                     if os.path.exists(f):
@@ -1535,6 +1535,23 @@ class Handler(BaseHTTPRequestHandler):
             log("Laskuri sulki yhteyden.")
 
 
+def start_overlay(cfg):
+    """Sorsa Overlay (valinnainen): käynnistetään, jos SorsaOverlay.exe on Bridgen vieressä.
+    Asetus "overlay": false sorsa_bridge_config.json:ssa estää. Overlayn näkymät valitaan sen omasta ilmaisinalueen valikosta."""
+    if cfg.get("overlay", True) is False or os.name != "nt":
+        return
+    exe = next((p for p in (os.path.join(HERE, "SorsaOverlay.exe"), os.path.join(HERE, "overlay", "SorsaOverlay.exe")) if os.path.exists(p)), None)
+    if not exe:
+        return
+    try:
+        import subprocess
+        subprocess.Popen([exe], cwd=os.path.dirname(exe), close_fds=True,
+                         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        print(" Sorsa Overlay käynnistetty (asetukset ilmaisinalueen kuvakkeesta).")
+    except Exception as e:
+        print(f" Sorsa Overlayn käynnistys epäonnistui: {e}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Sorsa Bridge")
     ap.add_argument("--replay", help="toista .ibt-tiedostoa iRacingin sijaan")
@@ -1560,6 +1577,8 @@ def main():
     if cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
         pusher = Pusher(cfg["key"], cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2))
     threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
+    if not args.replay:
+        start_overlay(cfg)
     print("=" * 60)
     print(f" Sorsa Bridge v{VERSION} käynnissä" + (" (toisto)" if args.replay else ""))
     print(" Sorsa Pitwall: " + (f"lähetys päällä, kisa {event_name(cfg['key']) or cfg['key']}" if pusher else "ei käytössä (käynnistä uudelleen ja liitä kisan linkki)"))

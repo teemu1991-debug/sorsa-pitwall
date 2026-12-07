@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.2 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.3 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -91,6 +91,9 @@ v3.0: kisat omilla avaimillaan
 SORSA OVERLAY (valinnainen)
 SorsaOverlay.exe (aiemmin iRacing Overlays) näyttää Standings-, Relative- ja Weather-overlayt
 iRacingin päällä. Vaatii .NET 8 Desktop Runtimen. Vanhat asetukset siirtyvät automaattisesti.
+Laita SorsaOverlay.exe samaan kansioon SorsaBridge.exen kanssa, niin Bridge käynnistää sen
+itse. Näytettävät overlayt valitaan overlayn kuvakkeesta ilmaisinalueella. Jos et halua
+overlayta, älä lataa sitä (tai lisää sorsa_bridge_config.json:iin "overlay": false).
 
 v3.1: osuusajat tallennetaan erilleen Pitwallin datasta, jolloin Pitwall avautuu nopeasti myös 24 h kisan lopussa.
 
@@ -99,3 +102,8 @@ Online-kisoissa kuskinvaihdot kirjautuvat automaattisesti iRacingin kuljettajani
 (Pitwallin Asetukset > Muut säännöt > Kuskinvaihtojen kirjaus). Ajava Bridge piirtää
 ratakartan ensimmäiseltä puhtaalta kierrokselta, jos radalle ei vielä ole karttaa.
 Pitwall varoittaa, jos tiimiauton ajavalta koneelta ei tule dataa tai Bridge on vanha.
+
+v3.3: Bridge käynnistää Sorsa Overlayn, jos SorsaOverlay.exe on samassa kansiossa.
+Plannerin IBT-opetus toimii myös Bridgen kautta (localhost:8765).
+Uudet verkkosivut: Standings (TV-näyttö), Kuskinäkymä (oma näyttö tai tabletti, Pitwallin
+viestit kuskille) ja Pitwallin kisaraportti CSV-vienteineen.

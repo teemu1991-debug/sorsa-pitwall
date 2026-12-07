@@ -26,7 +26,9 @@
   <a class="ghost lnk" id="coachLnk" href="coach/" target="_blank" rel="noopener">Sorsa Coach</a>
   <a class="ghost lnk" id="planLnk" href="planner/" target="_blank" rel="noopener">Sorsa Planner</a>
   <a class="ghost lnk" id="standLnk" href="standings/" target="_blank" rel="noopener">Standings</a>
+  <a class="ghost lnk" id="drvLnk" href="driver/" target="_blank" rel="noopener">Kuskinäkymä</a>
   <button class="ghost" id="shareBtn" hidden>Jaa kisa</button>
+  <button class="ghost" id="repBtn">Raportti</button>
   <button class="ghost" id="visBtn">Näkymät</button>
   <button class="ghost" id="cfgBtn">Asetukset</button>
 </header>
@@ -315,6 +317,13 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="ghost" id="newCancel">Peruuta</button><button class="swap" id="newOk">Luo kisa</button></div>
 </dialog>
 
+<dialog id="repDlg" class="start" style="max-width:min(1100px,96vw);width:96vw">
+  <h2>Kisaraportti</h2>
+  <p class="mute" style="margin:0 0 10px;font-size:14px">Tiimin autot. Keskiarvot ovat mediaaneja kaikista kierroksista paitsi pittien sisään- ja ulostulokierroksista.</p>
+  <div id="repBody"></div>
+  <div class="dlgb"><button class="ghost" id="repCsvL">Lataa kierrokset (CSV)</button><button class="ghost" id="repCsvP">Lataa pitit (CSV)</button><button class="swap" id="repClose">Sulje</button></div>
+</dialog>
+<style>#repBody table{width:100%;border-collapse:collapse;margin:6px 0 16px;font-size:14px}#repBody th,#repBody td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#repBody th{color:var(--mute);font-weight:500}#repBody .l{text-align:left}#repBody h3{margin:14px 0 2px;font-size:20px}</style>
 <dialog id="shareDlg" class="start">
   <h2>Jaa kisa</h2>
   <p class="mute" style="margin:0 0 8px;font-size:14px">Linkki on kisan avain: sillä voi katsoa ja muuttaa kisaa. Jaa se vain tiimille.</p>
@@ -340,6 +349,13 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="dlgb"><button class="ghost" id="swapCancel">Peruuta</button><button class="swap" id="swapOk">Kirjaa vaihto</button></div>
 </dialog>
 
+<dialog id="msgDlg">
+  <h2 id="msgTitle">Viesti kuskille</h2>
+  <p class="mute" style="margin:0 0 8px;font-size:14px">Näkyy isona kuskinäkymässä 5 minuuttia.</p>
+  <div id="msgQuick" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+  <label class="fld" style="margin-top:10px">Oma viesti<input id="msgTxt" maxlength="60" autocomplete="off"></label>
+  <div class="dlgb"><button class="ghost" id="msgClear">Poista viesti</button><button class="ghost" id="msgCancel">Peruuta</button><button class="swap" id="msgSend">Lähetä</button></div>
+</dialog>
 <dialog id="edDlg">
   <h2 id="edTitle">Kuskinvaihdot</h2>
   <p class="mute" style="margin:0 0 8px;font-size:14px">Korjaa vaihdon kierros, jos vaihto kirjattiin myöhässä. Kierros = auton kierrosmäärä, jolla uusi kuski aloitti.</p>
@@ -352,7 +368,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 <script>
 {
 const KEY=Sorsa.KEY, esc=Sorsa.esc;
-document.getElementById('coachLnk').href=Sorsa.link('coach/');document.getElementById('planLnk').href=Sorsa.link('planner/');document.getElementById('standLnk').href=Sorsa.link('standings/');
+document.getElementById('coachLnk').href=Sorsa.link('coach/');document.getElementById('planLnk').href=Sorsa.link('planner/');document.getElementById('standLnk').href=Sorsa.link('standings/');document.getElementById('drvLnk').href=Sorsa.link('driver/');
 const $=id=>document.getElementById(id);
 const fmtLap=s=>!(s>0)?'–':(s>=60?Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1));
 const fmtHMS=Sorsa.hms;
@@ -805,7 +821,7 @@ function carCard(num,now){
   <div class="src" style="margin-bottom:-6px">Renkaat: ikä nyt (krs) · jäljellä edellisessä pitissä (% ja ikä silloin)</div>
   <div class="tyres">${['LF','RF','LR','RR'].map(k=>{const wp=c.wearPit,w=wp?.w?.[k],a=wp?.age?.[k],lo=w!=null&&w<60;return`<div class="tyre"><span>${k} ikä</span><b>${tt[k]??'–'}</b><span style="margin-top:4px;white-space:nowrap">${w!=null?`<b style="font-size:15px;${lo?'color:var(--bad)':''}">${w.toFixed(0)} %</b>${a!=null?` · ${a} krs`:''}`:'–'}</span></div>`}).join('')}</div>
   <div class="drv">
-   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div>${R().swapMode==='auto'?`<button class="ghost" data-edsw="${esc(num)}" title="Bridge kirjaa vaihdot iRacingista. Tästä voi korjata.">Korjaa vaihdot</button>`:`<button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button>`}</div>
+   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" data-msg="${esc(num)}" title="Näkyy kuskinäkymässä">${S.msg?.[num]?.t&&Date.now()/1000-(S.msg[num].ts||0)<300?'Viesti: '+esc(S.msg[num].t):'Viesti kuskille'}</button><a class="ghost lnk" target="_blank" rel="noopener" href="${Sorsa.link('driver/').replace('#','?auto='+encodeURIComponent(num)+'#')}">Kuskinäkymä</a>${R().swapMode==='auto'?`<button class="ghost" data-edsw="${esc(num)}" title="Bridge kirjaa vaihdot iRacingista. Tästä voi korjata.">Korjaa vaihdot</button>`:`<button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button>`}</span></div>
    <div class="barl"><span>Peräkkäin ${r.cons}${isFinite(r.lc)?' / '+r.lc:''} krs</span><span>Yhteensä ${r.tot[r.cur]||0}${isFinite(r.lt)?' / '+r.lt:''} krs</span></div>
    ${bar(r.cons,r.lc)}
    ${msg?`<div class="msg ${mc}">${msg}</div>`:''}
@@ -850,6 +866,42 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-cls]');if(b){cls=b.dataset.cls;renderField();return}
   const s=e.target.closest('[data-swap]');if(s){swapCar=s.dataset.swap;const cfg=S.config.cars[swapCar];$('swapTitle').textContent=`Kuskinvaihto #${swapCar}`;$('swapNoteTxt').textContent=R().swapNote||'';$('swapSel').innerHTML=(cfg.drivers||[]).map(d=>`<option>${esc(d)}</option>`).join('');$('swapDlg').showModal()}
 });
+/* ---------- kisaraportti ---------- */
+function report(num){
+  const L=Object.values(S.laps?.[num]||{}).filter(Boolean),idx={};Object.entries(S.laps?.[num]||{}).forEach(([k,v])=>{if(v)idx[+k.slice(1)]=v});
+  const stops=Object.values(S.stops?.[num]||{}).filter(Boolean).sort((a,b)=>a.lap-b.lap),pits=Object.values(S.pits?.[num]||{}).filter(Boolean).sort((a,b)=>a.lap-b.lap);
+  const pitLaps=new Set();[...stops.map(s=>s.lap),...pits.map(p=>p.lap)].forEach(l=>{pitLaps.add(l);pitLaps.add(l+1)});
+  const sw=swapsOf(num),laps=Object.keys(idx).map(Number).sort((a,b)=>a-b).filter(n=>n>0);
+  const rows=laps.map(n=>({n,t:idx[n].t,fuel:idx[n].fuel,tt:idx[n].tt,ok:idx[n].ok,pit:pitLaps.has(n),drv:Sorsa.driverAt(sw,n-1,'')}));
+  const drv={};rows.forEach(r=>{const d=drv[r.drv]=drv[r.drv]||{laps:0,t:[],f:[]};d.laps++;if(!r.pit&&r.t>0){d.t.push(r.t);if(r.fuel>0)d.f.push(r.fuel)}});
+  const ends=[...pits.map(p=>p.lap),Infinity];let start=0;const stints=ends.map(e=>{const rs=rows.filter(r=>r.n>start&&r.n<=e),s={from:start+1,to:Math.min(e,laps[laps.length-1]||0),rs};start=e;return s}).filter(s=>s.rs.length);
+  return{rows,drv,stints,stops,pits};
+}
+function renderReport(){
+  const own=Object.keys(S.config?.cars||{}),med=a=>a.length?Sorsa.med(a):null,mn=a=>a.length?Math.min(...a):null;
+  $('repBody').innerHTML=own.map(num=>{const r=report(num),c=S.cars?.[num]||{},fr=(S.field?.rows||[]).find(x=>String(x.num)===num),okT=r.rows.filter(x=>!x.pit&&x.t>0).map(x=>x.t);
+    if(!r.rows.length)return`<h3>#${esc(num)}</h3><p class="mute">Ei kierrosdataa.</p>`;
+    return`<h3>#${esc(num)} ${esc(fr?.team||c.team||'')}</h3><div class="mute" style="font-size:14px">${r.rows.length} krs · ${r.pits.length||r.stops.length} pittiä · mediaani ${Sorsa.lap(med(okT))} · paras ${Sorsa.lap(mn(okT))}${fr?` · sijoitus P${fr.pos}`:''}</div>
+    <table><tr><th class="l">Kuski</th><th>Krs</th><th>Mediaani</th><th>Paras</th><th>Bensa l/krs</th></tr>${Object.entries(r.drv).map(([d,v])=>`<tr><td class="l">${esc(d||'–')}</td><td>${v.laps}</td><td>${Sorsa.lap(med(v.t))}</td><td>${Sorsa.lap(v.t.length?Math.min(...v.t):null)}</td><td>${v.f.length?Sorsa.dec(med(v.f),3):'–'}</td></tr>`).join('')}</table>
+    <table><tr><th class="l">Stintti</th><th class="l">Kuski</th><th>Kierrokset</th><th>Krs</th><th>Mediaani</th><th>Paras</th><th>Bensa l/krs</th></tr>${r.stints.map((s,i)=>{const t=s.rs.filter(x=>!x.pit&&x.t>0).map(x=>x.t),f=s.rs.filter(x=>!x.pit&&x.fuel>0).map(x=>x.fuel),ds=[...new Set(s.rs.map(x=>x.drv).filter(Boolean))];
+      return`<tr><td class="l">${i+1}</td><td class="l">${esc(ds.join(', ')||'–')}</td><td>${s.from}–${s.to}</td><td>${s.rs.length}</td><td>${Sorsa.lap(med(t))}</td><td>${Sorsa.lap(t.length?Math.min(...t):null)}</td><td>${f.length?Sorsa.dec(med(f),3):'–'}</td></tr>`}).join('')}</table>
+    ${r.stops.length?`<table><tr><th>Pitti krs</th><th>Pit lane s</th><th>Paikallaan s</th><th>Menetys s</th><th class="l">Renkaat</th><th>Bensaa l</th></tr>${r.stops.map(s=>{const p=r.pits.find(x=>x.lap===s.lap)||{};return`<tr><td>${s.lap}</td><td>${s.pitroad!=null?Sorsa.dec(s.pitroad,1):'–'}</td><td>${s.stall!=null?Sorsa.dec(s.stall,1):'–'}</td><td>${s.loss!=null?Sorsa.dec(s.loss,1):'–'}</td><td class="l">${esc((p.changed||[]).join(' ')||'–')}</td><td>${p.fuelAdded!=null?Sorsa.dec(p.fuelAdded,1):'–'}</td></tr>`}).join('')}</table>`:''}`}).join('')||'<p class="mute">Tiimin autot valitaan Asetuksista.</p>';
+}
+function csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>v==null?'':typeof v==='number'?String(v).replace('.',','):/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v)).join(';')).join('\r\n')}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const repName=k=>`${Sorsa.slugify(S.config?.name||'kisa')}-${k}-${new Date().toISOString().slice(0,10)}.csv`;
+$('repBtn').onclick=()=>{renderReport();$('repDlg').showModal()};$('repClose').onclick=()=>$('repDlg').close();
+$('repCsvL').onclick=()=>{const out=[['auto','kierros','aika_s','kuski','bensa_l','rata_c','pittikierros']];Object.keys(S.config?.cars||{}).forEach(num=>report(num).rows.forEach(r=>out.push([num,r.n,r.t,r.drv,r.fuel,r.tt,r.pit?1:0])));download(repName('kierrokset'),csv(out))};
+$('repCsvP').onclick=()=>{const out=[['auto','kierros','pitlane_s','paikallaan_s','menetys_s','renkaat','bensaa_l','stintin_krs','stintin_mediaani_s']];Object.keys(S.config?.cars||{}).forEach(num=>{const r=report(num);r.stops.forEach(s=>{const p=r.pits.find(x=>x.lap===s.lap)||{};out.push([num,s.lap,s.pitroad,s.stall,s.loss,(p.changed||[]).join(' '),p.fuelAdded,p.stintLaps,p.avgLap])})});download(repName('pitit'),csv(out))};
+
+let msgCar=null;
+const MSGQ=['BOX THIS LAP','BOX NEXT LAP','PUSH','HOLD','SÄÄSTÄ BENSAA','KUSKINVAIHTO','KEEP IT CLEAN','STAY OUT'];
+document.addEventListener('click',e=>{const b=e.target.closest('[data-msg]');if(b){msgCar=b.dataset.msg;$('msgTitle').textContent=`Viesti kuskille #${msgCar}`;$('msgTxt').value='';
+  $('msgQuick').innerHTML=MSGQ.map(t=>`<button class="ghost" data-mq="${esc(t)}">${esc(t)}</button>`).join('');$('msgDlg').showModal();return}
+  const q=e.target.closest('[data-mq]');if(q){sendMsg(q.dataset.mq)}});
+async function sendMsg(t){const v=t?{t:String(t).slice(0,60),ts:Date.now()/1000}:null;S.msg={...(S.msg||{}),[msgCar]:v};$('msgDlg').close();render();if(KEY)await save('msg/'+msgCar,v)}
+$('msgSend').onclick=()=>{const t=$('msgTxt').value.trim();if(t)sendMsg(t.toUpperCase())};
+$('msgClear').onclick=()=>sendMsg(null);$('msgCancel').onclick=()=>$('msgDlg').close();
 let edCar=null;
 const edRow=(lap,name)=>`<div class="edrow"><input type="number" min="0" inputmode="numeric" value="${esc(lap)}" aria-label="Kierros"><select aria-label="Kuski">${(S.config.cars[edCar].drivers||[]).map(d=>`<option ${d===name?'selected':''}>${esc(d)}</option>`).join('')}</select><button class="ghost" aria-label="Poista vaihto" data-edrm>✕</button></div>`;
 document.addEventListener('click',e=>{

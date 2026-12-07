@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1113">
+<title>Sorsa Kuski</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../core/sorsa.css?v=3.3">
+<script src="../core/sorsa-core.js?v=3.3"></script>
+<style>
+/* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
+html,body{height:100%}
+body{display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,26px);overflow:hidden}
+.top{position:static;padding:.5em 1.2em}
+.top select{font:600 1.1em "Barlow Condensed",sans-serif;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.2em .5em;min-height:40px}
+.drv{font:600 1.5em/1 "Barlow Condensed",sans-serif}
+.msg{display:none;margin:12px max(1.2vw,14px) 0;border-radius:10px;padding:.3em .6em;font:700 3.2em/1.1 "Barlow Condensed",sans-serif;text-align:center;background:var(--warn);color:#111;letter-spacing:.02em}
+.msg.on{display:block;animation:fl 1s ease-in-out 4}
+.msg small{display:block;font:500 .28em Barlow,sans-serif;opacity:.75;letter-spacing:0}
+@keyframes fl{50%{filter:brightness(1.35)}}
+main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto 1fr;gap:1vw;padding:1vw 1.2em;min-height:0}
+.t{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.7em 1em;display:flex;flex-direction:column;min-height:0}
+.t h2{font:500 .8em/1.2 Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2em}
+.big{font:700 4.4em/1 "Barlow Condensed",sans-serif;letter-spacing:-.01em}
+.big small{font-size:.4em;font-weight:600;color:var(--mute);margin-left:.15em}
+.sub{font:500 1.05em/1.3 Barlow,sans-serif;color:var(--mute);margin-top:.3em}
+.sub b{color:var(--ink);font-family:"Barlow Condensed",sans-serif;font-size:1.15em}
+.warn{color:var(--warn)}.bad{color:var(--bad)}.ok{color:var(--ok)}
+.bar{height:.55em;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:.5em}.bar div{height:100%;background:var(--ok)}
+.gaps{grid-column:span 3;display:grid;grid-template-columns:1fr 1fr;gap:1vw}
+.gap{display:grid;grid-template-columns:auto 1fr auto;gap:.2em 1em;align-items:baseline}
+.gap .lbl{font:500 .8em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;grid-column:span 3}
+.gap .who{font:600 1.5em/1.1 "Barlow Condensed",sans-serif}
+.gap .who span{font:400 .6em Barlow,sans-serif;color:var(--mute);display:block}
+.gap .v{font:700 3.6em/1 "Barlow Condensed",sans-serif;text-align:right}
+.gap .tr{font:600 1.3em "Barlow Condensed",sans-serif;text-align:right;min-width:5.5em}
+.pit{background:var(--warn);color:#111;border-radius:4px;padding:0 .3em;font-weight:700}
+.laps{grid-column:span 3;display:grid;grid-template-columns:repeat(4,1fr);gap:1vw}
+.laps .t{align-items:flex-start}
+.laps .big{font-size:3em}
+.empty{grid-column:span 3;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
+@media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><div class="brand">SORSA <b>KUSKI</b></div><span class="rname" id="rname"></span></div>
+  <select id="car" aria-label="Auto"></select>
+  <span class="drv" id="drv"></span>
+  <span class="sp"></span>
+  <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
+  <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
+</header>
+<div class="demo" id="demoBar" hidden>Demo. Avaa kuskinäkymä Pitwallin linkillä oikeaa kisaa varten.</div>
+<div class="msg" id="msg" role="alert" aria-live="assertive"></div>
+<main id="main"></main>
+<script>
+const $=id=>document.getElementById(id), esc=Sorsa.esc;
+let S={}, live=false, car=null;
+try{car=new URLSearchParams(location.search).get('auto')||localStorage.getItem('sorsa-kuski-auto')}catch(e){}
+const R=()=>Sorsa.rulesOf(S.config);
+const H={};   // erohistoria kierroksittain: H[num][lap]={a,b}
+const isRace=()=>!S.session?.type||/race/i.test(S.session.type);
+
+function cars(){return Object.keys(S.config?.cars||{})}
+function swaps(num){return (S.drivers?.[num]?.swaps||[]).filter(Boolean).slice().sort((a,b)=>a.lap-b.lap)}
+function gapSec(d){return !d?null:d.l!=null?null:d.t}
+
+function render(){
+  const list=cars();if(!car||!list.includes(car))car=list[0]||null;
+  $('car').innerHTML=list.map(n=>`<option value="${esc(n)}" ${n===car?'selected':''}>#${esc(n)}</option>`).join('');
+  $('rname').textContent=S.config?.name||'';
+  if(!car){$('main').innerHTML='<div class="empty">Tiimin autot valitaan Pitwallin Asetuksista.</div>';return}
+  const rows=S.field?.rows||[],me=rows.find(r=>String(r.num)===car),c=S.cars?.[car]||{},cfg=S.config.cars[car]||{};
+  const laps=c.laps??me?.laps??0,sw=swaps(car),cur=sw.length?sw[sw.length-1]:null;
+  $('drv').textContent=Sorsa.driverAt(sw,laps,me?.driver||(cfg.drivers||[])[0]||'');
+  if(!me&&c.fuel==null){$('main').innerHTML='<div class="empty">Odotetaan dataa: auto ei ole vielä radalla tai Bridge ei lähetä.</div>';renderMsg();return}
+
+  // bensa ja pitti
+  const fpl=c.fpl||c.fplEst,fl=c.fuel!=null&&fpl?Math.floor(c.fuel/fpl):null,tank=c.tank||cfg.tank;
+  const pitLap=fl!=null?laps+fl:null;
+  // kuskin rajat
+  const nD=(cfg.drivers||[]).length||1,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120);
+  const cons=cur?Math.max(0,laps-cur.lap):laps;
+  let tot=0;sw.forEach((s,i)=>{if(s.name===cur?.name)tot+=Math.max(0,(i+1<sw.length?sw[i+1].lap:laps)-s.lap)});
+  const consLeft=isFinite(lim.lc)?lim.lc-cons:null,totLeft=isFinite(lim.lt)?lim.lt-tot:null;
+  const stintEnd=Math.min(...[fl,consLeft,totLeft].filter(v=>v!=null));
+  const why=stintEnd===fl?'bensa':stintEnd===consLeft?'ajoraja peräkkäin':'ajoraja yhteensä';
+  // seuraava kuski suunnitelmasta
+  const order=S.config?.plan?.cars?.[car]?.order||cfg.drivers||[],ci=order.indexOf(cur?.name),next=order.length>1&&ci>=0?order[(ci+1)%order.length]:null;
+  // erot luokassa
+  const cl=rows.filter(r=>r.cls===me?.cls),k=me?cl.indexOf(me):-1,a=k>0?cl[k-1]:null,b=k>=0?cl[k+1]:null;
+  const ga=a&&me?Sorsa.gap(a,me):null,gb=b&&me?Sorsa.gap(me,b):null;
+  const h=H[car]=H[car]||{};if(me&&isRace())h[me.laps]={a:gapSec(ga),b:gapSec(gb)};
+  const trend=(key,sign)=>{const n=me?.laps,x=h[n]?.[key],y=h[n-3]?.[key];if(x==null||y==null)return'';const d=(x-y)/3*sign;
+    return`<span class="${d<-.05?'ok':d>.05?'bad':'mute'}">${d<0?'▼':'▲'} ${Math.abs(d).toFixed(2)} s/krs</span>`};
+  const gapBox=(lbl,r,g,key,sign)=>`<div class="t gap"><span class="lbl">${lbl}</span>${r?`<div class="who">#${esc(r.num)}<span>${esc(r.team||'')}</span></div><div class="tr">${r.onPit?'<span class="pit">PIT</span>':(()=>{const p=Sorsa.pitIn(S,r);return p!=null?`<span class="mute">pittaa ~${p} krs</span>`:''})()}<br>${trend(key,sign)}</div><div class="v">${Sorsa.gapTxt(g)||'–'}</div>`:'<div class="who mute" style="grid-column:span 3">–</div>'}</div>`;
+  const best=c.best??me?.best,last=c.last??me?.last,avg=c.avg3??me?.avg3;
+  const dl=last&&best?last-best:null;
+
+  $('main').innerHTML=`
+  <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
+    <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${pitLap?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
+    ${tank&&c.fuel!=null?`<div class="bar"><div style="width:${Math.min(100,c.fuel/tank*100)}%;background:${fl<=2?'var(--bad)':fl<=5?'var(--warn)':'var(--ok)'}"></div></div>`:''}</div>
+  <div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
+    <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${next?` · seuraavaksi <b>${esc(next)}</b>`:''}</div></div>
+  <div class="t"><h2>Kuskin ajot</h2><div class="big ${consLeft!=null&&consLeft<=3?'warn':''}">${cons}<small>${consLeft!=null?'/ '+lim.lc:'krs'}</small></div>
+    <div class="sub">${consLeft!=null?`Peräkkäin jäljellä <b>${consLeft}</b> krs`:'Ei peräkkäisrajaa'}${totLeft!=null?` · yhteensä jäljellä <b>${totLeft}</b> krs`:''}</div></div>
+  <div class="gaps">${gapBox('Edellä',a,ga,'a',-1)}${gapBox('Takana',b,gb,'b',1)}</div>
+  <div class="laps">
+    <div class="t"><h2>Viimeisin</h2><div class="big">${Sorsa.lap(last)}</div><div class="sub">${dl!=null?`<span class="${dl<0.3?'ok':dl>1?'bad':'mute'}">${Sorsa.sgn?Sorsa.sgn(dl):(dl>=0?'+':'')+dl.toFixed(3)} parhaaseen</span>`:''}</div></div>
+    <div class="t"><h2>Ka 3 krs</h2><div class="big">${Sorsa.lap(avg)}</div></div>
+    <div class="t"><h2>Paras</h2><div class="big">${Sorsa.lap(best)}</div></div>
+    <div class="t"><h2>Sijoitus</h2><div class="big">${k>=0?'P'+(k+1):'–'}<small>${esc(me?.cls||'')}</small></div><div class="sub">${c.inc!=null?`Incidentit <b>${c.inc}</b>`:''}</div></div>
+  </div>`;
+  renderMsg();
+}
+function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300;
+  if(!fresh){el.classList.remove('on');el.dataset.ts='';return}
+  if(el.dataset.ts!==String(m.ts)){el.dataset.ts=String(m.ts);el.classList.remove('on');void el.offsetWidth}
+  el.innerHTML=`${esc(m.t)}<small>Pitwall ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}</small>`;el.classList.add('on')}
+
+$('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
+function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
+setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
+if(Sorsa.KEY){let t=0;Sorsa.stream('',st=>{S=st||{};clearTimeout(t);t=setTimeout(render,150)},status)}
+else{$('demoBar').hidden=false;status(false,'Demo');
+  S={config:{name:'Demo',cars:{'54':{drivers:['Teemu','Antti'],tank:60}},rules:{drivers:{unit:'laps',limits:[{drivers:2,cons:40,total:null}]}}},
+    session:{type:'Race',remain:5321},drivers:{'54':{swaps:[{lap:0,name:'Antti'},{lap:31,name:'Teemu'}]}},
+    cars:{'54':{fuel:14.2,fpl:1.09,tank:60,laps:52,stint:21,last:104.412,avg3:104.380,best:103.808,inc:4}},
+    field:{rows:[{num:'9',team:'TEHDASTIIMI66',cls:'Pro',laps:52,prog:52.41,avg3:104.2,f2:null,onPit:false,stint:20,prevStint:30},{num:'54',team:'Purple4 Racing',cls:'Pro',laps:52,prog:52.38,avg3:104.4,onPit:false,stint:21},{num:'75',team:'High Pressure',cls:'Pro',laps:52,prog:52.37,avg3:104.5,onPit:true,stint:28,prevStint:29}]},
+    msg:{'54':{t:'BOX THIS LAP',ts:Date.now()/1000}}};
+  render()}
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <script src="../core/sorsa-core.js?v=3.3"></script>
+<script src="../core/ibt.js?v=3.3"></script>
 <style>
 :root{--bg:#0e1113;--panel:#171b1f;--ink:#eef1f3;--mute:#8c979f;--line:#2b3238;--in:#ffe94d;--inInk:#16191c;--ok:#3ddc84;--bad:#ff5a5a;--acc:#3ddc84;--hl:#3a3520;--hov:#1e2328;
 --trk:#1e2328;--st1:#3c4853;--st2:#4a5763;--stInk:#eef1f3;--save:#8a6420;--scb:#ffc53d;color-scheme:dark;
@@ -155,6 +156,8 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="btns"><a class="navl" id="lnkPw" href="../" target="_blank" rel="noopener">Sorsa Pitwall</a><a class="navl" id="lnkCo" href="../coach/" target="_blank" rel="noopener">Sorsa Coach</a><button class="link" id="setdef" type="button">Tallenna nykyiset oletusarvoiksi</button><button class="link" id="reset" type="button">Palauta oletusarvot</button></div>
 </div>
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
+<div class="ibtbar" id="ibtBar"><label class="navl" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
+<style>.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .navl{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;padding:4px 10px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>
 <nav class="tabs" id="tabs"><button data-t="perus">Lähtötiedot</button><button data-t="renkaat">Renkaat ja ajo</button><button data-t="taktiikka">Taktiikka</button><button data-t="kisa">Kisa</button><button data-t="testi">Testiajo</button></nav>
@@ -919,6 +922,33 @@ window.addEventListener("hashchange",drvMode);
 window.addEventListener("storage",e=>{if(e.key===KEY){load();applyF();calc()}});
 if(LIVE){$("liveApply").addEventListener("click",liveApply);liveConnect();drvMode()}else{$("liveSec").remove()}
 load();applyF();set("trkNote",(TRACKS[$("trk").value]||{}).note||OMA);calc();
+/* ---------- IBT-opetus ja tiimin kirjasto ---------- */
+let IBT=null;
+function ibtNote(r){const st=r.stops.length?` · ${r.stops.length} pittiä`:'';return`IBT: ${r.track||'?'} · ${r.car||'?'} · ${r.nClean} puhdasta krs${st}`}
+function ibtVals(r){const v={};if(r.lap)v.lap=lt(r.lap);if(r.fuel)v.f=r.fuel.toFixed(2);if(r.tank)v.tank=String(r.tank);if(r.pitLoss)v.pl=String(Math.round(r.pitLoss*10)/10);if(r.rate)v.rate=String(r.rate);return v}
+function useVals(v,note){Object.entries(v).forEach(([k,x])=>{if($(k))$(k).value=x});$("trk").value="oma";set("trkNote",note);calc()}
+async function ibtFile(f){
+  if(!f||!/\.ibt$/i.test(f.name)){$("ibtOut").textContent="Valitse iRacingin .ibt-tiedosto.";return}
+  $("ibtOut").textContent="Luetaan "+f.name+"…";
+  try{IBT=await SorsaIBT.analyze(f,p=>{$("ibtOut").textContent=`Luetaan ${f.name}… ${Math.round(p*100)} %`})}catch(e){$("ibtOut").textContent="Tiedostoa ei voitu lukea: "+e.message;return}
+  const r=IBT;if(!r.lap){$("ibtOut").textContent=`${r.track||''}: tiedostossa ei ole tarpeeksi kokonaisia kierroksia (${r.laps.length}).`;return}
+  const v=ibtVals(r),parts=[`kierros ${lt(r.lap)}`,r.fuel?`${r.fuel.toFixed(2).replace(".",",")} l/krs`:null,r.tank?`tankki ${r.tank} l`:null,r.pitLoss?`pit lane loss ${String(r.pitLoss).replace(".",",")} s`:null,r.rate?`tankkaus ${String(r.rate).replace(".",",")} l/s`:null,r.tyreTime?`renkaat noin ${Math.round(r.tyreTime)} s`:null].filter(Boolean);
+  $("ibtOut").innerHTML=`<b>${esc(ibtNote(r))}</b>: ${esc(parts.join(", "))} <button type="button" id="ibtUse">Käytä arvoja</button>${window.Sorsa&&Sorsa.KEY?' <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>':''}`;
+  $("ibtUse").onclick=()=>useVals(v,ibtNote(r)+": "+parts.join(", ")+".");
+  if($("ibtSave"))$("ibtSave").onclick=async()=>{const id=Sorsa.slugify((r.track||"rata")+"-"+(r.car||"auto"));
+    try{await Sorsa.put("presets/"+id,{name:`${r.track||"?"} · ${r.car||"?"}`,note:ibtNote(r)+": "+parts.join(", ")+".",v,ts:Date.now()/1000,laps:r.nClean});$("ibtSave").textContent="Tallennettu";libLoad()}catch(e){$("ibtSave").textContent="Tallennus epäonnistui"}};
+}
+$("ibtFile").onchange=e=>ibtFile(e.target.files[0]);
+document.querySelector('label[for="ibtFile"]').onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("ibtFile").click()}};
+addEventListener("dragover",e=>{if([...(e.dataTransfer?.items||[])].some(i=>i.kind==="file")){e.preventDefault();document.body.classList.add("drop")}});
+addEventListener("dragleave",e=>{if(e.target===document.documentElement||!e.relatedTarget)document.body.classList.remove("drop")});
+addEventListener("drop",e=>{const f=e.dataTransfer?.files?.[0];document.body.classList.remove("drop");if(f){e.preventDefault();ibtFile(f)}});
+let LIB={};
+async function libLoad(){if(!(window.Sorsa&&Sorsa.KEY))return;try{LIB=await Sorsa.get("presets")||{}}catch(e){LIB={}}
+  const ks=Object.keys(LIB).sort();$("libSel").hidden=!ks.length;
+  $("libSel").innerHTML='<option value="">Tiimin kirjasto…</option>'+ks.map(k=>`<option value="${esc(k)}">${esc(LIB[k].name||k)}</option>`).join("")}
+$("libSel").onchange=e=>{const p=LIB[e.target.value];if(p){useVals(p.v||{},p.note||p.name);e.target.value=""}};
+libLoad();
 let t0="perus";try{t0=localStorage.getItem(KEY+"-tab")||"perus"}catch(e){}showTab(TABS.includes(t0)?t0:"perus");
 </script>
 </body>
