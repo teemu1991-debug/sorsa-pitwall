@@ -1,0 +1,37 @@
+name: Rakenna Sorsa Bridge
+
+on:
+  push:
+    branches: [main]
+    paths: ['bridge/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Asenna riippuvuudet
+        run: pip install pyirsdk pyyaml pyinstaller
+      - name: Rakenna exe
+        run: pyinstaller --onefile --name SorsaBridge --add-data "bridge/bensalaskuri.html;." --hidden-import yaml bridge/sorsa_bridge.py
+      - name: Lue versio
+        id: v
+        shell: bash
+        run: echo "ver=$(grep -o 'VERSION = "[0-9.]*"' bridge/sorsa_bridge.py | grep -o '[0-9.]*')" >> $GITHUB_OUTPUT
+      - name: Julkaise
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.ver }}
+          name: Sorsa Bridge v${{ steps.v.outputs.ver }}
+          body: Lataa SorsaBridge.exe, laita se omaan kansioon ja tuplaklikkaa. Ohjeet ovat tiedostossa LUEMINUT.txt.
+          files: |
+            dist/SorsaBridge.exe
+            bridge/LUEMINUT.txt
+          make_latest: true
