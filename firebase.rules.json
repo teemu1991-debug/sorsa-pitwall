@@ -10,7 +10,7 @@
       "$k": {
         "c": {
           ".read": false,
-          ".write": "!data.exists() && $k.matches(/^[a-z0-9-]{3,40}-[a-z0-9]{10}$/) && newData.child('code').val() === root.child('admin/secret').val()"
+          ".write": "!data.exists() && $k.matches(/^[a-z0-9-]{3,40}-[a-z0-9]{10}$/)"
         },
         "d": {
           ".read": "root.child('e').child($k).child('c').exists()",
