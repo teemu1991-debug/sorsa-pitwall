@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.4 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.5 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -116,3 +116,9 @@ IBT-tiedoston voi myös raahata, mutta siinä on vain oma auto. Toisto lähettä
 annettuun kisaan, ei tallennettuun oikeaan kisaan. Lisävalinnat komentoriviltä:
   SorsaBridge.exe --replay loki.jsonl --push --speed 20 --alku 68   (aloita 68 min kohdalta)
 Nürburgring Combined (Gesamtstrecke 24h) sai valmiit osuusrajat (12 osuutta) Coachia varten.
+
+v3.5: LUOTETTAVUUS. Jos netti tai Firebase katkeaa, tiedot odottavat jonossa ja lähtevät, kun
+yhteys palaa (ennen ne katosivat). Firebase-haut eivät enää pysäytä iRacingin lukemista.
+Uudelleen käynnistetty Bridge tunnistaa, onko sessio vaihtunut, joten harjoituksen data ei jää
+kisaan. Vain yksi Bridge kerrallaan lähettää kentän ja osuusajat (ajava kone ensin), mikä säästää
+Firebasen kiintiötä. Kisan pituus tulee iRacingista.

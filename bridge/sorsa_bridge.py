@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v3.4): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v3.5): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -577,7 +577,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.4"
+VERSION = "3.5"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1207,7 +1207,39 @@ class Pusher:
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
         self.fuph = None                         # tasoitettu FuelUsePerHour ennen ensimmäisiä kierroksia
         self.sec, self.secsess = Sectors(), None  # osuusajat kaikille autoille (Sorsa Coach)
+        self.cache, self.bgq = {}, __import__("queue").Queue()   # Firebase-haut taustalla: lukusilmukka ei koskaan odota verkkoa
+        self.leader = True                        # kirjoittaako tämä Bridge kentän (vain yksi kerrallaan)
         threading.Thread(target=self.loop, daemon=True).start()
+        threading.Thread(target=self.bg_loop, daemon=True).start()
+
+    def bg(self, fn):
+        """Aja verkkoa odottava työ taustasäikeessä."""
+        self.bgq.put(fn)
+
+    def bg_loop(self):
+        while True:
+            fn = self.bgq.get()
+            try:
+                fn()
+            except Exception as e:
+                log(f"Taustatyö epäonnistui: {e}")
+
+    def fetch(self, path, every):
+        """Viimeisin taustalla haettu arvo; uusi haku käynnistyy every sekunnin välein. Ei odota."""
+        if self.due("f:" + path, every):
+            self.bg(lambda p=path: self.cache.__setitem__(p, self.get(p)))
+        return self.cache.get(path)
+
+    def elect(self, now):
+        """Vain yksi Bridge kirjoittaa kentän, paikat, pysähdykset, osuusajat ja session: ajava kone ensin,
+        sitten koneen nimen mukaan. Jos johtaja hiljenee 30 s, seuraava jatkaa. Vanhat Bridget kirjoittavat aina."""
+        br = self.fetch("bridges", 10)
+        if not isinstance(br, dict):
+            self.leader = True
+            return
+        me = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in self.machine)
+        live = [(not b.get("driving"), k) for k, b in br.items() if isinstance(b, dict) and b.get("elect") and now - (b.get("ts") or 0) < 30]
+        self.leader = not live or min(live)[1] == me or me not in [k for _, k in live]
 
     def due(self, name, every):
         now = time.time()
@@ -1228,15 +1260,34 @@ class Pusher:
         if tid is None:
             return
         if getattr(self, "tm_tid", None) != tid:
-            self.tm_tid, self.tm = tid, TrackMap()
-            self.tm_need = self.get(f"trackmap/{tid}/len") is None
-        if not self.tm_need:
+            self.tm_tid, self.tm, self.tm_need, self.tm_ready = tid, TrackMap(), None, None
+            self.bg(lambda: setattr(self, "tm_need", self.get(f"trackmap/{tid}/len") is None))
+        if self.tm_need is False:
             return
-        m = self.tm.step(src)
+        m = self.tm.step(src) if self.tm_ready is None else None
         if m:
+            self.tm_ready = m
+        if self.tm_ready and self.tm_need:
+            m = self.tm_ready
             self.put(f"trackmap/{tid}", {**m, "tid": tid, "name": wk.get("TrackDisplayName"), "v": VERSION, "ts": time.time()})
             self.tm_need = False
             log(f"Ratakartta tallennettu Pitwalliin ({wk.get('TrackDisplayName')}, {m['len']} m).")
+
+    def new_session(self, num0, sess, known):
+        mark = {"sub": sess[0], "sn": sess[1]}
+        old = self.get(f"carsess/{num0}")
+        if isinstance(old, dict) and old.get("sub") == mark["sub"] and old.get("sn") == mark["sn"]:
+            return                                    # sama sessio: Bridge vain käynnistettiin uudelleen
+        if known or isinstance(old, dict):
+            # kuskinvaihdot talteen session mukaan, jotta Sorsa Coach tietää Practicen kuskit myöhemmin
+            prev = self.get(f"drivers/{num0}")
+            if prev and isinstance(old, dict):
+                self.put(f"drivershist/{old.get('sn')}/{num0}", prev)
+            # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
+            for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", "stops"):
+                self.put(path, None)
+            log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
+        self.put(f"carsess/{num0}", mark)
 
     def swap_mode(self):
         m = (self.rules or {}).get("swapMode")
@@ -1255,14 +1306,17 @@ class Pusher:
             if num not in self.team or not name or self.sw_seen.get(num) == name:
                 continue
             lap = laps[i] if i is not None and i < len(laps) and isinstance(laps[i], int) and laps[i] > 0 else 0
-            sw = self.get(f"drivers/{num}/swaps")
-            sw = sw if isinstance(sw, list) else [x for x in (sw or {}).values()] if isinstance(sw, dict) else []
-            sw = sorted([x for x in sw if isinstance(x, dict)], key=lambda x: x.get("lap", 0))
-            if not sw or sw[-1].get("name") != name:
-                sw.append({"lap": lap if sw else 0, "name": name, "ts": int(time.time() * 1000), "auto": True})
-                self.put(f"drivers/{num}/swaps", sw)
-                log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
             self.sw_seen[num] = name
+            self.bg(lambda num=num, name=name, lap=lap: self.record_swap(num, name, lap))
+
+    def record_swap(self, num, name, lap):
+        sw = self.get(f"drivers/{num}/swaps")
+        sw = sw if isinstance(sw, list) else [x for x in (sw or {}).values()] if isinstance(sw, dict) else []
+        sw = sorted([x for x in sw if isinstance(x, dict)], key=lambda x: x.get("lap", 0))
+        if not sw or sw[-1].get("name") != name:
+            sw.append({"lap": lap if sw else 0, "name": name, "ts": int(time.time() * 1000), "auto": True})
+            self.put(f"drivers/{num}/swaps", sw)
+            log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
 
     def url(self, path):
         if path.startswith("live/"):                 # Sorsa Plannerin live-data: p/{auto}
@@ -1288,21 +1342,22 @@ class Pusher:
             self.secsess = sess
             self.sec.reset(tid, tl * 1000 if tl else None)
             meta = {"sub": wk.get("SubSessionID"), "sid": wk.get("SessionID")}
-            old = self.get("secmeta")
-            if old != meta:      # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
-                self.put("sec", None)
-                self.put("secu", None)
-                self.put("secsess", None)
-                self.put("secmeta", meta)
+
+            def clear_if_new(meta=meta):
+                if self.get("secmeta") != meta:   # uusi tapahtuma: tyhjennä vain kerran, myöhemmin käynnistyvä Bridge ei poista dataa
+                    self.put("sec", None)
+                    self.put("secu", None)
+                    self.put("secsess", None)
+                    self.put("secmeta", meta)
+            self.bg(clear_if_new)
             ses = (info.get("SessionInfo") or {}).get("Sessions") or []
             cur = ses[sn] if 0 <= sn < len(ses) else {}
             self.put(f"secsess/{sn}", {"type": cur.get("SessionType"), "name": cur.get("SessionName")})
             if self.sec.bm:
                 self.put(f"track/{tid}", {"b": self.sec.bm, "src": "preset", "tl": self.sec.tl})
         s = self.sec
-        if not s.bm and time.time() - s.fetched > 30:      # toinen Bridge on ehkä jo tunnistanut rajat
-            s.fetched = time.time()
-            got = self.get(f"track/{tid}")
+        if not s.bm:                                         # toinen Bridge on ehkä jo tunnistanut rajat
+            got = self.fetch(f"track/{tid}", 30)
             if isinstance(got, dict) and got.get("b"):
                 s.set_bounds(got["b"], "jaettu")
         me = (info.get("DriverInfo") or {}).get("DriverCarIdx")
@@ -1312,7 +1367,8 @@ class Pusher:
         for carnum, rec, own in s.out:
             if not carnum:
                 continue
-            self.put(f"sec/{sn}/{carnum}/l{rec['n']}", rec)
+            if self.leader or own:
+                self.put(f"sec/{sn}/{carnum}/l{rec['n']}", rec)
             if own and driving:
                 u = s.own_lap(clean=not rec["pit"] and rec["tr"] < 0.1)
                 if u:
@@ -1326,19 +1382,26 @@ class Pusher:
         while True:
             with self.lock:
                 items, self.q = list(self.q.items()), {}
-            for path, data in items:
+            failed = False
+            for k, (path, data) in enumerate(items):
                 try:
                     req = urllib.request.Request(self.url(path), data=json.dumps(data, default=str).encode(),
                                                  method="PUT", headers={"Content-Type": "application/json"})
                     urllib.request.urlopen(req, timeout=8).read()
                     if self.fail:
-                        log("Pitwall-yhteys palasi.")
+                        log(f"Pitwall-yhteys palasi. Jonossa olleet tiedot lähetetty.")
                     self.ok, self.fail = self.ok + 1, 0
                 except Exception as e:
                     self.fail += 1
                     if self.fail in (1, 10) or self.fail % 100 == 0:
-                        log(f"Pitwall-lähetys epäonnistui ({e}). Data tallentuu silti lokiin.")
-            time.sleep(0.5)
+                        log(f"Pitwall-lähetys epäonnistui ({e}). Tiedot odottavat jonossa ja lähtevät, kun yhteys palaa.")
+                    # epäonnistunut ja lähettämättömät takaisin jonoon, ellei samaan polkuun ole jo tullut uudempaa arvoa
+                    with self.lock:
+                        for p_, d_ in items[k:]:
+                            self.q.setdefault(p_, d_)
+                    failed = True
+                    break
+            time.sleep(3 if failed else 0.5)
 
     def pit_history(self, src, tr, drivers, me, now):
         """Kirjaa jokaisesta omasta pitistä kuluman, renkaat, bensan ja stintin olosuhteet."""
@@ -1377,13 +1440,13 @@ class Pusher:
         wk = info.get("WeekendInfo") or {}
         drv = info.get("DriverInfo") or {}
         drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator")]
-        if self.due("rules", 60):                         # kisan säännöt Pitwallin Asetuksista
-            got = self.get("config/rules")
-            if isinstance(got, dict):
-                self.rules = got
-            self.etype = self.get("config/type") or "lan"
-            cars = self.get("config/cars")
-            self.team = set(cars.keys()) if isinstance(cars, dict) else set()
+        got = self.fetch("config/rules", 60)              # kisan säännöt Pitwallin Asetuksista (haku taustalla)
+        if isinstance(got, dict):
+            self.rules = got
+        self.etype = self.fetch("config/type", 60) or "lan"
+        cars = self.fetch("config/cars", 60)
+        self.team = set(cars.keys()) if isinstance(cars, dict) else getattr(self, "team", set())
+        self.elect(time.time())
         try:
             self.auto_swaps(src, drivers, sn)
         except Exception as e:
@@ -1395,7 +1458,7 @@ class Pusher:
                 "v": VERSION, "machine": self.machine, "ts": time.time(),
                 "car": str(me_d.get("CarNumber") or ""), "user": me_d.get("UserName"),
                 "driving": bool(src.get("IsOnTrack", False)) and not src.get("IsSpectator", False),
-                "spectator": bool(src.get("IsSpectator", False))})
+                "spectator": bool(src.get("IsSpectator", False)), "elect": True, "lead": self.leader, "queue": len(self.q)})
         try:
             self.sectors(src, info, sn, drivers)
         except Exception as e:
@@ -1423,29 +1486,33 @@ class Pusher:
         rows.sort(key=lambda r: -r["prog"])
         for k, r in enumerate(rows):
             r["pos"] = k + 1
-        if rows and self.due("field", self.field_s):
+        if rows and self.leader and self.due("field", self.field_s):
             self.put("field", {"ts": now, "rows": rows})
+        if field.stops and not self.leader:
+            field.stops = []
         if field.stops:
             nums = {d.get("CarIdx"): str(d.get("CarNumber")) for d in drivers}
             for sp in field.stops:
                 if sp["idx"] in nums:
                     self.put(f"stops/{nums[sp['idx']]}/l{sp['lap']}", {**{k: v for k, v in sp.items() if k != "idx"}, "tod": src.get("SessionTimeOfDay"), "ts": now})
             field.stops = []
-        if rows and self.due("pos", self.pos_s):      # ratakartta
+        if rows and self.leader and self.due("pos", self.pos_s):      # ratakartta
             self.put("pos", {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]})
         st_ = src.get("SessionTime") or 0
-        if self.due("temps", 60):           # lämpötilahistoria minuutin välein
+        if self.leader and self.due("temps", 60):           # lämpötilahistoria minuutin välein
             self.put(f"temps/m{int(st_ // 60)}", {"tod": src.get("SessionTimeOfDay"), "track": src.get("TrackTempCrew"), "air": src.get("AirTemp"), "ts": now})
-        if self.due("session", 10):
-            ses_ = (info.get("SessionInfo") or {}).get("Sessions") or []
-            scur = ses_[sn] if 0 <= sn < len(ses_) else {}
+        ses_ = (info.get("SessionInfo") or {}).get("Sessions") or []
+        scur = ses_[sn] if 0 <= sn < len(ses_) else {}
+        if self.leader and self.due("session", 10):
             remain = src.get("SessionTimeRemain")
             self.put("session", {"ts": now, "remain": remain if isinstance(remain, (int, float)) and 0 <= remain < 604000 else None,
                                  "tod": src.get("SessionTimeOfDay"), "air": src.get("AirTemp"), "track": src.get("TrackTempCrew"),
                                  "sky": {0: "Clear", 1: "Partly Cloudy", 2: "Mostly Cloudy", 3: "Overcast"}.get(src.get("Skies"), wk.get("TrackSkies")),
                                  "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName"),
                                  "sn": sn, "type": scur.get("SessionType"), "sname": scur.get("SessionName"),
-                                 "tid": wk.get("TrackID")})
+                                 "tid": wk.get("TrackID"),
+                                 "len": num(scur.get("SessionTime")),          # session pituus sekunteina iRacingista (None = rajaton)
+                                 "lapsTotal": num(scur.get("SessionLaps"))})
         # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
         me = drv.get("DriverCarIdx")
         if src.get("IsSpectator", False) or me is None or not src.get("IsOnTrack", False):
@@ -1453,16 +1520,10 @@ class Pusher:
         sess = (wk.get("SubSessionID"), sn)
         if sess != self.sess:
             num0 = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
-            if self.sess is not None and num0:
-                # kuskinvaihdot talteen session mukaan, jotta Sorsa Coach tietää Practicen kuskit myöhemmin
-                old = self.get(f"drivers/{num0}")
-                if old:
-                    self.put(f"drivershist/{self.sess[1]}/{num0}", old)
-                # harjoituksen/aika-ajon pitit, kierrokset ja kuskinvaihdot eivät sekoitu kisaan
-                for path in (f"pits/{num0}", f"laps/{num0}", f"drivers/{num0}", "stops"):
-                    self.put(path, None)
+            if num0:
                 getattr(self, "sw_seen", {}).pop(num0, None)   # automaattinen kuskikirjaus alkaa alusta
-                log("Uusi sessio: oman auton pittihistoria, kierrokset ja kuskinvaihdot nollattiin Pitwallissa.")
+                # session tunniste on Firebasessa, joten myös uudelleen käynnistetty Bridge tunnistaa uuden session
+                self.bg(lambda num0=num0, sess=sess, known=self.sess is not None: self.new_session(num0, sess, known))
             self.sess, self.stint, self.stall, self.sent_lap = sess, None, False, None
         self.track_map(src, wk)
         self.pit_history(src, tr, drivers, me, now)
