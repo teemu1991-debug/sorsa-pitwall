@@ -1,0 +1,15 @@
+{
+  "template": "clicra",
+  "name": "Clicra Endurance",
+  "type": "online",
+  "durationH": 4,
+  "rules": {
+    "classes": {"source": "iracing", "list": []},
+    "drivers": {"unit": "laps", "limits": []},
+    "incidentLimit": null,
+    "fastRepairs": null,
+    "safetyCar": true,
+    "swapNote": "",
+    "coach": {"usLimit": 1.10, "pushDelta": 0.25}
+  }
+}

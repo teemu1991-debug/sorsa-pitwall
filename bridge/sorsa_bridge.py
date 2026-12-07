@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v2.1): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v3.0): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -432,7 +432,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "2.1"
+VERSION = "3.0"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -727,7 +727,7 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
         try:
             pusher.step(src, info, tr, field, sn)
         except Exception as e:
-            log(f"Pitwall-datan koonti epäonnistui: {e}")
+            log(f"Pitwall-datan koonti epäonnistui: {e}"); __import__("traceback").print_exc() if os.environ.get("SORSA_DEBUG") else None
     return {
         "weather": {"wet": src.get("TrackWetness"), "declaredWet": bool(src.get("WeatherDeclaredWet", False)),
                     "rain": round(src.get("Precipitation", 0) or 0, 3), "air": round(src.get("AirTemp", 0) or 0, 1),
@@ -753,17 +753,107 @@ def build_payload(src, tr, seq, field=None, logger=None, pusher=None):
 
 
 
-def event_class(num):
-    """Rengas Turku 24h -luokat kilpailunumeron mukaan."""
+def class_of(rules, num, iracing_cls):
+    """Luokka kisan säännöistä (Pitwallin Asetukset): numerovälit tai iRacingin oma luokka. Ei kovakoodattuja luokkia."""
+    c = (rules or {}).get("classes") or {}
+    if c.get("source") == "numbers":
+        try:
+            n = int(num)
+        except (TypeError, ValueError):
+            n = None
+        for x in c.get("list") or []:
+            try:
+                if n is not None and int(x.get("from")) <= n <= int(x.get("to")):
+                    return x.get("name")
+            except (TypeError, ValueError):
+                continue
+    return iracing_cls
+
+
+KEY_RE = __import__("re").compile(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$")
+
+
+def key_from(text):
+    """Kisan avain linkistä tai pelkkänä avaimena."""
+    t = str(text or "").strip()
+    m = __import__("re").search(r"k=([a-z0-9-]+)", t)
+    k = m.group(1) if m else t
+    return k if KEY_RE.match(k) else ""
+
+
+def event_name(key):
+    """Kisan nimi Firebasesta; None jos kisaa ei ole tai avain on väärä."""
+    import urllib.request
     try:
-        n = int(num)
-    except (TypeError, ValueError):
+        with urllib.request.urlopen(f"{DB_URL}/e/{key}/d/config.json", timeout=8) as r:
+            cfg = json.loads(r.read() or b"null")
+        return (cfg or {}).get("name") or "nimetön kisa" if cfg else None
+    except Exception:
         return None
-    return "Pro" if n < 100 else "Pro-Am" if n < 200 else "Rataketut" if n < 300 else "Aloittelijat" if n < 400 else None
+
+
+def save_config(cfg):
+    try:
+        out = {k: v for k, v in cfg.items() if k != "key"}
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        log(f"Asetusten tallennus ei onnistunut: {e}")
+
+
+def ask_key():
+    while True:
+        try:
+            t = input(" Liitä kisan linkki tai avain (tyhjä = ilman Pitwallia): ").strip()
+        except EOFError:
+            return ""
+        if not t:
+            return ""
+        k = key_from(t)
+        if not k:
+            print(" Linkistä ei löytynyt kisan avainta. Kopioi linkki Pitwallin Jaa kisa -ikkunasta.")
+            continue
+        name = event_name(k)
+        if name is None:
+            print(" Kisaa ei löytynyt tällä avaimella, tai verkkoyhteys puuttuu. Yritä uudelleen.")
+            continue
+        print(f" Kisa löytyi: {name}")
+        return k
+
+
+def choose_event(cfg):
+    """Ensimmäisellä käynnistyksellä kysytään kisa. Myöhemmin Enter 5 s sisällä vaihtaa kisan."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return cfg
+    key = cfg.get("key")
+    if key:
+        name = event_name(key)
+        print(f" Kisa: {name or 'ei löytynyt (' + key + ')'}")
+        print(" Paina Enter 5 sekunnin sisällä vaihtaaksesi kisan.", flush=True)
+        change = name is None
+        if not change:
+            try:
+                import msvcrt
+                end = time.time() + 5
+                while time.time() < end:
+                    if msvcrt.kbhit() and msvcrt.getwch() in ("\r", "\n"):
+                        change = True
+                        break
+                    time.sleep(0.05)
+            except ImportError:
+                pass
+        if not change:
+            return cfg
+    new = ask_key()
+    cfg["avain"] = new
+    cfg["key"] = new
+    cfg.pop("pitwall_avain", None)
+    save_config(cfg)
+    return cfg
 
 
 def load_config():
-    cfg = {"pitwall_avain": "", "lahetys": True, "kentta_vali_s": 10, "kartta_vali_s": 2}
+    cfg = {"avain": "", "lahetys": True, "kentta_vali_s": 10, "kartta_vali_s": 2}
     try:
         with open(CONFIG_FILE, encoding="utf-8") as f:
             cfg.update(json.load(f))
@@ -775,9 +865,7 @@ def load_config():
             pass
     except Exception as e:
         log(f"Asetustiedosto virheellinen ({e}), Pitwall-lähetys pois päältä.")
-    key = str(cfg.get("pitwall_avain") or "").strip()
-    m = __import__("re").search(r"k=([a-z0-9]{16,})", key)   # koko pitwall-linkin voi liittää
-    cfg["key"] = m.group(1) if m else key
+    cfg["key"] = key_from(cfg.get("avain"))          # koko linkin voi liittää; vanha pitwall_avain ei enää kelpaa
     return cfg
 
 
@@ -951,7 +1039,8 @@ class Pusher:
     """Lähettää datan Sorsa Pitwalliin (Firebase). Oma auto 2 s, kenttä 5 s, sessio 10 s välein."""
 
     def __init__(self, key, field_s=10, pos_s=2):
-        self.base = f"{DB_URL}/t/{key}"
+        self.base = f"{DB_URL}/e/{key}/d"
+        self.rules, self.machine = {}, (os.environ.get("COMPUTERNAME") or __import__("socket").gethostname() or "kone")[:40]
         self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
         self.ok, self.fail = 0, 0
@@ -1081,6 +1170,17 @@ class Pusher:
         wk = info.get("WeekendInfo") or {}
         drv = info.get("DriverInfo") or {}
         drivers = [d for d in drv.get("Drivers") or [] if not d.get("CarIsPaceCar") and not d.get("IsSpectator")]
+        if self.due("rules", 60):                         # kisan säännöt Pitwallin Asetuksista
+            got = self.get("config/rules")
+            if isinstance(got, dict):
+                self.rules = got
+        if self.due("hb", 10):                            # Bridge-tilanäkymä
+            me_d = next((d for d in drivers if d.get("CarIdx") == drv.get("DriverCarIdx")), {})
+            self.put(f"bridges/{''.join(ch if ch.isalnum() or ch in '-_' else '-' for ch in self.machine)}", {
+                "v": VERSION, "machine": self.machine, "ts": time.time(),
+                "car": str(me_d.get("CarNumber") or ""), "user": me_d.get("UserName"),
+                "driving": bool(src.get("IsOnTrack", False)) and not src.get("IsSpectator", False),
+                "spectator": bool(src.get("IsSpectator", False))})
         try:
             self.sectors(src, info, sn, drivers)
         except Exception as e:
@@ -1098,7 +1198,7 @@ class Pusher:
                 continue
             ll, cl = field.lastlaps.get(i, []), field.clean.get(i, [])
             rows.append({"idx": i, "num": str(d.get("CarNumber")), "team": d.get("TeamName") or d.get("UserName"), "driver": d.get("UserName"),
-                         "cls": event_class(d.get("CarNumber")) or d.get("CarClassShortName"), "laps": laps[i],
+                         "cls": class_of(self.rules, d.get("CarNumber"), d.get("CarClassShortName")), "laps": laps[i],
                          "prog": round(laps[i] + (pct[i] if i < len(pct) and pct[i] and pct[i] > 0 else 0), 4),
                          "f2": round(f2[i], 2) if i < len(f2) and f2[i] and f2[i] > 0 else None,
                          "last": ll[-1] if ll else None, "avg3": round(sum(cl[-3:]) / len(cl[-3:]), 3) if len(cl) >= 1 else None,
@@ -1150,9 +1250,9 @@ class Pusher:
         self.pit_history(src, tr, drivers, me, now)
         if tr.laps and tr.laps[-1]["n"] != self.sent_lap:
             l = tr.laps[-1]
-            num = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
-            if num:
-                self.put(f"laps/{num}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"],
+            lnum = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
+            if lnum:
+                self.put(f"laps/{lnum}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"],
                                                    "tod": src.get("SessionTimeOfDay"), "tt": src.get("TrackTempCrew")})
             self.sent_lap = l["n"]
         if not self.due("car", 2):
@@ -1291,14 +1391,17 @@ def main():
         print(f"Porttia {args.port} ei saatu ({e}). Onko Sorsa Bridge jo käynnissä?")
         sys.exit(1)
     server.daemon_threads = True
+    print(f" Sorsa Bridge v{VERSION}")
     cfg = load_config()
+    if not args.replay and cfg.get("lahetys", True):
+        cfg = choose_event(cfg)
     pusher = None
     if cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
         pusher = Pusher(cfg["key"], cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2))
     threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
     print("=" * 60)
     print(f" Sorsa Bridge v{VERSION} käynnissä" + (" (toisto)" if args.replay else ""))
-    print(" Sorsa Pitwall: " + ("lähetys päällä" if pusher else f"ei käytössä (lisää avain tiedostoon {os.path.basename(CONFIG_FILE)})"))
+    print(" Sorsa Pitwall: " + (f"lähetys päällä, kisa {event_name(cfg['key']) or cfg['key']}" if pusher else "ei käytössä (käynnistä uudelleen ja liitä kisan linkki)"))
     print(f" Avaa Chromessa: http://localhost:{args.port}/")
     print(" Lopetus: Ctrl+C")
     print("=" * 60, flush=True)

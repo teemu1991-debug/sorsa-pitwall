@@ -1,4 +1,4 @@
-SORSA BRIDGE v2.1 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.0 (iRacing-silta Bensalaskurille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -9,9 +9,9 @@ HELPOIN TAPA: SorsaBridge.exe
 Lokit tallentuvat exen viereen kansioon "lokit". Lopetus: sulje ikkuna tai Ctrl+C.
 
 SORSA PITWALL
-Ensimmäisellä käynnistyksellä exen viereen syntyy tiedosto sorsa_bridge_asetukset.json.
-Avaa se Muistiolla ja liitä kohtaan "pitwall_avain" tiimin pitwall-linkki (tai pelkkä avain),
-tallenna ja käynnistä Sorsa Bridge uudelleen. Ikkunassa lukee silloin "lähetys päällä".
+Ensimmäisellä käynnistyksellä Bridge kysyy kisan: liitä tiimin kisalinkki (Pitwallin
+"Jaa kisa" -ikkunasta) ja paina Enter. Bridge muistaa kisan. Kisan voi vaihtaa painamalla
+Enter 5 sekunnin sisällä käynnistyksestä. Tiedostoja ei tarvitse muokata.
 Ajava kone lähettää oman auton bensan, renkaat ja stintit sekä koko kentän tilanteen.
 Katsojana (spectator) ajettu Bridge lähettää vain kentän tilanteen.
 
@@ -76,3 +76,13 @@ v2.1: sessiot
 - Osuusajat tallennetaan session mukaan. Practicen ja Qualifyn kierrokset säilyvät, ja Sorsa
   Coachin kuskianalyysiin voi ottaa ne mukaan. Kuskinvaihdot tallentuvat session mukaan, jotta
   Practicen kierrokset osuvat oikeille kuskeille.
+
+v3.0: kisat omilla avaimillaan
+- Kisa luodaan Pitwallissa (Asetukset > Uusi kisa, vaatii tiimin pääkoodin). Jokaisella
+  kisalla on oma linkki, ja vanhat kisat säilyvät omilla linkeillään.
+- Bridge kysyy kisan linkin ikkunassaan, eikä asetustiedostoa tarvitse avata.
+  Vanha pitwall_avain ei enää kelpaa: liitä uuden kisan linkki.
+- Luokat tulevat kisan säännöistä (Pitwallin Asetukset): numerovälit tai iRacingin luokka.
+- Bridge ilmoittaa itsensä Pitwalliin (Jaa kisa -ikkuna näyttää yhdistetyt koneet).
+- Korjattu: oman auton tiedot (bensa, renkaat, stintti) eivät lähteneet Pitwalliin
+  versioissa 1.9–2.1 ohjelmointivirheen takia.

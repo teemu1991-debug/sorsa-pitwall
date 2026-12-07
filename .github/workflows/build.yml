@@ -1,9 +1,9 @@
-name: Rakenna Sorsa Bridge
+name: Rakenna Sorsa Bridge ja overlay
 
 on:
   push:
     branches: [main]
-    paths: ['bridge/**', '.github/workflows/build.yml']
+    paths: ['bridge/**', 'overlay/**', '.github/workflows/build.yml']
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,13 @@ jobs:
         run: pip install pyirsdk pyyaml pyinstaller
       - name: Rakenna exe
         run: pyinstaller --onefile --name SorsaBridge --add-data "bridge/bensalaskuri.html;." --hidden-import yaml bridge/sorsa_bridge.py
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Rakenna overlay
+        id: ov
+        continue-on-error: true
+        run: dotnet publish overlay/IRacingOverlays.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist/overlay
       - name: Lue versio
         id: v
         shell: bash
@@ -30,8 +37,10 @@ jobs:
         with:
           tag_name: v${{ steps.v.outputs.ver }}
           name: Sorsa Bridge v${{ steps.v.outputs.ver }}
-          body: Lataa SorsaBridge.exe, laita se omaan kansioon ja tuplaklikkaa. Ohjeet ovat tiedostossa LUEMINUT.txt.
+          body: Lataa SorsaBridge.exe, laita se omaan kansioon ja tuplaklikkaa. Ohjeet ovat tiedostossa LUEMINUT.txt. IRacingOverlays.exe on valinnainen overlay (vaatii .NET 8 Desktop Runtimen).
+          fail_on_unmatched_files: false
           files: |
             dist/SorsaBridge.exe
             bridge/LUEMINUT.txt
+            dist/overlay/IRacingOverlays.exe
           make_latest: true

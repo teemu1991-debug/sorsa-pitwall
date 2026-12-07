@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "admin": {
+      ".read": false,
+      ".write": false
+    },
+    "e": {
+      "$k": {
+        "c": {
+          ".read": false,
+          ".write": "!data.exists() && $k.matches(/^[a-z0-9-]{3,40}-[a-z0-9]{10}$/) && newData.child('code').val() === root.child('admin/secret').val()"
+        },
+        "d": {
+          ".read": "root.child('e').child($k).child('c').exists()",
+          ".write": "root.child('e').child($k).child('c').exists()"
+        }
+      }
+    }
+  }
+}

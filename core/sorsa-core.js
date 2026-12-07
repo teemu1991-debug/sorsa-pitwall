@@ -1,0 +1,125 @@
+/* Sorsa: yhteinen ydin kaikille näkymille.
+   Firebase-yhteys, kisan luonti, säännöt pohjista, muotoilut ja kuskien päättely.
+   Ei riippuvuuksia. Ladataan <script src="core/sorsa-core.js"> ennen näkymän omaa koodia. */
+(function () {
+  const DB = 'https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
+  const KEY_RE = /^[a-z0-9-]{3,40}-[a-z0-9]{10}$/;
+
+  /* ---------- avain ja polut ---------- */
+  function keyFrom(text) {
+    const m = String(text || '').match(/k=([a-z0-9-]+)/) || String(text || '').trim().match(/^([a-z0-9-]+)$/);
+    return m && KEY_RE.test(m[1]) ? m[1] : '';
+  }
+  const KEY = keyFrom(location.hash);
+  const url = (path, key) => `${DB}/e/${key || KEY}/d${path ? '/' + path : ''}.json`;
+
+  async function req(method, path, data, key) {
+    const r = await fetch(url(path, key), { method, body: data === undefined ? undefined : JSON.stringify(data) });
+    if (!r.ok) throw new Error(r.status === 401 ? 'Ei oikeutta (tarkista avain)' : 'HTTP ' + r.status);
+    return r.json();
+  }
+  const get = (p, k) => req('GET', p, undefined, k);
+  const put = (p, d, k) => req('PUT', p, d, k);
+  const patch = (p, d, k) => req('PATCH', p, d, k);
+
+  /* Firebase-striimi: pitää yllä objektia polun alla ja kutsuu cb(state, event) jokaisen muutoksen jälkeen. */
+  function apply(obj, type, path, data) {
+    const parts = path.split('/').filter(Boolean);
+    if (!parts.length) {
+      if (type === 'patch') { obj = obj && typeof obj === 'object' ? obj : {}; for (const [k, v] of Object.entries(data || {})) { if (v === null) delete obj[k]; else obj[k] = v } return obj }
+      return data;
+    }
+    obj = obj && typeof obj === 'object' ? obj : {};
+    let o = obj;
+    for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = {}; o = o[parts[i]] }
+    const k = parts[parts.length - 1];
+    if (type === 'patch') { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; for (const [kk, v] of Object.entries(data || {})) { if (v === null) delete o[k][kk]; else o[k][kk] = v } }
+    else if (data === null) delete o[k]; else o[k] = data;
+    return obj;
+  }
+  function stream(path, cb, onStatus, key) {
+    let state = null;
+    const es = new EventSource(url(path, key));
+    const on = type => e => { const m = JSON.parse(e.data); if (!m) return; state = apply(state, type, m.path, m.data); onStatus && onStatus(true, 'Yhteys päällä'); cb(state, { type, path: m.path }) };
+    es.addEventListener('put', on('put'));
+    es.addEventListener('patch', on('patch'));
+    es.addEventListener('auth_revoked', () => onStatus && onStatus(false, 'Avain ei kelpaa'));
+    es.addEventListener('cancel', () => onStatus && onStatus(false, 'Ei oikeutta: kisaa ei ole tai avain on väärä'));
+    es.onerror = () => onStatus && onStatus(false, 'Yhteys katkesi, yritetään uudelleen…');
+    return es;
+  }
+
+  /* ---------- kisan luonti ---------- */
+  function slugify(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'kisa';
+  }
+  function suffix(n = 10) {
+    const a = 'abcdefghijkmnpqrstuvwxyz23456789', b = new Uint32Array(n);
+    crypto.getRandomValues(b);
+    return [...b].map(x => a[x % a.length]).join('');
+  }
+  /* Luo kisan: e/{avain}/c vaatii tiimin pääkoodin (Firebasen säännöt vertaavat sitä), sitten asetukset. */
+  async function createEvent({ code, slug, config }) {
+    const key = slugify(slug) + '-' + suffix();
+    const r = await fetch(`${DB}/e/${key}/c.json`, { method: 'PUT', body: JSON.stringify({ code: String(code || ''), ts: Date.now() }) });
+    if (r.status === 401) throw new Error('Pääkoodi on väärä');
+    if (!r.ok) throw new Error('Kisan luonti epäonnistui (HTTP ' + r.status + ')');
+    await put('config', { ...config, created: Date.now() }, key);
+    return key;
+  }
+
+  /* ---------- pohjat ja säännöt ---------- */
+  const ROOT = (document.currentScript && document.currentScript.src || '').replace(/core\/sorsa-core\.js.*$/, '');
+  const TEMPLATES = [['rt24h', 'Rengas Turku 24h'], ['clicra', 'Clicra Endurance'], ['vapaa', 'Vapaa kisa']];
+  async function template(id) {
+    const r = await fetch(ROOT + 'templates/' + id + '.json');
+    if (!r.ok) throw new Error('Pohjaa ei löytynyt');
+    return r.json();
+  }
+  const DEFAULT_RULES = { classes: { source: 'iracing', list: [] }, drivers: { unit: 'laps', limits: [] }, coach: { usLimit: 1.10, pushDelta: 0.25 } };
+  const rulesOf = cfg => ({ ...DEFAULT_RULES, ...(cfg && cfg.rules || {}), coach: { ...DEFAULT_RULES.coach, ...(cfg && cfg.rules && cfg.rules.coach || {}) } });
+
+  /* Luokka: sääntöjen numerovälit tai iRacingin oma luokka. */
+  function classOf(rules, num, iracingClass) {
+    const c = rules.classes || {};
+    if (c.source === 'numbers') {
+      const n = parseInt(num, 10);
+      const hit = (c.list || []).find(x => n >= x.from && n <= x.to);
+      if (hit) return hit.name;
+    }
+    return iracingClass || '';
+  }
+  const classInfo = (rules, name) => ((rules.classes && rules.classes.list) || []).find(x => x.name === name) || {};
+  const classNames = rules => ((rules.classes && rules.classes.list) || []).map(x => x.name);
+  /* Pakollinen tankkaus ja renkaat joka pitissä (luokan asetus). */
+  const mandatoryStop = (rules, cls) => !!classInfo(rules, cls).fullStop;
+  /* Kuskien ajorajat: rivi kuskimäärän mukaan, muuten oletusrivi (drivers: 0). Palauttaa kierroksina. */
+  function driverLimits(rules, nDrivers, lapTime) {
+    const d = rules.drivers || {}, L = d.limits || [];
+    const row = L.find(x => +x.drivers === nDrivers) || L.find(x => !+x.drivers) || {};
+    const conv = v => v == null || v === '' ? Infinity : d.unit === 'minutes' ? Math.floor(v * 60 / (lapTime || 120)) : +v;
+    return { lc: conv(row.cons), lt: conv(row.total), unit: d.unit || 'laps' };
+  }
+
+  /* ---------- kuskit ---------- */
+  /* Kuski kierroksella n kuskinvaihtolistasta [{lap,name}]. */
+  function driverAt(swaps, n, fallback) {
+    const a = (Array.isArray(swaps) ? swaps : Object.values(swaps || {})).filter(Boolean).filter(s => (s.lap ?? 0) <= n).sort((x, y) => x.lap - y.lap);
+    return a.length ? a[a.length - 1].name : fallback;
+  }
+
+  /* ---------- muotoilut ---------- */
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lap = (t, d = 3) => !(t > 0) ? '–' : (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(d).padStart(d + 3, '0') : t.toFixed(d));
+  const hms = s => { if (!(s >= 0)) return '--:--:--'; s = Math.floor(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') };
+  const dec = (v, d = 2) => v.toFixed(d).replace('.', ',');
+  const sgn = (v, d = 2) => (v > 0 ? '+' : v < 0 ? '−' : '±') + dec(Math.abs(v), d);
+  const med = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN };
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+  const num = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(x) ? null : x };
+
+  /* ---------- linkit näkymien välillä ---------- */
+  const link = (path) => ROOT + path + (KEY ? '#k=' + KEY : '');
+
+  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, rulesOf, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT };
+})();

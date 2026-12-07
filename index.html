@@ -6,41 +6,12 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/* VOICE: kisaa seuraava insinööri yöllä, iso näyttö 3 m päässä: luettava, rauhallinen, varoitukset huutavat
-   IDEA: varikkomuurin ajanottomonitori, jossa kolme autoa vierekkäin
-   PICTURE: kolme autokorttia, joissa iso bensa kierroksina ja kuskin kierrosrajapalkki
-   COLOUR and TYPE: grafiitti, valkoinen teksti, ratavihreä tila, keltainen varoitus, punainen raja; Barlow Condensed numeroille
-   LAYOUT: yläpalkki kellolla, kortit, kuskikierto, kenttä luokittain */
-:root{color-scheme:dark;--bg:#0e1113;--panel:#171b1f;--panel2:#1e2328;--line:#2b3238;--ink:#eef1f3;--mute:#8c979f;--ok:#3ddc84;--warn:#ffc53d;--bad:#ff5a5a;--own:#26313a;--acc:#3ddc84}
-:root[data-theme=light]{color-scheme:light;--bg:#eef0f2;--panel:#fff;--panel2:#f5f6f7;--line:#d9dde1;--ink:#111518;--mute:#5d6870;--ok:#10964f;--warn:#b07800;--bad:#d42a2a;--own:#e3f4ea;--acc:#10964f}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
-.n{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600}
-.mute{color:var(--mute)}
-button{font:inherit;cursor:pointer}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="core/sorsa.css">
+<script src="core/sorsa-core.js"></script>
 </head>
 <body>
 
 <style>
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
-.brand b{color:var(--acc)}
-.stype{font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;padding:6px 10px;border-radius:5px;background:var(--warn);color:#111;text-transform:uppercase}.stype.race{background:var(--ok)}
-.rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
-.clock{font:700 34px/1 "Barlow Condensed",sans-serif}
-.stat{display:flex;flex-direction:column;line-height:1.1}
-.stat span{font-size:12px;color:var(--mute)}
-.stat strong{font:600 20px/1.1 "Barlow Condensed",sans-serif}
-.top .sp{flex:1}
-.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
-.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
-.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:8px 12px;min-height:40px}
-.lnk{text-decoration:none;display:inline-flex;align-items:center}
-.demo{background:var(--warn);color:#111;font-size:13px;padding:6px max(2vw,16px);font-weight:600}
 </style>
 <header class="top">
   <div class="brand">SORSA <b>PITWALL</b><span class="rname" id="rname"></span></div>
@@ -50,15 +21,13 @@ button{font:inherit;cursor:pointer}
   <div class="stat"><span>Ilma / rata</span><strong id="temps">-- / --</strong></div>
   <div class="stat"><span>Sää</span><strong id="sky">--</strong></div>
   <div class="sp"></div>
-  <span class="live"><span class="dot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
+  <span class="live"><span class="ldot" id="liveDot"></span><span id="liveTxt">Ei yhteyttä</span></span>
   <a class="ghost lnk" id="coachLnk" href="coach/" target="_blank" rel="noopener">Sorsa Coach</a>
+  <button class="ghost" id="shareBtn" hidden>Jaa kisa</button>
   <button class="ghost" id="visBtn">Näkymät</button>
   <button class="ghost" id="cfgBtn">Asetukset</button>
 </header>
 <style>
-.views{display:flex;gap:6px;padding:10px max(2vw,16px) 0}
-.views button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px 8px 0 0;padding:9px 18px;min-height:42px;font-weight:600}
-.views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <nav class="views" id="views"><button data-view="race" aria-pressed="true">Kisa</button><button data-view="plan" aria-pressed="false">Stint plan</button></nav>
 <style>
@@ -78,7 +47,7 @@ button{font:inherit;cursor:pointer}
 .vis label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px}.vis input{width:22px;height:22px;min-height:0}
 </style>
 <div class="alerts" id="alerts" hidden></div>
-<div class="demo" id="demoBar" hidden>Esimerkkidata. Lisää osoitteeseen tiimiavain (#k=...), niin näkymä lukee siltojen oikeaa dataa.</div>
+<div class="demo" id="demoBar" hidden>Esimerkkidata. Avaa oma kisa tiimin linkillä tai luo uusi kisa Asetuksista.</div>
 
 <style>
 main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
@@ -110,7 +79,6 @@ main[hidden]{display:none}
 .drv{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}
 .drvhd{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .drvhd b{font-size:17px}
-.swap{background:var(--acc);color:#04130a;border:0;border-radius:6px;padding:8px 12px;font-weight:600;min-height:40px}
 .bar{height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ok);border-radius:5px}
 .bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
@@ -259,35 +227,99 @@ table.uni{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%;
 </main>
 
 <style>
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(640px,94vw)}
-dialog::backdrop{background:#000a}
-dialog h2{margin:0 0 4px;font:600 22px "Barlow Condensed",sans-serif}
 .cfgcar{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .cfgcar label{font-size:12px;color:var(--mute);display:grid;gap:3px}
 .cfgcar label.w{grid-column:1/-1}
 input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:40px;width:100%}
-.dlgb{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
-.dlgb .swap{padding:8px 16px}
+</style>
+<style>
+.cfgsec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.cfgsec h3{font-size:18px;margin:0 0 6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.rrow{display:grid;gap:6px;align-items:end;margin:6px 0}
+.rrow.cls{grid-template-columns:minmax(0,1.4fr) 5em 5em 3.2em minmax(0,1fr) 44px}
+.rrow.lim{grid-template-columns:repeat(3,minmax(0,1fr)) 44px}
+.rrow label{font-size:12px;color:var(--mute);display:grid;gap:3px}
+.rrow .chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink);min-height:40px}
+.rrow .chk input{width:20px;height:20px;min-height:0}
+.rrow input[type=color]{padding:2px;height:40px}
+.rmv{min-height:40px;width:44px;padding:0}
+.keybox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:"Barlow Condensed",sans-serif;font-size:17px;word-break:break-all}
+.start{max-width:560px}
+.start .opt{display:grid;gap:10px;margin-top:12px}
 </style>
 <dialog id="cfg">
   <h2>Asetukset</h2>
-  <p class="mute" style="margin:0;font-size:14px">Tallennetaan tiimin yhteisiin asetuksiin, joten muutos näkyy kaikilla näytöillä.</p>
-  <label class="mute" style="display:grid;gap:4px;font-size:13px;margin-top:8px">Kisan nimi<input id="cfgName" placeholder="esim. Rengas Turku 24h 2027" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></label>
-  <div id="cfgCars"></div>
-  <div class="cfgcar" style="margin-top:8px"><label>Tankkausnopeus (l/s)<input id="pcRate" inputmode="decimal" placeholder="2.0"></label><label>Aika per rengas (s)<input id="pcTt" inputmode="decimal" placeholder="5.5"></label><label>Pitin vakioaika (s)<input id="pcC" inputmode="decimal" placeholder="2"></label><label class="w" style="color:var(--mute)">Pittipäätelmän kalibrointi. Kun omista piteistä on kolme mittausta, arvot lasketaan niistä automaattisesti.</label></div>
-  <label class="mute" style="display:grid;gap:4px;font-size:13px;margin-top:8px">Radan lämpöennuste (kilpailunjohdon ennuste, rivi per aika radan kellossa, esim. 14:00 32)
-    <textarea id="cfgFc" rows="4" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea></label>
-  <div class="dlgb"><button class="ghost" id="newBtn" style="margin-right:auto">Uusi kisa…</button><button class="ghost" id="cfgCancel">Peruuta</button><button class="swap" id="cfgSave">Tallenna</button></div>
+  <p class="mute" style="margin:0;font-size:14px">Tallennetaan kisan yhteisiin asetuksiin, joten muutos näkyy kaikilla näytöillä. Mitään sääntöä ei ole lukittu: kaikki tulee alla olevista arvoista.</p>
+  <div class="cfgsec"><h3>Kisa</h3>
+    <div class="grid2"><label class="fld">Kisan nimi<input id="cfgName" placeholder="esim. Rengas Turku 24h 2027"></label>
+    <label class="fld">Kisatyyppi<select id="cfgType"><option value="lan">LAN (fyysiset kuskinvaihdot)</option><option value="online">Online (iRacingin driver swap)</option></select></label></div>
+  </div>
+  <div class="cfgsec"><h3>Autot</h3><div id="cfgCars"></div><button class="ghost" id="addCar">+ Lisää auto</button></div>
+  <div class="cfgsec"><h3>Luokat</h3>
+    <label class="fld">Luokka määräytyy<select id="clsSrc"><option value="iracing">iRacingin luokasta</option><option value="numbers">autonumerosta (numerovälit alla)</option></select></label>
+    <div id="clsRows"></div><button class="ghost" id="addCls">+ Lisää luokka</button>
+    <p class="mute" style="font-size:13px;margin:6px 0 0">Täysi pitti = luokan autot vaihtavat renkaat ja tankkaavat täyteen joka pitissä. Väri näkyy ratakartalla.</p>
+  </div>
+  <div class="cfgsec"><h3>Kuskien ajorajat</h3>
+    <label class="fld">Yksikkö<select id="limUnit"><option value="laps">kierrokset</option><option value="minutes">minuutit</option></select></label>
+    <div id="limRows"></div><button class="ghost" id="addLim">+ Lisää rivi</button>
+    <p class="mute" style="font-size:13px;margin:6px 0 0">Rivi valitaan auton kuskimäärän mukaan. Kuskimäärä 0 = oletus muille. Tyhjä raja = ei rajaa.</p>
+  </div>
+  <div class="cfgsec"><h3>Muut säännöt</h3>
+    <div class="grid2"><label class="fld">Incident-raja<input id="incLim" inputmode="numeric" placeholder="ei rajaa"></label>
+    <label class="fld">Fast repairit<input id="frLim" inputmode="numeric" placeholder="rajaton"></label>
+    <label class="fld">Turva-auto<select id="scOn"><option value="false">ei käytössä</option><option value="true">käytössä</option></select></label></div>
+    <label class="fld" style="margin-top:8px">Muistutus kuskinvaihtoon<input id="swapNote" placeholder="esim. Muista ilmoittaa vaihto myös RacePalmiin."></label>
+  </div>
+  <div class="cfgsec"><h3>Pittien kalibrointi</h3>
+    <div class="cfgcar" style="margin-top:0"><label>Tankkausnopeus (l/s)<input id="pcRate" inputmode="decimal" placeholder="2.0"></label><label>Aika per rengas (s)<input id="pcTt" inputmode="decimal" placeholder="5.5"></label><label>Pitin vakioaika (s)<input id="pcC" inputmode="decimal" placeholder="2"></label></div>
+  </div>
+  <div class="cfgsec"><h3>Sorsa Coach</h3>
+    <div class="grid2"><label class="fld">Understeer-raja (EASE)<input id="usLim" inputmode="decimal" placeholder="1,10"></label>
+    <label class="fld">PUSH, kun Ka 3 krs on targetista yli (s)<input id="pushD" inputmode="decimal" placeholder="0,25"></label></div>
+  </div>
+  <div class="cfgsec"><h3>Radan lämpöennuste</h3>
+    <label class="fld">Kilpailunjohdon ennuste, rivi per aika radan kellossa, esim. 14:00 32<textarea id="cfgFc" rows="4"></textarea></label>
+  </div>
+  <div class="dlgb"><button class="ghost" id="tplSave" style="margin-right:auto">Tallenna pohjaksi</button><button class="ghost" id="newBtn">Uusi kisa…</button><button class="ghost" id="cfgCancel">Peruuta</button><button class="swap" id="cfgSave">Tallenna</button></div>
+  <p class="msg" id="cfgMsg"></p>
 </dialog>
 
-<dialog id="newDlg">
+<dialog id="startDlg" class="start">
+  <h2>Sorsa Pitwall</h2>
+  <p class="mute" style="margin:0;font-size:14px">Avaa kisa tiimin linkillä, luo uusi kisa tai katso demoa.</p>
+  <div class="opt">
+    <label class="fld">Liitä kisan linkki tai avain<input id="joinKey" placeholder="https://…#k=havu-rt24h-k7q2m9…" autocomplete="off"></label>
+    <button class="swap" id="joinBtn">Avaa kisa</button>
+    <p class="msg" id="joinMsg"></p>
+    <button class="ghost" id="startNew">Luo uusi kisa…</button>
+    <button class="ghost" id="startDemo">Katso demo</button>
+  </div>
+</dialog>
+
+<dialog id="newDlg" class="start">
   <h2>Uusi kisa</h2>
-  <p class="mute" style="margin:0 0 10px;font-size:14px">Tyhjentää edellisen kisan datan kaikilta näytöiltä: kuskinvaihdot, stint planin käsimuutokset, pitit, kierrokset, osuusajat, lämpötilat ja kentän. Tyhjennystä ei voi perua. Avain ja linkit pysyvät samoina, joten Bridgeihin ei tarvitse koskea.</p>
-  <label class="mute" style="display:grid;gap:4px;font-size:13px">Kisan nimi<input id="newName" style="font:inherit;font-size:15px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></label>
-  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" id="newKeep" checked style="width:20px;height:20px"> Säilytä autot, kuskilistat, kuskijärjestys ja spotterit</label>
-  <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:14px"><input type="checkbox" id="newCal" checked style="width:20px;height:20px"> Säilytä pittien kalibrointi</label>
-  <p class="mute" id="newMsg" style="font-size:13px;min-height:1.2em"></p>
-  <div class="dlgb"><button class="ghost" id="newCancel">Peruuta</button><button class="swap" id="newOk" style="background:var(--bad);color:#111">Tyhjennä ja aloita uusi kisa</button></div>
+  <p class="mute" style="margin:0 0 6px;font-size:14px">Luo kisalle oman avaimen. Edellinen kisa säilyy omalla linkillään. Rigien Bridgeihin syötetään uuden kisan linkki.</p>
+  <div class="opt">
+    <label class="fld">Kisan nimi<input id="newName" placeholder="esim. Rengas Turku 24h 2027"></label>
+    <label class="fld">Tunnus linkkiin (perään tulee satunnainen osa)<input id="newSlug" placeholder="havu-rt24h" autocomplete="off"></label>
+    <label class="fld">Pohja<select id="newTpl"></select></label>
+    <label class="fld">Tiimin pääkoodi<input id="newCode" type="password" autocomplete="off"></label>
+    <p class="msg" id="newMsg"></p>
+  </div>
+  <div class="dlgb"><button class="ghost" id="newCancel">Peruuta</button><button class="swap" id="newOk">Luo kisa</button></div>
+</dialog>
+
+<dialog id="shareDlg" class="start">
+  <h2>Jaa kisa</h2>
+  <p class="mute" style="margin:0 0 8px;font-size:14px">Linkki on kisan avain: sillä voi katsoa ja muuttaa kisaa. Jaa se vain tiimille.</p>
+  <div class="keybox"><span id="shareUrl" style="flex:1"></span><button class="ghost" id="copyUrl">Kopioi</button></div>
+  <h3 style="font-size:18px;margin:14px 0 4px">Rigeille</h3>
+  <p style="margin:0;font-size:14px">Käynnistä SorsaBridge.exe ja liitä tämä linkki, kun Bridge kysyy kisaa. Vaihtaaksesi kisan myöhemmin paina Bridgen ikkunassa Enter heti käynnistyksen jälkeen.</p>
+  <h3 style="font-size:18px;margin:14px 0 4px">Yhdistetyt Bridget</h3>
+  <div id="brList" class="mute" style="font-size:14px"></div>
+  <div class="dlgb"><button class="swap" id="shareOk">Valmis</button></div>
 </dialog>
 
 <dialog id="visDlg">
@@ -299,7 +331,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 
 <dialog id="swapDlg">
   <h2 id="swapTitle">Kuskinvaihto</h2>
-  <p class="mute" style="margin:0 0 10px;font-size:14px">Vaihto kirjataan nykyiselle kierrokselle. Muista ilmoittaa vaihto myös RacePalmiin.</p>
+  <p class="mute" style="margin:0 0 10px;font-size:14px">Vaihto kirjataan nykyiselle kierrokselle. <span id="swapNoteTxt"></span></p>
   <label style="display:grid;gap:4px;font-size:13px" class="mute">Uusi kuski<select id="swapSel"></select></label>
   <div class="dlgb"><button class="ghost" id="swapCancel">Peruuta</button><button class="swap" id="swapOk">Kirjaa vaihto</button></div>
 </dialog>
@@ -315,16 +347,17 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 
 <script>
 {
-const DB='https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app';
-const KEY=(location.hash.match(/k=([a-z0-9]{16,})/)||[])[1]||'';
-document.getElementById('coachLnk').href='coach/'+(KEY?'#k='+KEY:'');
+const KEY=Sorsa.KEY, esc=Sorsa.esc;
+document.getElementById('coachLnk').href=Sorsa.link('coach/');
 const $=id=>document.getElementById(id);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtLap=s=>!(s>0)?'–':(s>=60?Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0'):s.toFixed(1));
-const fmtHMS=s=>{if(!(s>=0))return'--:--:--';s=Math.floor(s);return[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map((x,i)=>i?String(x).padStart(2,'0'):x).join(':')};
+const fmtHMS=Sorsa.hms;
 const fmtGap=g=>g==null?'':(typeof g==='string'?g:(g>=0?'+':'')+g.toFixed(1));
-const LIMITS={2:[Infinity,Infinity],3:[31,70]};
-const limitsFor=n=>LIMITS[n]||[24,63];
+const R=()=>Sorsa.rulesOf(S.config);
+const effCls=num=>S.config?.cars?.[num]?.cls||(S.field?.rows||[]).find(r=>String(r.num)===String(num))?.cls||'';
+const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
+const clsColor=name=>{const i=Sorsa.classInfo(R(),name);if(i.color)return i.color;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]};
+const save=(path,data)=>KEY?Sorsa.put(path,data).catch(e=>console.warn(e)):Promise.resolve();
 
 let S={config:null,cars:{},field:null,session:null,drivers:{},pits:{},pos:null,laps:{},stops:{},temps:{}},cls='Kaikki',swapCar=null;
 
@@ -374,14 +407,13 @@ function rotation(num){
   const laps=car.laps||0, tot={}; (cfg.drivers||[]).forEach(d=>tot[d]=0);
   sw.forEach((s,i)=>{const end=i+1<sw.length?sw[i+1].lap:laps;tot[s.name]=(tot[s.name]||0)+Math.max(0,end-s.lap)});
   const cur=sw.length?sw[sw.length-1]:null, n=(cfg.drivers||[]).length||Object.keys(tot).length;
-  const [lc,lt]=limitsFor(n);
+  const lim=Sorsa.driverLimits(R(),n,carP(num).lt),lc=lim.lc,lt=lim.lt;
   return{cur:cur?.name||'–',cons:cur?Math.max(0,laps-cur.lap):0,tot,lc,lt,n};
 }
 
 
 /* ---------- ratakartta ---------- */
 const TRACK={"w":1000,"h":1000,"pts":[[308.0,799.2],[305.2,802.1],[302.4,804.9],[299.6,807.8],[296.9,810.6],[294.1,813.4],[291.3,816.3],[288.5,819.2],[285.8,822.0],[283.0,824.9],[280.2,827.7],[277.5,830.5],[274.7,833.4],[271.9,836.2],[269.1,839.1],[266.4,842.0],[263.6,844.8],[260.7,847.5],[257.7,850.2],[254.7,852.7],[251.6,855.2],[248.4,857.6],[245.2,860.0],[241.8,862.3],[238.1,863.4],[235.3,862.7],[233.7,860.5],[231.7,857.4],[228.2,856.8],[224.9,859.1],[222.4,862.4],[220.7,866.2],[219.7,870.1],[219.0,874.1],[218.5,878.0],[217.9,881.9],[217.2,885.8],[216.1,889.6],[214.9,893.4],[213.7,897.2],[212.4,901.0],[211.2,904.8],[210.0,908.6],[208.8,912.4],[208.1,916.4],[208.3,920.4],[209.7,924.2],[212.0,927.4],[215.2,929.9],[218.9,931.6],[222.6,933.0],[225.8,935.2],[227.5,938.5],[227.2,942.2],[225.1,945.7],[222.0,948.3],[218.5,950.3],[214.9,952.0],[211.4,953.8],[208.0,955.7],[204.6,957.8],[201.3,960.0],[198.1,962.4],[195.1,964.9],[192.1,967.6],[189.3,970.3],[186.6,973.1],[183.9,976.0],[181.4,979.1],[179.0,982.3],[176.7,985.6],[174.5,988.9],[172.4,992.3],[170.1,995.6],[167.5,998.4],[164.1,1000.0],[160.3,999.4],[158.0,996.5],[157.7,992.7],[159.2,989.1],[161.6,985.9],[164.4,983.1],[167.4,980.5],[170.4,977.9],[173.5,975.3],[176.4,972.7],[179.4,970.1],[182.3,967.4],[185.3,964.6],[187.9,961.6],[190.1,958.3],[191.7,954.6],[192.5,950.6],[192.8,946.7],[192.5,942.7],[191.8,938.8],[191.2,934.9],[191.0,930.9],[191.3,927.0],[191.9,923.0],[193.0,919.1],[194.3,915.3],[195.7,911.6],[197.3,908.0],[198.9,904.4],[200.5,900.6],[201.8,896.9],[203.1,893.2],[204.3,889.4],[205.5,885.6],[206.7,881.8],[207.9,877.9],[208.6,874.1],[208.4,870.2],[206.9,866.6],[204.2,863.6],[200.8,861.4],[197.0,860.0],[193.1,859.1],[189.3,857.8],[186.1,855.7],[183.7,852.6],[182.6,848.8],[182.7,844.9],[184.0,841.1],[186.1,837.6],[188.6,834.5],[191.2,831.5],[193.8,828.4],[196.3,825.4],[198.8,822.3],[201.3,819.3],[203.9,816.2],[206.4,813.1],[208.9,810.0],[211.5,807.0],[214.3,804.1],[217.2,801.4],[220.2,798.9],[223.5,796.7],[227.0,794.8],[230.6,793.2],[234.4,791.9],[238.2,790.8],[242.0,789.8],[245.9,789.0],[249.7,788.1],[253.6,787.3],[257.5,786.4],[261.4,785.5],[265.2,784.5],[269.1,783.6],[272.9,782.6],[276.8,781.7],[280.7,780.6],[284.5,779.6],[288.2,778.4],[291.8,776.6],[294.9,774.3],[297.5,771.3],[299.9,768.3],[302.8,765.7],[306.1,763.6],[309.8,762.1],[313.7,761.2],[317.7,760.6],[321.6,760.1],[325.5,759.1],[328.9,757.2],[331.0,754.1],[331.4,750.3],[330.4,746.5],[328.2,743.1],[325.7,740.1],[323.4,736.7],[321.1,733.4],[317.7,731.3],[313.9,731.7],[310.7,734.0],[308.3,737.2],[306.4,740.8],[304.8,744.4],[302.9,747.9],[300.8,751.2],[298.2,754.2],[295.3,757.0],[292.1,759.4],[288.7,761.4],[285.1,763.1],[281.3,764.4],[277.4,765.2],[273.5,765.4],[269.6,765.0],[265.7,763.9],[262.0,762.3],[258.6,760.4],[255.1,758.5],[251.6,756.7],[248.0,755.2],[244.2,753.9],[240.3,752.9],[236.4,752.3],[232.4,751.9],[228.4,751.7],[224.5,751.7],[220.6,752.4],[216.8,753.5],[213.0,754.4],[209.2,754.1],[205.6,752.4],[202.7,749.8],[200.3,746.6],[198.5,743.1],[196.4,739.7],[193.7,736.7],[190.7,734.2],[187.7,731.7],[185.2,728.6],[183.3,725.1],[181.4,721.7],[178.5,719.1],[174.9,717.7],[170.9,717.0],[166.9,716.8],[162.9,716.5],[159.0,715.9],[155.4,714.4],[152.6,711.7],[150.7,708.3],[149.5,704.6],[148.5,700.7],[146.8,697.1],[144.1,694.2],[141.0,691.7],[137.8,689.4],[134.5,687.2],[131.1,685.0],[127.8,682.8],[124.5,680.6],[121.2,678.4],[118.0,676.1],[114.7,673.9],[111.4,671.6],[108.2,669.2],[105.1,666.8],[102.0,664.3],[99.1,661.7],[96.2,658.9],[93.5,656.0],[91.0,653.0],[88.5,649.9],[86.0,646.8],[83.5,643.8],[80.9,640.6],[78.4,637.5],[75.9,634.4],[73.4,631.4],[70.9,628.2],[68.7,625.0],[66.9,621.4],[65.5,617.7],[64.6,613.8],[64.2,609.9],[64.0,606.0],[64.2,601.9],[65.0,598.0],[66.1,594.2],[67.5,590.4],[69.2,586.7],[70.8,583.1],[72.2,579.4],[73.4,575.7],[74.4,571.9],[75.2,568.0],[75.8,564.0],[76.3,560.1],[76.6,556.1],[76.8,552.1],[76.8,548.2],[76.8,544.2],[76.6,540.1],[76.4,536.1],[76.1,532.2],[75.7,528.3],[75.1,524.3],[74.5,520.4],[73.7,516.5],[72.8,512.7],[71.8,508.8],[70.6,505.0],[69.3,501.3],[67.9,497.6],[66.4,493.9],[64.8,490.3],[63.3,486.6],[61.7,482.9],[60.2,479.3],[58.7,475.6],[57.2,471.9],[55.7,468.2],[54.2,464.5],[52.8,460.8],[51.4,457.1],[50.0,453.4],[48.5,449.7],[46.9,446.0],[45.0,442.5],[42.9,439.2],[40.5,436.0],[38.1,432.9],[35.4,430.0],[32.4,427.4],[29.1,425.0],[25.8,422.9],[22.2,421.1],[18.6,419.4],[15.0,417.8],[11.3,416.2],[7.7,414.5],[4.3,412.5],[1.5,409.8],[0.0,406.2],[0.0,402.3],[1.5,398.6],[4.3,395.7],[7.7,393.6],[11.4,392.0],[15.1,390.7],[18.9,389.4],[22.5,388.0],[26.3,386.5],[29.9,384.9],[33.6,383.3],[37.1,381.6],[40.5,379.6],[43.8,377.3],[46.9,374.8],[49.9,372.4],[53.1,369.9],[56.2,367.4],[59.3,364.9],[62.3,362.5],[65.3,359.9],[68.2,357.2],[71.1,354.4],[73.9,351.6],[76.8,348.8],[79.6,346.1],[82.5,343.4],[85.5,340.7],[88.5,338.0],[91.4,335.3],[94.2,332.6],[97.0,329.7],[99.7,326.8],[102.2,323.8],[104.6,320.6],[106.7,317.3],[108.6,313.8],[110.2,310.2],[111.8,306.5],[113.2,302.8],[114.4,299.0],[115.3,295.1],[115.9,291.2],[116.0,287.2],[115.9,283.2],[115.9,279.3],[116.4,275.4],[117.8,271.8],[120.2,268.6],[123.2,266.0],[126.4,263.6],[128.7,260.5],[129.5,256.6],[128.5,253.0],[126.4,249.7],[125.6,246.2],[126.6,242.5],[129.0,239.3],[131.9,236.6],[135.0,234.1],[138.2,231.7],[141.4,229.3],[144.6,226.9],[147.7,224.5],[150.7,221.9],[153.6,219.2],[156.4,216.4],[159.2,213.6],[161.9,210.8],[164.7,207.8],[167.5,205.0],[170.3,202.2],[173.1,199.5],[176.0,196.8],[178.9,194.0],[181.7,191.2],[184.5,188.3],[187.1,185.3],[189.5,182.1],[191.9,178.9],[194.0,175.5],[195.8,171.9],[197.1,168.2],[197.8,164.4],[198.0,160.5],[197.7,156.5],[196.9,152.6],[196.0,148.6],[195.0,144.7],[193.9,140.9],[192.2,137.4],[189.4,134.8],[185.8,133.4],[181.9,133.0],[177.9,132.9],[174.0,132.1],[170.3,130.6],[166.9,128.7],[163.5,126.5],[160.2,124.2],[157.1,121.7],[154.4,118.7],[153.0,114.9],[153.6,111.0],[155.9,107.8],[159.1,105.5],[162.7,103.7],[166.4,102.1],[169.9,100.6],[173.5,98.7],[176.8,96.6],[179.9,94.0],[182.7,91.1],[185.0,87.9],[186.7,84.3],[187.9,80.5],[188.9,76.6],[190.1,72.9],[191.8,69.2],[193.7,65.7],[195.9,62.4],[198.5,59.4],[201.6,56.8],[205.0,54.8],[208.7,53.5],[212.6,53.1],[216.5,53.4],[220.3,54.4],[224.0,55.9],[227.6,57.7],[231.0,59.7],[234.3,61.9],[237.6,64.1],[240.8,66.4],[244.0,68.8],[247.1,71.4],[249.7,74.3],[251.8,77.7],[253.7,81.1],[256.7,83.3],[260.2,82.4],[262.8,79.5],[265.4,76.6],[268.8,74.6],[272.5,73.3],[276.4,72.6],[280.4,72.3],[284.4,72.1],[288.4,71.9],[292.3,71.8],[296.3,71.7],[300.2,71.7],[304.1,71.9],[308.1,72.3],[312.1,73.1],[315.9,74.1],[319.7,75.1],[323.6,75.9],[327.5,76.2],[331.3,75.2],[334.5,72.9],[337.0,69.8],[338.7,66.2],[339.8,62.4],[340.1,58.5],[340.0,54.5],[340.1,50.5],[341.2,46.8],[343.7,43.7],[346.9,41.4],[350.4,39.6],[354.1,38.1],[357.9,36.8],[361.6,35.5],[365.4,34.3],[369.2,33.2],[373.0,32.1],[376.8,31.0],[380.7,30.1],[384.5,29.2],[388.4,28.3],[392.3,27.4],[396.2,26.6],[400.1,25.7],[404.0,24.9],[407.8,24.1],[411.7,23.2],[415.5,22.0],[419.2,20.6],[422.7,18.8],[426.0,16.7],[429.2,14.4],[432.4,11.9],[435.5,9.5],[438.7,7.0],[441.9,4.6],[445.2,2.3],[448.8,0.6],[452.7,0.0],[456.6,0.8],[459.7,3.0],[462.0,6.2],[463.3,10.0],[463.9,14.0],[464.0,18.0],[463.8,22.0],[463.3,26.0],[463.0,29.9],[462.7,33.8],[462.5,37.8],[462.4,41.8],[462.5,45.8],[462.6,49.8],[462.8,53.7],[463.2,57.6],[463.9,61.6],[464.7,65.5],[465.7,69.3],[467.1,73.0],[468.6,76.6],[470.6,80.1],[472.8,83.5],[475.3,86.5],[478.0,89.4],[480.9,92.1],[484.0,94.5],[487.2,96.7],[490.6,98.8],[494.1,100.7],[497.6,102.4],[501.1,104.1],[504.8,105.7],[508.4,107.3],[512.1,108.9],[515.8,110.4],[519.6,111.6],[523.4,112.6],[527.3,113.1],[531.2,113.4],[535.3,113.4],[539.2,113.3],[543.2,113.3],[547.1,113.2],[551.1,113.3],[555.1,113.5],[559.0,113.8],[562.9,114.2],[566.9,114.5],[570.8,114.9],[574.7,115.3],[578.7,115.8],[582.7,116.3],[586.6,116.9],[590.5,117.6],[594.4,118.4],[598.2,119.2],[602.1,120.1],[606.0,121.1],[609.8,122.2],[613.6,123.4],[617.2,124.8],[620.8,126.5],[624.3,128.4],[627.6,130.5],[630.8,132.8],[633.9,135.4],[637.1,137.9],[640.2,140.2],[643.5,142.4],[647.0,144.4],[650.6,146.3],[654.1,148.1],[657.8,149.6],[661.6,150.9],[665.5,151.7],[669.4,151.9],[673.3,151.7],[677.3,151.0],[681.1,149.9],[684.8,148.4],[688.3,146.7],[691.8,144.7],[695.2,142.5],[698.5,140.2],[701.7,137.9],[704.8,135.4],[707.8,132.9],[710.8,130.3],[713.8,127.7],[716.9,125.1],[720.1,122.7],[723.4,120.5],[726.9,118.7],[730.6,117.3],[734.5,116.4],[738.4,115.8],[742.4,115.4],[746.3,114.9],[750.2,114.2],[754.2,113.4],[758.1,112.6],[761.9,111.7],[765.8,110.8],[769.7,110.5],[773.3,111.8],[775.5,114.8],[776.2,118.6],[775.3,122.4],[773.2,125.9],[770.4,128.8],[767.3,131.3],[764.1,133.6],[760.9,136.0],[757.7,138.4],[754.5,140.7],[751.4,143.1],[748.2,145.5],[744.9,147.8],[741.6,150.2],[738.4,152.5],[735.6,155.2],[734.9,158.6],[736.8,161.6],[740.3,162.3],[743.3,160.4],[745.4,157.2],[747.6,153.8],[750.2,150.8],[753.1,148.2],[756.3,145.9],[759.7,143.9],[763.4,142.4],[767.1,141.0],[770.8,139.8],[774.6,138.5],[778.4,137.4],[782.2,136.3],[786.1,135.4],[790.0,134.6],[793.9,134.1],[797.8,133.3],[801.6,132.1],[805.1,130.5],[808.6,128.5],[811.9,126.2],[815.0,123.8],[818.0,121.1],[820.7,118.2],[823.2,115.0],[825.4,111.6],[827.0,108.0],[828.0,104.2],[828.1,100.2],[827.6,96.2],[827.5,92.3],[828.2,88.4],[829.7,84.8],[831.6,81.3],[833.9,77.9],[836.4,74.9],[839.5,72.4],[843.1,71.0],[847.0,70.9],[850.9,71.8],[854.5,73.2],[858.1,75.0],[861.8,76.5],[865.6,77.7],[869.4,78.6],[873.3,79.4],[877.2,80.4],[880.9,81.7],[884.5,83.4],[887.8,85.5],[890.7,88.2],[893.3,91.3],[895.7,94.4],[898.5,97.3],[901.7,99.5],[905.3,101.2],[909.1,102.3],[913.0,103.0],[916.7,104.2],[920.2,105.9],[923.4,108.2],[926.2,111.1],[928.8,114.0],[931.4,117.1],[933.9,120.3],[935.8,123.7],[936.9,127.5],[937.2,131.4],[936.6,135.4],[935.4,139.2],[933.9,142.9],[932.1,146.5],[930.5,150.1],[929.1,153.9],[928.3,157.8],[928.5,161.7],[930.0,165.3],[932.4,168.4],[935.4,170.9],[938.8,172.9],[942.6,174.0],[946.5,174.8],[950.2,176.1],[953.5,178.2],[955.9,181.3],[957.3,185.0],[957.9,189.0],[958.3,192.9],[958.6,196.9],[959.0,200.9],[958.9,204.9],[957.9,208.7],[955.7,211.8],[952.6,213.9],[948.8,215.2],[944.8,215.6],[940.8,215.5],[936.9,214.9],[933.0,214.0],[929.0,213.4],[925.0,212.9],[921.0,212.8],[917.2,213.7],[914.0,215.8],[911.5,218.8],[909.8,222.4],[908.4,226.1],[906.7,229.6],[904.5,233.0],[902.2,236.2],[899.8,239.3],[897.5,242.5],[895.5,245.9],[893.8,249.5],[892.4,253.3],[891.5,257.1],[891.2,261.1],[891.3,265.1],[891.6,269.0],[891.8,273.0],[891.8,277.0],[891.9,280.9],[892.1,284.9],[892.4,288.9],[892.6,292.9],[892.3,296.8],[891.4,300.7],[889.8,304.2],[887.5,307.4],[884.7,310.2],[881.4,312.4],[877.8,314.1],[874.0,315.4],[870.2,316.3],[866.4,317.5],[862.8,319.1],[859.5,321.3],[856.4,323.9],[853.6,326.7],[851.0,329.7],[848.4,332.7],[846.0,335.9],[843.9,339.1],[841.9,342.5],[840.0,346.1],[838.3,349.7],[836.8,353.4],[835.1,357.0],[833.0,360.3],[830.6,363.4],[827.9,366.4],[825.0,369.1],[821.9,371.5],[818.5,373.6],[815.2,375.7],[811.8,377.9],[808.5,380.1],[805.2,382.3],[801.7,384.2],[798.1,385.7],[794.4,387.0],[790.6,388.1],[786.7,389.1],[782.9,390.1],[779.1,391.2],[775.3,392.5],[771.5,393.8],[767.8,395.3],[764.2,396.7],[760.4,398.0],[756.6,399.2],[752.7,400.1],[748.8,400.8],[744.8,401.0],[740.8,400.7],[737.0,399.7],[733.4,398.1],[730.0,395.9],[727.1,393.2],[724.1,390.5],[720.8,388.3],[717.1,387.0],[713.2,386.7],[709.2,387.5],[705.5,389.1],[702.1,391.3],[698.9,393.6],[695.7,395.9],[692.4,398.3],[689.3,400.8],[686.8,403.9],[685.8,407.7],[686.6,411.5],[688.6,414.9],[691.3,418.0],[694.5,420.4],[697.9,422.4],[701.4,424.1],[705.1,425.7],[708.8,427.1],[712.5,428.5],[716.2,429.7],[720.0,430.9],[723.8,432.2],[727.5,433.6],[730.9,435.6],[733.8,438.1],[736.4,441.2],[738.5,444.6],[740.2,448.3],[741.4,452.1],[742.2,456.0],[742.7,460.0],[742.6,463.9],[742.1,467.8],[741.1,471.7],[739.4,475.3],[737.1,478.6],[734.3,481.5],[731.1,484.0],[727.7,486.1],[724.2,488.1],[720.7,490.0],[717.3,491.8],[713.8,493.7],[710.3,495.7],[706.8,497.7],[703.4,499.7],[700.0,501.7],[696.6,503.8],[693.2,505.8],[689.8,507.8],[686.4,509.8],[683.0,511.8],[679.6,513.9],[676.1,515.9],[672.7,518.0],[669.3,520.0],[665.9,522.1],[662.5,524.1],[659.1,526.1],[655.7,528.1],[652.3,530.2],[648.9,532.2],[645.4,534.3],[642.1,536.3],[638.7,538.3],[635.3,540.3],[631.9,542.4],[628.4,544.5],[625.1,546.5],[621.7,548.5],[618.3,550.6],[614.9,552.7],[611.5,554.8],[608.1,556.9],[604.7,558.9],[601.3,561.0],[597.9,563.1],[594.5,565.1],[591.1,567.2],[587.7,569.2],[584.3,571.3],[581.0,573.4],[577.7,575.4],[574.3,577.5],[570.9,579.7],[567.5,581.8],[564.1,583.9],[560.8,585.9],[557.4,588.1],[554.0,590.2],[550.6,592.3],[547.2,594.4],[544.0,596.5],[540.6,598.6],[537.2,600.8],[533.9,602.9],[530.5,605.0],[527.1,607.1],[523.8,609.2],[520.4,611.3],[517.1,613.5],[513.7,615.6],[510.3,617.7],[507.0,619.8],[503.6,621.9],[500.2,624.0],[496.9,626.1],[493.5,628.2],[490.2,630.3],[486.8,632.4],[483.4,634.5],[480.1,636.6],[476.7,638.7],[473.3,640.8],[469.9,642.9],[466.6,645.0],[463.2,647.1],[459.8,649.2],[456.5,651.4],[453.2,653.6],[449.9,655.8],[446.7,658.1],[443.6,660.5],[440.6,663.0],[437.6,665.7],[434.8,668.6],[432.1,671.5],[429.5,674.4],[426.9,677.4],[424.4,680.4],[421.8,683.5],[419.3,686.5],[416.7,689.5],[414.1,692.6],[411.6,695.7],[409.2,698.8],[406.8,702.1],[404.5,705.4],[402.4,708.7],[400.5,712.1],[398.6,715.6],[396.5,719.1],[394.3,722.4],[391.9,725.5],[389.2,728.4],[386.3,731.3],[383.5,734.1],[380.9,737.0],[378.5,740.1],[376.4,743.6],[374.5,747.1],[372.2,750.1],[369.0,751.9],[365.1,752.4],[361.2,752.4],[357.3,753.3],[353.7,755.0],[350.5,757.4],[347.4,760.0],[344.4,762.7],[341.5,765.3],[338.7,768.1],[335.9,770.9],[333.0,773.7],[330.2,776.5],[327.5,779.3],[324.7,782.2],[321.9,785.0],[319.1,787.9],[316.3,790.7],[313.5,793.6],[310.8,796.4]],"pit":[[273.7,828.5],[273.7,828.5],[273.7,828.5],[273.7,828.5],[273.7,828.5],[273.5,828.8],[273.1,829.2],[272.7,829.7],[272.0,830.4]]};
-const CLSC={Pro:'#4da3ff','Pro-Am':'#ffc53d',Rataketut:'#c58bff',Aloittelijat:'#9aa5ad'};
 const trackD='M'+TRACK.pts.map(p=>p.join(',')).join(' L')+' Z', pitD=TRACK.pit.length?'M'+TRACK.pit.map(p=>p.join(',')).join(' L'):'';
 function startLine(){const a=TRACK.pts[995],b=TRACK.pts[5],p=TRACK.pts[0],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L*22,ny=dx/L*22;
   const ln=`x1="${p[0]-nx}" y1="${p[1]-ny}" x2="${p[0]+nx}" y2="${p[1]+ny}"`;
@@ -390,11 +422,11 @@ function renderMap(){
   const own=new Set(Object.keys(S.config?.cars||{})), rows=S.field?.rows||[], info={};
   rows.forEach(r=>info[r.num]=r);
   const cars=(S.pos?.cars||rows.map(r=>[r.num,r.prog%1,r.onPit?1:0]));
-  const dots=cars.map(([num,pct,pit])=>{const r=info[num]||{},P=TRACK.pts[Math.min(999,Math.max(0,Math.floor(pct*1000)))],o=own.has(String(num)),c=CLSC[r.cls]||'#ccc';
+  const dots=cars.map(([num,pct,pit])=>{const r=info[num]||{},P=TRACK.pts[Math.min(999,Math.max(0,Math.floor(pct*1000)))],o=own.has(String(num)),c=clsColor(r.cls);
     return{o,svg:`<g opacity="${pit?.45:1}"><circle cx="${P[0]}" cy="${P[1]}" r="${o?17:10}" fill="${c}" stroke="${o?'var(--ink)':'#0008'}" stroke-width="${o?5:2}"/>${o?`<text x="${P[0]+22}" y="${P[1]+9}" font-size="30" font-weight="700" fill="var(--ink)" font-family="Barlow Condensed" paint-order="stroke" stroke="var(--bg)" stroke-width="6">#${esc(num)}${pit?' PIT':''}</text>`:''}</g>`}});
   const S0=TRACK.pts[0];
   $('map').innerHTML=`<path d="${trackD}" fill="none" stroke="var(--line)" stroke-width="18" stroke-linejoin="round"/><path d="${trackD}" fill="none" stroke="var(--panel2)" stroke-width="10" stroke-linejoin="round"/>${pitD?`<path d="${pitD}" fill="none" stroke="var(--warn)" stroke-opacity=".5" stroke-width="6"/>`:''}${startLine()}`+dots.filter(d=>!d.o).map(d=>d.svg).join('')+dots.filter(d=>d.o).map(d=>d.svg).join('');
-  $('mapLeg').innerHTML=Object.entries(CLSC).filter(([k])=>rows.some(r=>r.cls===k)).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')+'<span>Iso merkki = oma auto · himmeä = in pit</span>';
+  $('mapLeg').innerHTML=[...new Set(rows.map(r=>r.cls).filter(Boolean))].map(k=>`<span><i style="background:${clsColor(k)}"></i>${esc(k)}</span>`).join('')+'<span>Iso merkki = oma auto · himmeä = in pit</span>';
 }
 
 /* ---------- rengaskuluma ---------- */
@@ -458,7 +490,7 @@ function renderWear(){
     const cell=(r)=>{const k=CORN.reduce((a,b)=>r[a]<r[b]?a:b),v=r[k];return`<td class="${v<35?'low':v<55?'mid':''}">${v.toFixed(0)} % <span class="mute">${k}</span></td>`};
     rows.push(`<tr><td class="l">Nyt</td>${cell(rem)}<td>${T0!=null?T0.toFixed(1)+' °C':'–'}</td></tr>`);
     let t=tod0,r={...rem},firstLow=null;
-    const fixed=['Rataketut','Aloittelijat'].includes(cfg.cls);
+    const fixed=Sorsa.mandatoryStop(R(),effCls(num));
     for(let i=1;i<=(fixed?1:3);i++){
       const left=i===1?Math.max(1,sl-(c.stint||0)):sl;t+=left*lt;const T=fcTemp(t-left*lt/2)??T0;
       CORN.forEach(k=>r[k]-= (rateAt(model[k],i===1?cur:null,T)||0)*left);
@@ -490,7 +522,7 @@ function fillPlanCfg(){
   const P=S.config?.plan||{},cars=S.config?.cars||{};
   $('pcfgCars').innerHTML=Object.entries(cars).map(([num,c])=>{const q=P.cars?.[num]||{};return`<div class="cfgcar" data-num="${esc(num)}" style="margin:0"><label class="w">#${esc(num)} ${esc(c.crew)}: kuskijärjestys<input name="order" value="${esc((q.order||c.drivers||[]).join(', '))}"></label><label>Stinttejä per vuoro<select name="per">${[1,2,3].map(n=>`<option ${n==(q.per||2)?'selected':''}>${n}</option>`).join('')}</select></label><label>Quali<select name="quali"><option value="">–</option>${(c.drivers||[]).map(d=>`<option ${d===q.quali?'selected':''}>${esc(d)}</option>`).join('')}</select></label><label class="w">Spotterit pilkulla erotettuna<input name="spot" value="${esc((q.spotters||[]).join(', '))}"></label><label>Spotterivuoro (h)<input name="shift" inputmode="decimal" value="${esc(q.shift||3)}"></label></div>`}).join('');
 }
-async function savePlan(P){S.config={...(S.config||{}),plan:P};renderPlan();if(KEY)await fetch(`${DB}/t/${KEY}/config/plan.json`,{method:'PUT',body:JSON.stringify(P)}).catch(()=>{})}
+async function savePlan(P){S.config={...(S.config||{}),plan:P};renderPlan();await save('config/plan',P)}
 $('planSave').onclick=async()=>{
   const P={...(S.config?.plan||{}),cars:{...(S.config?.plan?.cars||{})}};delete P.spotters;delete P.shift;
   document.querySelectorAll('#pcfgCars .cfgcar').forEach(el=>{const num=el.dataset.num,v=n=>el.querySelector(`[name=${n}]`).value;P.cars[num]={...(P.cars[num]||{}),order:list(v('order')),per:+v('per')||2,quali:v('quali')||null,spotters:list(v('spot')),shift:parseFloat(v('shift').replace(',','.'))||3}});
@@ -520,7 +552,7 @@ function buildPlan(num){
   const past=pastStints(num),lastEnd=past.length?past[past.length-1].end:T.start;
   let lap=c.laps||0; const endLap=lap+Math.ceil(T.remain/lt);
   const tot={...r.tot};let cur=r.cur==='–'?(order[0]||'–'):r.cur,cons=r.cons,block=Math.max(1,Math.ceil(cons/sl));
-  const fixed=['Rataketut','Aloittelijat'].includes(cfg.cls),{model}=fitWear(num);
+  const fixed=Sorsa.mandatoryStop(R(),effCls(num)),{model}=fitWear(num);
   const last=stintWear(num).slice(-1)[0];let rem={};CORN.forEach(k=>{const b=last&&!(last.changed||[]).includes(k)?last.wear?.[k]??100:100;rem[k]=b-((model[k]?.a0)||0)*Math.max(0,(c.laps||0)-(last?.lap||0))});
   const rows=[];let n=past.length+1,first=true,t=T.tod0;
   const canDo=(d,l)=>(!isFinite(r.lc)||((d===cur?cons:0)+l<=r.lc))&&(!isFinite(r.lt)||((tot[d]||0)+l<=r.lt));
@@ -549,7 +581,7 @@ function renderPlan(){
   const nums=Object.keys(S.config?.cars||{}),CM=colorMap(),plans={};nums.forEach(n=>plans[n]=buildPlan(n));
   const chip=(name,extra='')=>name&&name!=='–'?`<span class="pchip ${extra}" style="background:${CM[name]||'#ccc'}">${esc(name)}</span>`:'';
   const head=nums.map(num=>{const cfg=S.config.cars[num],q=S.config?.plan?.cars?.[num]||{},{tot,r,sl,lt}=plans[num],dur=sl*lt;
-    return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(cfg.cls)}</span></h3>
+    return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(effCls(num))}</span></h3>
     <div class="mute" style="font-size:13px">Stintin pituus ${Math.round(dur/60)} min (${sl} krs)${q.quali?` · Quali ${chip(q.quali)}`:''}</div>
     <div style="margin-top:4px">${(cfg.drivers||[]).map(d=>`<span style="white-space:nowrap;display:inline-block">${chip(d,isFinite(r.lt)&&(tot[d]||0)>r.lt?'bad':'')}<span class="mute" style="font-size:12px;margin-right:8px">${tot[d]||0}${isFinite(r.lt)?'/'+r.lt:''} krs</span></span>`).join('')}</div>
     ${(q.spotters||[]).length?`<div style="margin-top:2px"><span class="mute" style="font-size:12px">Spot: </span>${q.spotters.map(x=>chip(x)).join('')}</div>`:''}</div>`}).join('');
@@ -747,7 +779,7 @@ function carCard(num,now){
   if(fuelCls==='bad'){msg='Pittiin tällä kierroksella'+(msg?' · '+msg:'');mc='bad'}
   const tt=c.tyres||{}, bar=(v,max)=>{const p=isFinite(max)?Math.min(100,v/max*100):0;return`<div class="bar"><i class="${p>=100?'bad':p>=85?'warn':''}" style="width:${p}%"></i></div>`};
   return`<article class="car ${mc==='bad'?'alert':mc==='warn'?'warn':''}">
-  <div class="chd"><span class="num">#${esc(num)}</span><div><div class="crew">${esc(cfg.crew)}</div><span class="cls">${esc(cfg.cls)}</span></div>
+  <div class="chd"><span class="num">#${esc(num)}</span><div><div class="crew">${esc(cfg.crew)}</div><span class="cls">${esc(effCls(num))}</span></div>
    <div class="posbox"><span class="n">P${esc(bp?bp.c:(c.cpos??'–'))}</span><small>luokassa · P${esc(bp?bp.o:(c.pos??'–'))} yht.</small></div></div>
   <div class="big">
    <div class="kpi ${fuelCls}"><span>Bensa riittää</span><span class="n">${lapsFuel==null?'–':lapsFuel.toFixed(1)}</span><small>krs · ${c.fuel!=null?c.fuel.toFixed(1)+' l':'–'} · ${c.fpl?c.fpl.toFixed(2)+' l/krs':''}</small></div>
@@ -805,7 +837,7 @@ function renderField(){
 /* ---------- tapahtumat ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-cls]');if(b){cls=b.dataset.cls;renderField();return}
-  const s=e.target.closest('[data-swap]');if(s){swapCar=s.dataset.swap;const cfg=S.config.cars[swapCar];$('swapTitle').textContent=`Kuskinvaihto #${swapCar}`;$('swapSel').innerHTML=(cfg.drivers||[]).map(d=>`<option>${esc(d)}</option>`).join('');$('swapDlg').showModal()}
+  const s=e.target.closest('[data-swap]');if(s){swapCar=s.dataset.swap;const cfg=S.config.cars[swapCar];$('swapTitle').textContent=`Kuskinvaihto #${swapCar}`;$('swapNoteTxt').textContent=R().swapNote||'';$('swapSel').innerHTML=(cfg.drivers||[]).map(d=>`<option>${esc(d)}</option>`).join('');$('swapDlg').showModal()}
 });
 let edCar=null;
 const edRow=(lap,name)=>`<div class="edrow"><input type="number" min="0" inputmode="numeric" value="${esc(lap)}" aria-label="Kierros"><select aria-label="Kuski">${(S.config.cars[edCar].drivers||[]).map(d=>`<option ${d===name?'selected':''}>${esc(d)}</option>`).join('')}</select><button class="ghost" aria-label="Poista vaihto" data-edrm>✕</button></div>`;
@@ -818,67 +850,107 @@ $('edCancel').onclick=()=>$('edDlg').close();
 $('edSave').onclick=async()=>{
   const sw=[...$('edRows').querySelectorAll('.edrow')].map(r=>({lap:Math.max(0,parseInt(r.querySelector('input').value)||0),name:r.querySelector('select').value,ts:Date.now()})).sort((a,b)=>a.lap-b.lap);
   S.drivers[edCar]={...(S.drivers[edCar]||{}),swaps:sw};$('edDlg').close();render();
-  if(KEY)await fetch(`${DB}/t/${KEY}/drivers/${edCar}/swaps.json`,{method:'PUT',body:JSON.stringify(sw)}).catch(()=>{});
+  await save(`drivers/${edCar}/swaps`,sw);
 };
 $('swapCancel').onclick=()=>$('swapDlg').close();
 $('swapOk').onclick=async()=>{
   const name=$('swapSel').value, lap=S.cars[swapCar]?.laps||0;
   const d=S.drivers[swapCar]||(S.drivers[swapCar]={swaps:[]});d.swaps=[...(d.swaps||[]),{lap,name,ts:Date.now()}];
   $('swapDlg').close();render();
-  if(KEY)await fetch(`${DB}/t/${KEY}/drivers/${swapCar}/swaps.json`,{method:'PUT',body:JSON.stringify(d.swaps)}).catch(()=>{});
+  await save(`drivers/${swapCar}/swaps`,d.swaps);
 };
-$('cfgBtn').onclick=()=>{
-  $('cfgName').value=S.config?.name||'';
-  const cars=S.config?.cars||{}, list=[...Object.entries(cars),['','']].slice(0,4);
-  $('cfgCars').innerHTML=list.map(([num,c],i)=>`<div class="cfgcar" data-i="${i}"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew)}"></label><label>Luokka<select name="cls">${['Pro','Pro-Am','Rataketut','Aloittelijat'].map(x=>`<option ${x===c.cls?'selected':''}>${x}</option>`).join('')}</select></label><label>Tankki (l)<input name="tank" value="${esc(c.tank||100)}" inputmode="decimal"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label></div>`).join('');
-  $('cfgFc').value=(S.config?.forecast||[]).map(r=>r.join(' ')).join('\n');
-  const pc=S.config?.pitcal||{};$('pcRate').value=pc.rate||'';$('pcTt').value=pc.tt||'';$('pcC').value=pc.c||'';
-  $('cfg').showModal();
-};
+/* ---------- asetukset ---------- */
+const carRow=(num,c)=>{const cn=Sorsa.classNames(R()),src=R().classes?.source;
+  const clsF=src==='numbers'&&cn.length?`<select name="cls"><option value="">numerosta</option>${cn.map(x=>`<option ${x===c.cls?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input name="cls" value="${esc(c.cls||'')}" placeholder="iRacingista">`;
+  return `<div class="cfgcar"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew||'')}"></label><label>Luokka${clsF}</label><label>Tankki (l)<input name="tank" value="${esc(c.tank||'')}" inputmode="decimal" placeholder="iRacingista"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label><button class="ghost rmv" data-rm aria-label="Poista auto">✕</button></div>`};
+const clsRow=c=>`<div class="rrow cls"><label>Luokka<input name="name" value="${esc(c.name||'')}"></label><label>Nro alk.<input name="from" value="${c.from??''}" inputmode="numeric"></label><label>Nro asti<input name="to" value="${c.to??''}" inputmode="numeric"></label><label>Väri<input name="color" type="color" value="${esc(c.color||'#4da3ff')}"></label><label class="chk"><input name="full" type="checkbox" ${c.fullStop?'checked':''}> Täysi pitti</label><button class="ghost rmv" data-rm aria-label="Poista luokka">✕</button></div>`;
+const limRow=l=>`<div class="rrow lim"><label>Kuskeja (0 = muut)<input name="drv" value="${l.drivers??0}" inputmode="numeric"></label><label>Peräkkäin enintään<input name="cons" value="${l.cons??''}" inputmode="numeric" placeholder="ei rajaa"></label><label>Yhteensä enintään<input name="total" value="${l.total??''}" inputmode="numeric" placeholder="ei rajaa"></label><button class="ghost rmv" data-rm aria-label="Poista rivi">✕</button></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b&&b.closest('#cfg'))b.parentElement.remove()});
+function fillCfg(cfg){
+  const r=Sorsa.rulesOf(cfg);
+  $('cfgName').value=cfg?.name||'';$('cfgType').value=cfg?.type||'lan';
+  $('cfgCars').innerHTML=Object.entries(cfg?.cars||{}).map(([n,c])=>carRow(n,c)).join('')||carRow('',{});
+  $('clsSrc').value=r.classes?.source||'iracing';$('clsRows').innerHTML=(r.classes?.list||[]).map(clsRow).join('');
+  $('limUnit').value=r.drivers?.unit||'laps';$('limRows').innerHTML=(r.drivers?.limits||[]).map(limRow).join('');
+  $('incLim').value=r.incidentLimit??'';$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';
+  const pc=cfg?.pitcal||{};$('pcRate').value=pc.rate??'';$('pcTt').value=pc.tt??'';$('pcC').value=pc.c??'';
+  $('usLim').value=Sorsa.dec(r.coach.usLimit);$('pushD').value=Sorsa.dec(r.coach.pushDelta);
+  $('cfgFc').value=(cfg?.forecast||[]).map(x=>x.join(' ')).join('\n');$('cfgMsg').textContent='';
+}
+function readCfg(){
+  const N=Sorsa.num,intOrNull=v=>{const x=parseInt(v,10);return isNaN(x)?null:x};
+  const cars={};$('cfgCars').querySelectorAll('.cfgcar').forEach(el=>{const v=n=>el.querySelector(`[name=${n}]`).value.trim();const num=v('num');if(num)cars[num]={crew:v('crew')||'#'+num,cls:v('cls'),tank:N(v('tank')),drivers:v('drivers').split(',').map(x=>x.trim()).filter(Boolean)}});
+  const list=[...$('clsRows').querySelectorAll('.rrow')].map(el=>{const v=n=>el.querySelector(`[name=${n}]`);return{name:v('name').value.trim(),from:intOrNull(v('from').value),to:intOrNull(v('to').value),color:v('color').value,fullStop:v('full').checked}}).filter(c=>c.name);
+  const limits=[...$('limRows').querySelectorAll('.rrow')].map(el=>{const v=n=>el.querySelector(`[name=${n}]`).value;return{drivers:intOrNull(v('drv'))||0,cons:N(v('cons')),total:N(v('total'))}});
+  const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&N(a[1])!=null).map(a=>[a[0],N(a[1])]);
+  const old=Sorsa.rulesOf(S.config);
+  const rules={...old,classes:{source:$('clsSrc').value,list},drivers:{unit:$('limUnit').value,limits},incidentLimit:intOrNull($('incLim').value),fastRepairs:intOrNull($('frLim').value),safetyCar:$('scOn').value==='true',swapNote:$('swapNote').value.trim(),coach:{usLimit:N($('usLim').value)??1.10,pushDelta:N($('pushD').value)??0.25}};
+  return{...(S.config||{}),name:$('cfgName').value.trim(),type:$('cfgType').value,cars,rules,forecast,pitcal:{rate:N($('pcRate').value),tt:N($('pcTt').value),c:N($('pcC').value)}};
+}
+$('cfgBtn').onclick=()=>{fillCfg(S.config||{});$('cfg').showModal()};
+$('addCar').onclick=()=>$('cfgCars').insertAdjacentHTML('beforeend',carRow('',{}));
+$('addCls').onclick=()=>$('clsRows').insertAdjacentHTML('beforeend',clsRow({}));
+$('addLim').onclick=()=>$('limRows').insertAdjacentHTML('beforeend',limRow({drivers:0}));
 $('cfgCancel').onclick=()=>$('cfg').close();
-$('cfgSave').onclick=async()=>{
-  const cars={};document.querySelectorAll('.cfgcar').forEach(el=>{const v=n=>el.querySelector(`[name=${n}]`).value.trim();const num=v('num');if(num)cars[num]={crew:v('crew')||'#'+num,cls:v('cls'),tank:+v('tank')||100,drivers:v('drivers').split(',').map(s=>s.trim()).filter(Boolean)}});
-  const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&!isNaN(parseFloat(a[1].replace(',','.')))).map(a=>[a[0],parseFloat(a[1].replace(',','.'))]);
-  const num_=id=>{const v=parseFloat($(id).value.replace(',','.'));return isNaN(v)?null:v};
-  const pitcal={rate:num_('pcRate'),tt:num_('pcTt'),c:num_('pcC')};
-  S.config={...(S.config||{}),cars,forecast,pitcal,name:$('cfgName').value.trim()};$('cfg').close();render();
-  if(KEY)await fetch(`${DB}/t/${KEY}/config.json`,{method:'PUT',body:JSON.stringify(S.config)}).catch(()=>{});
-};
+$('cfgSave').onclick=async()=>{S.config=readCfg();$('cfg').close();render();await save('config',S.config)};
+/* omat pohjat tallentuvat tähän selaimeen */
+const myTpl=()=>{try{return JSON.parse(localStorage.getItem('sorsa-tpl')||'{}')}catch{return{}}};
+$('tplSave').onclick=()=>{const c=readCfg();const nm=(c.name||'Oma pohja').trim();const t=myTpl();t[nm]={name:nm,type:c.type,rules:c.rules,cars:c.cars,pitcal:c.pitcal};try{localStorage.setItem('sorsa-tpl',JSON.stringify(t));$('cfgMsg').textContent=`Tallennettu pohjaksi nimellä "${nm}" tähän selaimeen.`}catch{$('cfgMsg').textContent='Tallennus ei onnistunut tässä selaimessa.'}};
 
-/* ---------- uusi kisa ---------- */
-$('newBtn').onclick=()=>{$('newName').value='';$('newMsg').textContent='';$('newDlg').showModal()};
-$('newCancel').onclick=()=>$('newDlg').close();
+/* ---------- kisan luonti, liittyminen ja jakaminen ---------- */
+function openNew(){
+  const t=myTpl(),opts=[...(S.config?[['cur','Kopioi tästä kisasta (autot, kuskit, säännöt)']]:[]),...Sorsa.TEMPLATES.map(([id,n])=>['tpl:'+id,'Pohja: '+n]),...Object.keys(t).map(n=>['my:'+n,'Oma pohja: '+n])];
+  $('newTpl').innerHTML=opts.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');
+  $('newName').value='';$('newSlug').value='';$('newMsg').textContent='';$('newMsg').className='msg';$('newDlg').showModal();
+}
+$('newName').oninput=()=>{if(!$('newSlug').dataset.touched)$('newSlug').value=Sorsa.slugify($('newName').value)};
+$('newSlug').oninput=()=>{$('newSlug').dataset.touched=1};
+$('newBtn').onclick=()=>{$('cfg').close();openNew()};
+$('startNew').onclick=()=>{$('startDlg').close();openNew()};
+$('newCancel').onclick=()=>{$('newDlg').close();if(!KEY&&!demoOn)$('startDlg').showModal()};
 $('newOk').onclick=async()=>{
-  const keep=$('newKeep').checked,old=S.config||{},plan={};
-  if(keep&&old.plan){Object.assign(plan,old.plan,{cars:{}});for(const[n,q]of Object.entries(old.plan.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}}
-  const cfg={name:$('newName').value.trim(),cars:keep?(old.cars||{}):{},forecast:[],pitcal:$('newCal').checked?(old.pitcal||{}):{},plan};
-  const body={config:cfg};for(const k of ['drivers','drivershist','pits','laps','stops','temps','sec','secu','secsess','secmeta','cars','field','pos','session'])body[k]=null;
-  if(KEY){$('newMsg').textContent='Tyhjennetään…';
-    try{const r=await fetch(`${DB}/t/${KEY}.json`,{method:'PATCH',body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status)}
-    catch(e){$('newMsg').textContent='Tyhjennys epäonnistui ('+e.message+'). Mitään ei muutettu.';return}}
-  S={config:cfg,cars:{},field:null,session:null,drivers:{}};$('newDlg').close();$('cfg').close();render();
-  if(!cfg.cars||!Object.keys(cfg.cars).length)$('cfgBtn').click();
+  const name=$('newName').value.trim(),slug=$('newSlug').value.trim()||name,code=$('newCode').value,src=$('newTpl').value;
+  if(!name){$('newMsg').textContent='Anna kisalle nimi.';return}
+  $('newMsg').className='msg';$('newMsg').textContent='Luodaan…';
+  try{
+    let base={};
+    if(src==='cur'){const c=S.config||{},plan={cars:{}};for(const[n,q]of Object.entries(c.plan?.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}base={type:c.type,rules:c.rules,cars:c.cars,pitcal:c.pitcal,plan}}
+    else if(src.startsWith('tpl:'))base=await Sorsa.template(src.slice(4));
+    else if(src.startsWith('my:'))base=myTpl()[src.slice(3)]||{};
+    const config={type:base.type||'lan',rules:base.rules||{},cars:base.cars||{},pitcal:base.pitcal||{},plan:base.plan||{},forecast:[],name,template:base.template||null};
+    const key=await Sorsa.createEvent({code,slug,config});
+    location.hash='k='+key;location.reload();
+  }catch(e){$('newMsg').className='msg bad';$('newMsg').textContent=e.message}
 };
+$('joinBtn').onclick=()=>{const k=Sorsa.keyFrom($('joinKey').value);if(!k){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkistä ei löytynyt kisan avainta.';return}location.hash='k='+k;location.reload()};
+$('startDemo').onclick=()=>{location.hash='demo';location.reload()};
+const shareUrl=()=>location.origin+location.pathname+'#k='+KEY;
+function renderBridges(){const now=Date.now()/1000,B=Object.values(S.bridges||{}).filter(b=>b&&b.ts).sort((a,b)=>b.ts-a.ts);
+  $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kone</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.machine)}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
+$('shareBtn').onclick=()=>{$('shareUrl').textContent=shareUrl();renderBridges();$('shareDlg').showModal()};
+$('copyUrl').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl());$('copyUrl').textContent='Kopioitu'}catch{$('copyUrl').textContent='Valitse ja kopioi'}};
+$('shareOk').onclick=()=>$('shareDlg').close();
 
 /* ---------- data ---------- */
+let demoOn=false;
 function setLive(on,txt){$('liveDot').classList.toggle('on',on);$('liveTxt').textContent=txt}
-function apply(path,data,patch){
-  const parts=path.split('/').filter(Boolean);
-  if(!parts.length){if(patch)Object.assign(S,data||{});else S={config:null,cars:{},field:null,session:null,drivers:{},...(data||{})};for(const k of ['cars','drivers'])if(!S[k])S[k]={};return}
-  let o=S;for(let i=0;i<parts.length-1;i++){o[parts[i]]=o[parts[i]]||{};o=o[parts[i]]}
-  const k=parts[parts.length-1];if(patch&&o[k]&&typeof o[k]==='object')Object.assign(o[k],data);else o[k]=data;
-}
+function apply(path,data,patch){S=Sorsa.apply(S,patch?'patch':'put',path,data);norm()}
+function norm(){S=S&&typeof S==='object'?S:{};for(const k of ['cars','drivers','pits','laps','stops','temps'])if(!S[k]||typeof S[k]!=='object')S[k]={}}
 applyVis();
-if(!KEY){
-  $('demoBar').hidden=false;S=demo();setLive(true,'Esimerkkidata');render();
+if(KEY){
+  $('shareBtn').hidden=false;
+  const upd=p=>{if(p.startsWith('/pos')){if(vis('map'))renderMap()}else render()};
+  /* vain Pitwallin tarvitsemat osat: osuusajat (sec) ovat Coachin ja voivat olla megatavuja */
+  for(const k of ['config','cars','field','session','pos','temps','pits','laps','stops','drivers','bridges'])
+    Sorsa.stream(k,(st,ev)=>{S[k]=st;norm();upd('/'+k+ev.path);if(k==='config'&&ev.path==='/'&&!st)setLive(false,'Kisaa ei löytynyt tällä avaimella')},setLive);
+}else if(location.hash==='#demo'){
+  demoOn=true;$('demoBar').hidden=false;S=demo();norm();setLive(true,'Esimerkkidata');
+  Sorsa.template('rt24h').then(t=>{S.config.rules=t.rules;render()}).catch(()=>{});render();
   setInterval(()=>{const d=demo();S.cars=Object.fromEntries(Object.entries(d.cars).map(([k,v])=>[k,{...v,ts:Date.now()/1000-1}]));S.field=d.field;render()},5000);
 }else{
-  const es=new EventSource(`${DB}/t/${KEY}.json`);
-  const upd=p=>{if(p.startsWith('/pos')){if(vis('map'))renderMap()}else render()};
-  es.addEventListener('put',e=>{const m=JSON.parse(e.data);apply(m.path,m.data,false);S.cars=S.cars||{};S.drivers=S.drivers||{};upd(m.path);setLive(true,'Yhteys päällä')});
-  es.addEventListener('patch',e=>{const m=JSON.parse(e.data);apply(m.path,m.data,true);upd(m.path)});
-  es.onerror=()=>setLive(false,'Yhteys katkesi, yritetään uudelleen…');
-  es.addEventListener('auth_revoked',()=>setLive(false,'Avain ei kelpaa'));
+  norm();render();
+  if(/k=/.test(location.hash)){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkki on vanhaa muotoa tai virheellinen. Avaa kisa uudella linkillä tai luo uusi kisa.'}
+  $('startDlg').showModal();
 }
 setInterval(()=>{const ss=S.session||{},now=Date.now()/1000;$('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN)},1000);
 }

@@ -1,0 +1,30 @@
+{
+  "template": "rt24h",
+  "name": "Rengas Turku 24h",
+  "type": "lan",
+  "durationH": 24,
+  "rules": {
+    "classes": {
+      "source": "numbers",
+      "list": [
+        {"name": "Pro", "from": 1, "to": 99, "color": "#4da3ff", "fullStop": false},
+        {"name": "Pro-Am", "from": 100, "to": 199, "color": "#ffc53d", "fullStop": false},
+        {"name": "Rataketut", "from": 200, "to": 299, "color": "#c58bff", "fullStop": true},
+        {"name": "Aloittelijat", "from": 300, "to": 399, "color": "#9aa5ad", "fullStop": true}
+      ]
+    },
+    "drivers": {
+      "unit": "laps",
+      "limits": [
+        {"drivers": 2, "cons": null, "total": null},
+        {"drivers": 3, "cons": 31, "total": 70},
+        {"drivers": 0, "cons": 24, "total": 63}
+      ]
+    },
+    "incidentLimit": null,
+    "fastRepairs": null,
+    "safetyCar": false,
+    "swapNote": "Muista ilmoittaa vaihto myös RacePalmiin.",
+    "coach": {"usLimit": 1.10, "pushDelta": 0.25}
+  }
+}
