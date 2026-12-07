@@ -7,8 +7,8 @@
 <title>Sorsa Kuski</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.3">
-<script src="../core/sorsa-core.js?v=3.3"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.4">
+<script src="../core/sorsa-core.js?v=3.4"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -53,7 +53,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
 </header>
-<div class="demo" id="demoBar" hidden>Demo. Avaa kuskinäkymä Pitwallin linkillä oikeaa kisaa varten.</div>
+<div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa kuskinäkymä Pitwallin linkistä oikeaa kisaa varten.</div>
 <div class="msg" id="msg" role="alert" aria-live="assertive"></div>
 <main id="main"></main>
 <script>
@@ -96,7 +96,7 @@ function render(){
   const h=H[car]=H[car]||{};if(me&&isRace())h[me.laps]={a:gapSec(ga),b:gapSec(gb)};
   const trend=(key,sign)=>{const n=me?.laps,x=h[n]?.[key],y=h[n-3]?.[key];if(x==null||y==null)return'';const d=(x-y)/3*sign;
     return`<span class="${d<-.05?'ok':d>.05?'bad':'mute'}">${d<0?'▼':'▲'} ${Math.abs(d).toFixed(2)} s/krs</span>`};
-  const gapBox=(lbl,r,g,key,sign)=>`<div class="t gap"><span class="lbl">${lbl}</span>${r?`<div class="who">#${esc(r.num)}<span>${esc(r.team||'')}</span></div><div class="tr">${r.onPit?'<span class="pit">PIT</span>':(()=>{const p=Sorsa.pitIn(S,r);return p!=null?`<span class="mute">pittaa ~${p} krs</span>`:''})()}<br>${trend(key,sign)}</div><div class="v">${Sorsa.gapTxt(g)||'–'}</div>`:'<div class="who mute" style="grid-column:span 3">–</div>'}</div>`;
+  const gapBox=(lbl,r,g,key,sign)=>`<div class="t gap"><span class="lbl">${lbl}</span>${r?`<div class="who">#${esc(r.num)}<span>${esc(r.team||'')}</span></div><div class="tr">${r.onPit?'<span class="pit">PIT</span>':(()=>{const p=Sorsa.pitIn(S,r);return p!=null?`<span class="mute">${p>0?`pittaa ~${p} krs`:'pittaa pian'}</span>`:''})()}<br>${trend(key,sign)}</div><div class="v">${Sorsa.gapTxt(g)||'–'}</div>`:`<div class="who mute" style="grid-column:span 3">${lbl==='Edellä'?'Johtaa luokkaa':'Viimeisenä luokassa'}</div>`}</div>`;
   const best=c.best??me?.best,last=c.last??me?.last,avg=c.avg3??me?.avg3;
   const dl=last&&best?last-best:null;
 
@@ -126,13 +126,8 @@ $('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-a
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0;Sorsa.stream('',st=>{S=st||{};clearTimeout(t);t=setTimeout(render,150)},status)}
-else{$('demoBar').hidden=false;status(false,'Demo');
-  S={config:{name:'Demo',cars:{'54':{drivers:['Teemu','Antti'],tank:60}},rules:{drivers:{unit:'laps',limits:[{drivers:2,cons:40,total:null}]}}},
-    session:{type:'Race',remain:5321},drivers:{'54':{swaps:[{lap:0,name:'Antti'},{lap:31,name:'Teemu'}]}},
-    cars:{'54':{fuel:14.2,fpl:1.09,tank:60,laps:52,stint:21,last:104.412,avg3:104.380,best:103.808,inc:4}},
-    field:{rows:[{num:'9',team:'TEHDASTIIMI66',cls:'Pro',laps:52,prog:52.41,avg3:104.2,f2:null,onPit:false,stint:20,prevStint:30},{num:'54',team:'Purple4 Racing',cls:'Pro',laps:52,prog:52.38,avg3:104.4,onPit:false,stint:21},{num:'75',team:'High Pressure',cls:'Pro',laps:52,prog:52.37,avg3:104.5,onPit:true,stint:28,prevStint:29}]},
-    msg:{'54':{t:'BOX THIS LAP',ts:Date.now()/1000}}};
-  render()}
+else{$('demoBar').hidden=false;status(false,'Demo');car=car||'54';
+  Sorsa.demoState().then(st=>{S=st;S.msg={'54':{t:'BOX NEXT LAP',ts:Date.now()/1000}};render()}).catch(()=>status(false,'Demon lataus epäonnistui'))}
 </script>
 </body>
 </html>

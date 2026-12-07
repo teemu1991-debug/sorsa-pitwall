@@ -6,8 +6,8 @@
 <title>Sorsa Standings</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.3">
-<script src="../core/sorsa-core.js?v=3.3"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.4">
+<script src="../core/sorsa-core.js?v=3.4"></script>
 <style>
 /* TV-näkymä: luettava 3 metristä, ei hiirtä tarvita */
 html,body{height:100%}
@@ -66,7 +66,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
   <span class="sp"></span>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
 </header>
-<div class="demo" id="demoBar" hidden>Demo: Okayaman kisan data. Avaa Pitwallin "Jaa kisa" -linkillä oikeaa kisaa varten.</div>
+<div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa Standings Pitwallin linkistä oikeaa kisaa varten.</div>
 <main>
   <section class="board" aria-label="Standings">
     <div class="ctabs" id="ctabs" role="group" aria-label="Luokka"></div>
@@ -168,26 +168,7 @@ function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').te
 if(Sorsa.KEY){let t=0;Sorsa.stream('',st=>{S=st||{};clearTimeout(t);t=setTimeout(render,150)},(ok,txt)=>status(ok,txt))}
 else{
   $('demoBar').hidden=false;status(false,'Demo');
-  Promise.all([fetch('../templates/rt24h.json').then(r=>r.json()),fetch('../coach/okayama_demo.json').then(r=>r.ok?r.json():null).catch(()=>null)]).then(([tpl,demo])=>{
-    S=demoState(tpl,demo);render()});
-}
-function demoState(tpl,demo){
-  /* Okayaman kisa 100 min kohdalla; tiimin autot #54 ja #44 */
-  const cfg={name:'Okayama demo',...tpl,cars:{'54':{drivers:['Teemu Korhonen']},'44':{drivers:['Antti']}}},rules=Sorsa.rulesOf(cfg),T=6000;
-  const st={config:cfg,session:{type:'Race',remain:0,ts:0,tod:null,air:19.4,track:22.2,wet:1,sky:'Dynamic',tid:166}};
-  st.session.remain=(demo?.tend||14800)-T;
-  const rows=[];
-  Object.entries(demo?.cars||{}).forEach(([num,c])=>{
-    const L=(c.laps||[]).filter(l=>l[1]<=T),n=L.length;if(!n)return;
-    const nxt=(c.laps||[])[n],frac=nxt?Math.min(.99,(T-L[n-1][1])/nxt[2]):0;
-    const pitL=L.filter(l=>l[4]&&l[0]>1).map(l=>l[0]),ins=pitL.filter((x,k)=>!pitL.includes(x-1));
-    const ln=L[n-1][0],lastPit=ins.length?Math.max(...pitL):0,prevIn=ins.length?ins[ins.length-1]-(ins.length>1?ins[ins.length-2]+1:0):null;
-    const lt=L.filter(l=>!l[4]).map(l=>l[2]);
-    rows.push({num,team:c.team,driver:(c.drivers||[])[L[n-1][3]||0]||'',cls:Sorsa.classOf(rules,num,''),laps:ln,prog:ln+frac,last:L[n-1][2],avg3:Sorsa.mean(lt.slice(-3)),best:Math.min(...lt),
-      pits:ins.length,stint:ln-lastPit,prevStint:prevIn,onPit:!!(nxt&&nxt[4]&&!L[n-1][4])})});
-  rows.sort((a,b)=>b.prog-a.prog);rows.forEach((r,i)=>r.pos=i+1);
-  st.field={rows};st.pos={cars:rows.map(r=>[r.num,r.prog%1,r.onPit?1:0])};
-  st.cars={'54':{fuel:24.6,fpl:1.09}};return st;
+  Sorsa.demoState().then(st=>{S=st;render()}).catch(()=>status(false,'Demon lataus epäonnistui'));
 }
 </script>
 </body>

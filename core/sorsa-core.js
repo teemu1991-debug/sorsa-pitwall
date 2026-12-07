@@ -113,7 +113,21 @@
     if (own && c && c.fuel != null && c.fpl) return Math.max(0, Math.floor(c.fuel / c.fpl));
     return r.prevStint > 0 ? Math.max(0, r.prevStint - (r.stint || 0)) : null;
   }
-  const BRIDGE_VERSION = '3.3';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  /* Yksi demo kaikkiin näkymiin: Clicra Endurance, Okayama 29.11.2026, tilanne 2 h 40 min kohdalla.
+     Data on tuotettu ajamalla Bridge kisan lokin läpi, joten se on täsmälleen sitä, mitä Bridge lähettää. */
+  async function demoState() {
+    const [d, tpl] = await Promise.all([fetch(ROOT + 'demo/okayama.json').then(r => r.json()), template('clicra').catch(() => ({}))]);
+    const now = Date.now() / 1000;
+    const shift = o => Array.isArray(o) ? o.map(shift) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ts' && typeof v === 'number' ? now + v : shift(v)])) : o;
+    const st = shift(d), rows = (st.field && st.field.rows) || [], row = n => rows.find(r => String(r.num) === n) || {};
+    st.config = { name: 'Demo: ' + ((d._demo && d._demo.name) || 'Okayama'), type: 'online', rules: tpl.rules || {}, cars: {
+      '54': { crew: row('54').team || 'Purple4 Racing', drivers: ['Teemu Korhonen'], tank: 60 },
+      '44': { crew: row('44').team || 'Purple4 Racing Las Palmas', drivers: [row('44').driver || 'Kuski'], tank: 60 } } };
+    st.drivers = { '54': { swaps: [{ lap: 0, name: 'Teemu Korhonen' }] }, '44': { swaps: [{ lap: 0, name: row('44').driver || 'Kuski' }] } };
+    delete st._demo;
+    return st;
+  }
+  const BRIDGE_VERSION = '3.4';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -162,5 +176,5 @@
   const PUBLIC = /\.github\.io$/.test(location.hostname) ? ROOT : HOME;
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
 
-  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT, HOME: PUBLIC };
+  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, ROOT, HOME: PUBLIC };
 })();

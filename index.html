@@ -6,8 +6,8 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.3">
-<script src="core/sorsa-core.js?v=3.3"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.4">
+<script src="core/sorsa-core.js?v=3.4"></script>
 </head>
 <body>
 
@@ -52,7 +52,7 @@
 .vis label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px}.vis input{width:22px;height:22px;min-height:0}
 </style>
 <div class="alerts" id="alerts" hidden></div>
-<div class="demo" id="demoBar" hidden>Esimerkkidata. Avaa oma kisa tiimin linkillä tai luo uusi kisa Asetuksista.</div>
+<div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026, tilanne 2 h 40 min kohdalla. Avaa oma kisa tiimin linkillä tai luo uusi kisa.</div>
 
 <style>
 main{padding:16px max(2vw,16px) 40px;display:grid;gap:16px}
@@ -382,44 +382,6 @@ const save=(path,data)=>KEY?Sorsa.put(path,data).catch(e=>console.warn(e)):Promi
 let S={config:null,cars:{},field:null,session:null,drivers:{},pits:{},pos:null,laps:{},stops:{},temps:{}},cls='Kaikki',swapCar=null;
 
 /* ---------- esimerkkidata ---------- */
-function demo(){
-  const t0=Date.now()/1000, el=9.5*3600+((t0%600)/600)*60, lap=500;
-  const dn={47:'Ron Hämäläinen',67:'Martti Ritonen',82:'Matti Kaidesoja',93:'Timo Puustinen',142:'Panu Siitonen',211:'Mika Takala',288:'Ilkka Tulppo'};
-  const teams=[['HAVU','Pro',24],['HAVU','Pro',25],['Blue Rose Team','Pro',47],['Coffin Dancers','Pro',67],['Blue Rose Team','Pro',82],['Blue Rose Team','Pro',93],['RNG Racing','Pro-Am',142],['Rusty Spatulas','Rataketut',211],['NAAVA','Rataketut',224],['Simulaattorimaailma Rataketut','Rataketut',288]];
-  const pace={Pro:497,'Pro-Am':507,Rataketut:516,Aloittelijat:524};
-  const rows=teams.map(([team,c,num],i)=>{const p=pace[c]+((i*37)%9)-4,dist=el/p+((i*13)%7)/10,laps=Math.floor(dist),st=laps%8;return{num:String(num),team,driver:dn[num]||'',cls:c,laps,prog:dist,last:p+((laps*7+i)%5)/2-1,avg3:p+((laps*3+i)%4)/3-.5,best:p-3.2,pits:Math.floor(laps/8),prevStint:8+((i*5)%3)-1,stint:st,onPit:st===0&&dist%1<.08}});
-  rows.sort((a,b)=>b.prog-a.prog);rows.forEach((r,i)=>{r.pos=i+1;r.gap=i?(rows[0].prog-r.prog)*lap:null;r.int=i?(rows[i-1].prog-r.prog)*lap:null});
-  const mk=(num,crew,fuel,ta,inc)=>{const r=rows.find(x=>x.num==num);return{ts:t0-1.2,src:'rigi',num,crew,cls:r.cls,pos:r.pos,cpos:rows.filter(x=>x.cls===r.cls).indexOf(r)+1,laps:r.laps,last:r.last,avg5:r.last+.4,best:r.best,fuel,fpl:11.8,tyres:ta,stint:r.stint,pits:r.pits,onPit:r.onPit,inc,fr:0,gapA:4.6,gapB:-11.3}};
-  const swapsD={24:[{lap:0,name:'Teemu Korhonen'},{lap:22,name:'Ari Lindqvist'},{lap:45,name:'Sami Peltonen'},{lap:61,name:'Jukka Vainio'}],
-             25:[{lap:0,name:'Henry Salmén'},{lap:28,name:'Mikko Ranta'},{lap:40,name:'Oskari Heino'}],
-             224:[{lap:0,name:'Hannu Etupaltta'},{lap:16,name:'Pertti Kallio'},{lap:32,name:'Raimo Saarinen'},{lap:48,name:'Kari Nyman'},{lap:56,name:'Esa Huttunen'}]};
-  const base={LF:2.9,RF:2.5,LR:2.7,RR:2.3}, skill={'Ari Lindqvist':1.12,'Pertti Kallio':1.15,'Mikko Ranta':.92,'Sami Peltonen':1.05,'Kari Nyman':.9};
-  const pitsD={};
-  for(const num of [24,25,224]){
-    const r=rows.find(x=>x.num==num),out={};let w={LF:100,RF:100,LR:100,RR:100},start=0,k=0;
-    for(let lap=8;lap<=r.laps-1;lap+=8,k++){
-      const T=32-10*(lap/r.laps)+((lap*7)%3)/2,d=[...swapsD[num]].reverse().find(s=>s.lap<lap)?.name;
-      const f=(skill[d]||1)*(1+0.035*(T-26));
-      Object.keys(w).forEach(c=>w[c]=+(w[c]-base[c]*f*(lap-start)).toFixed(1));
-      const changed=k%2===1?['LF','RF','LR','RR']:[];
-      out['l'+lap]={lap,stintStart:start,stintLaps:lap-start,fuelAdded:Math.min(100,8*11.8+((lap+[24,25,224].indexOf(num))%3)),wear:{...w},age:null,changed,track:+T.toFixed(1),air:19,avgLap:r.last,tod:14*3600+lap*r.last+Math.floor(lap/8)*75};
-      if(changed.length)w={LF:100,RF:100,LR:100,RR:100};start=lap;
-    }
-    pitsD[num]=out;
-  }
-  const lapsD={};
-  for(const num of [24,25,224]){const r=rows.find(x=>x.num==num),o={};for(let n=1;n<r.laps;n++){const d=[...swapsD[num]].reverse().find(s=>s.lap<n)?.name,sk=(skill[d]||1);const tod=14*3600+n*r.last+Math.floor(n/8)*75,tt=+(32-10*(n/r.laps)+((n*7)%3)/3).toFixed(1);o['l'+n]={t:+(r.best+2+(sk-1)*18+((n*13)%9)/3+(tt-26)*0.06).toFixed(3),ok:n%8!==0&&n%8!==1,fuel:+(11.8*(sk>1?1.03:sk<1?0.97:1)).toFixed(2),tod,tt}}lapsD[num]=o}
-  const tempsD={};for(let m=0;m<=el/60;m+=10)tempsD['m'+m]={tod:14*3600+m*60,track:+(32-10*(m*60/el)).toFixed(1),air:20};
-  const stopsD={};rows.forEach((r,i)=>{const o={};for(let l=8;l<r.laps;l+=8){const tyr=(l/8)%2===0?4:((l+i)%3===0?2:0),fuel=Math.min(100,8*11.8+((l+i)%3)),st=2+fuel/2.1+tyr*5.6+((l*7+i)%3)/3;o['l'+l]={lap:l,stall:+st.toFixed(1),pitroad:+(st+21).toFixed(1),loss:+(29+((l*3+i)%7)/3).toFixed(1)}}stopsD[r.num]=o});
-  return{
-    laps:lapsD,pits:pitsD,temps:tempsD,stops:stopsD,
-    config:{plan:{cars:{24:{spotters:['Liisa Mäkinen','Joonas Lehto'],quali:'Teemu Korhonen'},25:{spotters:['Antti Koski'],quali:'Henry Salmén'},224:{spotters:['Marja Etupaltta','Kari Nyman']}}},forecast:[['14:00',33],['18:00',30],['21:00',25],['01:00',19],['05:00',17],['09:00',24],['13:00',31]],cars:{24:{crew:'HAVU #24',cls:'Pro',drivers:['Teemu Korhonen','Ari Lindqvist','Sami Peltonen','Jukka Vainio'],tank:100},25:{crew:'HAVU #25',cls:'Pro',drivers:['Henry Salmén','Mikko Ranta','Oskari Heino'],tank:100},224:{crew:'NAAVA',cls:'Rataketut',drivers:['Hannu Etupaltta','Pertti Kallio','Raimo Saarinen','Kari Nyman','Esa Huttunen'],tank:100}}},
-    cars:{24:{...mk(24,'HAVU #24',41.2,{LF:5,RF:5,LR:13,RR:13},6),wearPit:{age:{LF:16,RF:16,LR:8,RR:8},w:{LF:78.4,RF:83.1,LR:89.6,RR:91.2}}},25:{...mk(25,'HAVU #25',14.9,{LF:6,RF:6,LR:6,RR:6},11),wearPit:{age:{LF:24,RF:24,LR:24,RR:24},w:{LF:58.2,RF:66.0,LR:71.5,RR:74.9}}},224:{...mk(224,'NAAVA',76.0,{LF:2,RF:2,LR:2,RR:2},3),wearPit:{age:{LF:8,RF:8,LR:8,RR:8},w:{LF:88.9,RF:91.0,LR:92.4,RR:93.8}}}},
-    field:{ts:t0-2,rows},
-    session:{ts:t0-1,remain:24*3600-el,tod:14*3600+el,air:21.4,track:27.8,sky:'Partly Cloudy',tid:252,track_name:'Nürburgring Combined (demo)'},
-    drivers:{24:{swaps:swapsD[24]},25:{swaps:swapsD[25]},224:{swaps:swapsD[224]}}
-  };
-}
 
 /* ---------- kuskilaskenta ---------- */
 function rotation(num){
@@ -555,7 +517,7 @@ const PAL=['#ff6b6b','#ff8fd8','#b48cff','#6fb8ff','#4fd1c5','#7be27b','#ffd166'
 function colorMap(){const m={};let i=0;const add=n=>{if(n&&!(n in m))m[n]=PAL[i++%PAL.length]};
   Object.entries(S.config?.cars||{}).forEach(([num,c])=>{(c.drivers||[]).forEach(add);(S.config?.plan?.cars?.[num]?.spotters||[]).forEach(add)});return m}
 function carP(num){ // auton arvot: mitattu > Bridgen arvio iRacingista > asetus > yleinen oletus
-  const c=S.cars[num]||{},cfg=S.config?.cars?.[num]||{},tank=c.tank||cfg.tank||100,fpl=c.fpl||c.fplEst||12,lt=c.avg3||c.avg5||c.estLap||(c.best?c.best*1.02:500);
+  const c=S.cars[num]||{},cfg=S.config?.cars?.[num]||{},tank=c.tank||cfg.tank||100,fpl=c.fpl||cfg.fpl||c.fplEst||12,lt=c.avg3||c.avg5||cfg.lap||c.estLap||(c.best?c.best*1.02:500);
   return{tank,fpl,lt,sl:Math.max(1,Math.floor(tank/fpl)),est:!(c.fpl&&(c.avg3||c.avg5))};
 }
 function timing(num){const c=S.cars[num]||{},ss=S.session||{},now=Date.now()/1000,cfg=S.config.cars[num];
@@ -581,9 +543,10 @@ function buildPlan(num){
   const canDo=(d,l)=>(!isFinite(r.lc)||((d===cur?cons:0)+l<=r.lc))&&(!isFinite(r.lt)||((tot[d]||0)+l<=r.lt));
   while(lap<endLap&&rows.length<60){
     const fuelLeft=first&&c.fuel!=null?Math.floor(c.fuel/fpl):sl;
-    let laps=Math.max(1,Math.min(first?fuelLeft:sl,endLap-lap)),d=cur;
+    const pl=+(q.stints?.[n-1])||0;   // Sorsa Plannerista siirretty stintin pituus
+    let laps=Math.max(1,Math.min(first?Math.min(fuelLeft,pl||Infinity):(pl||sl),endLap-lap)),d=cur;
     if(!first&&(block>=per||!canDo(cur,laps))){let i=order.indexOf(cur),tries=0;do{i=(i+1)%Math.max(1,order.length);d=order[i];tries++}while(order.length&&!canDo(d,laps)&&tries<=order.length);if(d!==cur){cons=0;block=0}}
-    const o=ov[n]||{};if(!first&&o.d&&o.d!==d){if(o.d!==cur){cons=0;block=0}d=o.d}
+    const o=ov[n]||{},pd=q.drivers?.[n-1];if(!first&&!o.d&&pd&&pd!==d){if(pd!==cur){cons=0;block=0}d=pd}if(!first&&o.d&&o.d!==d){if(o.d!==cur){cons=0;block=0}d=o.d}
     const warn=!canDo(d,laps)?(isFinite(r.lc)&&(d===cur?cons:0)+laps>r.lc?'peräkkäinen raja':'kokonaisraja'):'';
     const st=first?(lastEnd??t-(c.stint||0)*lt):t,en=t+laps*lt;
     const Tc=fcTemp(t+laps*lt/2)??25;
@@ -606,6 +569,7 @@ function renderPlan(){
   const head=nums.map(num=>{const cfg=S.config.cars[num],q=S.config?.plan?.cars?.[num]||{},{tot,r,sl,lt}=plans[num],dur=sl*lt;
     return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(effCls(num))}</span></h3>
     <div class="mute" style="font-size:13px">Stintin pituus ${Math.round(dur/60)} min (${sl} krs)${q.quali?` · Quali ${chip(q.quali)}`:''}</div>
+    ${q.stints?.length?`<div class="mute" style="font-size:13px;margin-top:2px">${esc(q.src||'Sorsa Planner')}: stintit ${q.stints.join(' + ')} krs + loput <button class="ghost" data-unplan="${esc(num)}" style="min-height:28px;padding:2px 8px;font-size:12px">Poista</button></div>`:''}
     <div style="margin-top:4px">${(cfg.drivers||[]).map(d=>`<span style="white-space:nowrap;display:inline-block">${chip(d,isFinite(r.lt)&&(tot[d]||0)>r.lt?'bad':'')}<span class="mute" style="font-size:12px;margin-right:8px">${tot[d]||0}${isFinite(r.lt)?'/'+r.lt:''} krs</span></span>`).join('')}</div>
     ${(q.spotters||[]).length?`<div style="margin-top:2px"><span class="mute" style="font-size:12px">Spot: </span>${q.spotters.map(x=>chip(x)).join('')}</div>`:''}</div>`}).join('');
   const maxN=Math.max(0,...nums.map(n=>plans[n].rows.length?plans[n].rows[plans[n].rows.length-1].n:0));
@@ -659,7 +623,7 @@ function rivals(num){
   const cl=rows.filter(r=>r.cls===me.cls),k=cl.indexOf(me),c=S.cars[num]||{},my=c.fuel!=null&&c.fpl?Math.floor(c.fuel/c.fpl):null;
   const one=(r,lbl)=>{if(!r)return'';const pi=r.onPit?0:r.prevStint>0?Math.max(0,r.prevStint-(r.stint||0)):null;
     const hint='';
-    return`<div>${lbl} <b>#${esc(r.num)}</b> ${esc(r.team)}: ${r.onPit?'<span class="pit">PIT</span>':pi!=null?`pittaa ~${pi} krs`:'pitti ei arvioitavissa'}${hint}</div>`};
+    return`<div>${lbl} <b>#${esc(r.num)}</b> ${esc(r.team)}: ${r.onPit?'<span class="pit">PIT</span>':pi!=null?(pi>0?`pittaa ~${pi} krs`:'pittaa pian'):'pitti ei arvioitavissa'}${hint}</div>`};
   return one(cl[k-1],'Edellä')+one(cl[k+1],'Takana');
 }
 
@@ -898,6 +862,8 @@ $('repBtn').onclick=()=>{renderReport();$('repDlg').showModal()};$('repClose').o
 $('repCsvL').onclick=()=>{const out=[['auto','kierros','aika_s','kuski','bensa_l','rata_c','pittikierros']];Object.keys(S.config?.cars||{}).forEach(num=>report(num).rows.forEach(r=>out.push([num,r.n,r.t,r.drv,r.fuel,r.tt,r.pit?1:0])));download(repName('kierrokset'),csv(out))};
 $('repCsvP').onclick=()=>{const out=[['auto','kierros','pitlane_s','paikallaan_s','menetys_s','renkaat','bensaa_l','stintin_krs','stintin_mediaani_s']];Object.keys(S.config?.cars||{}).forEach(num=>{const r=report(num);r.stops.forEach(s=>{const p=r.pits.find(x=>x.lap===s.lap)||{};out.push([num,s.lap,s.pitroad,s.stall,s.loss,(p.changed||[]).join(' '),p.fuelAdded,p.stintLaps,p.avgLap])})});download(repName('pitit'),csv(out))};
 
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-unplan]');if(!b)return;const num=b.dataset.unplan,P=S.config?.plan||{},q={...(P.cars?.[num]||{})};delete q.stints;delete q.drivers;delete q.src;
+  await savePlan({...P,cars:{...(P.cars||{}),[num]:q}})});
 let msgCar=null;
 const MSGQ=['BOX THIS LAP','BOX NEXT LAP','PUSH','HOLD','SÄÄSTÄ BENSAA','KUSKINVAIHTO','KEEP IT CLEAN','STAY OUT'];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-msg]');if(b){msgCar=b.dataset.msg;$('msgTitle').textContent=`Viesti kuskille #${msgCar}`;$('msgTxt').value='';
@@ -1011,9 +977,10 @@ if(KEY){
   /* yksi striimi koko Pitwallin datalle; osuusajat ovat erillään (s), joten ne eivät kuormita Pitwallia */
   Sorsa.stream('',(st,ev)=>{S=st;norm();upd(ev.path);if(ev.path==='/'&&!S.config)setLive(false,'Kisaa ei löytynyt tällä avaimella')},setLive);
 }else if(location.hash==='#demo'){
-  demoOn=true;$('demoBar').hidden=false;S=demo();norm();setLive(true,'Esimerkkidata');
-  Sorsa.template('rt24h').then(t=>{S.config.rules=t.rules;render()}).catch(()=>{});render();
-  setInterval(()=>{const d=demo();S.cars=Object.fromEntries(Object.entries(d.cars).map(([k,v])=>[k,{...v,ts:Date.now()/1000-1}]));S.field=d.field;render()},5000);
+  demoOn=true;$('demoBar').hidden=false;norm();setLive(true,'Demo');
+  Sorsa.demoState().then(st=>{S=st;norm();render()}).catch(()=>setLive(false,'Demon lataus epäonnistui'));
+  // pidetään demo "tuoreena": aikaleimat siirtyvät nykyhetkeen
+  setInterval(()=>{const now=Date.now()/1000;Object.values(S.cars||{}).forEach(c=>{if(c)c.ts=now-2});Object.values(S.bridges||{}).forEach(b=>{if(b)b.ts=now-3})},5000);
 }else{
   norm();render();
   if(/k=/.test(location.hash)){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkki on vanhaa muotoa tai virheellinen. Avaa kisa uudella linkillä tai luo uusi kisa.'}

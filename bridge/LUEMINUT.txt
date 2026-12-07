@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.3 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.4 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -107,3 +107,12 @@ v3.3: Bridge käynnistää Sorsa Overlayn, jos SorsaOverlay.exe on samassa kansi
 Plannerin IBT-opetus toimii myös Bridgen kautta (localhost:8765).
 Uudet verkkosivut: Standings (TV-näyttö), Kuskinäkymä (oma näyttö tai tabletti, Pitwallin
 viestit kuskille) ja Pitwallin kisaraportti CSV-vienteineen.
+
+v3.4: TESTAUS ILMAN IRACINGIA. Luo Pitwallissa testikisa (Luo uusi kisa) ja kopioi sen linkki.
+Raahaa sitten Bridgen loki (lokit-kansion iracing_….jsonl) SorsaBridge.exen päälle ja liitä
+testikisan linkki. Bridge toistaa kisan 10x nopeudella ja lähettää datan kuin oikealta rigiltä:
+Pitwall, Standings, Coach, kuskinäkymä ja Planner näyttävät kisan. Lokissa on koko kenttä.
+IBT-tiedoston voi myös raahata, mutta siinä on vain oma auto. Toisto lähettää vain erikseen
+annettuun kisaan, ei tallennettuun oikeaan kisaan. Lisävalinnat komentoriviltä:
+  SorsaBridge.exe --replay loki.jsonl --push --speed 20 --alku 68   (aloita 68 min kohdalta)
+Nürburgring Combined (Gesamtstrecke 24h) sai valmiit osuusrajat (12 osuutta) Coachia varten.

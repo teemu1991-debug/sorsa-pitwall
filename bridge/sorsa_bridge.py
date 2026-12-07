@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v3.3): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v3.4): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -32,7 +32,7 @@ if getattr(sys, "frozen", False):          # exe: lokit ja asetukset exen vieree
 else:
     HERE = os.path.dirname(os.path.abspath(__file__))
     BUNDLE = HERE
-DB_URL = "https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app"
+DB_URL = os.environ.get("SORSA_DB", "https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app")   # SORSA_DB vain testaukseen
 CONFIG_FILE = os.path.join(HERE, "sorsa_bridge_asetukset.json")
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 CAUTION = 0x4000 | 0x8000
@@ -92,15 +92,18 @@ class ReplaySource:
     """Toistaa .ibt-tiedostoa kuin live-dataa (testausta varten)."""
     name = "replay"
 
-    def __init__(self, path, speed):
+    def __init__(self, path, speed, loop=True, start_s=0):
         import yaml
         self.ibt = irsdk.IBT()
         self.ibt.open(path)
         self.n = self.ibt._disk_header.session_record_count
         self.rate = self.ibt._header.tick_rate or 60
         self.speed = speed
+        self.loop = loop                        # lähettäessä ei aloiteta alusta, ettei kisan data mene sekaisin
+        self.start = int(max(0, start_s) * self.rate)
         self.t0 = time.time()
         self.i = 0
+        self.done = False
         self.names = set(self.ibt.var_headers_names)
         with open(path, "rb") as f:
             mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
@@ -112,9 +115,13 @@ class ReplaySource:
         return True
 
     def freeze(self):
-        self.i = min(self.n - 1, int((time.time() - self.t0) * self.rate * self.speed))
+        self.i = min(self.n - 1, self.start + int((time.time() - self.t0) * self.rate * self.speed))
         if self.i >= self.n - 1:
-            self.t0 = time.time()  # aloita alusta
+            if self.loop:
+                self.t0, self.start = time.time(), 0  # aloita alusta
+            elif not self.done:
+                self.done = True
+                print(" Toisto päättyi. Data jää kisaan; sulje ikkuna.", flush=True)
 
     def get(self, k, d=None):
         if k not in self.names:
@@ -124,6 +131,62 @@ class ReplaySource:
             return d if v is None else v
         except Exception:
             return d
+
+    def info(self):
+        return self._info
+
+
+class LogSource:
+    """Toistaa Bridgen omaa lokia (lokit/*.jsonl). Lokissa on koko kenttä 1 kerta sekunnissa, joten
+    Pitwall, Standings, Coach ja kuskinäkymä saavat saman datan kuin kisassa. IBT:ssä on vain oma auto."""
+    name = "replay"
+
+    def __init__(self, path, speed, loop=True, start_s=0):
+        import glob
+        self.f = open(path, encoding="utf-8")
+        base = path[:-len(".jsonl")]
+        ss = sorted(glob.glob(glob.escape(base) + "_session_*.json"))
+        self._info = json.load(open(ss[-1], encoding="utf-8")) if ss else {}
+        self.speed, self.loop, self.path = speed, loop, path
+        self.row, self.nxt, self.done = {}, None, False
+        self.skip = max(0, start_s)
+        self._start()
+
+    def _start(self):
+        self.f.seek(0)
+        self.nxt = self._read()
+        first = self.nxt.get("_t", 0) if self.nxt else 0
+        while self.nxt and self.nxt.get("_t", 0) - first < self.skip:
+            self.nxt = self._read()
+        self.t_row0 = self.nxt.get("_t", 0) if self.nxt else 0
+        self.t0 = time.time()
+
+    def _read(self):
+        for line in self.f:
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+        return None
+
+    def ok(self):
+        return True
+
+    def freeze(self):
+        target = self.t_row0 + (time.time() - self.t0) * self.speed
+        while self.nxt and self.nxt.get("_t", 0) <= target:
+            self.row, self.nxt = self.nxt, self._read()
+        if self.nxt is None:
+            if self.loop:
+                self.skip = 0
+                self._start()
+            elif not self.done:
+                self.done = True
+                print(" Toisto päättyi. Data jää kisaan; sulje ikkuna.", flush=True)
+
+    def get(self, k, d=None):
+        v = self.row.get(k)
+        return d if v is None else v
 
     def info(self):
         return self._info
@@ -514,7 +577,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.3"
+VERSION = "3.4"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -961,7 +1024,11 @@ def load_config():
 # ---------------------------------------------------------------- osuusajat (v2.0)
 # Osuusrajat metreinä radan alusta. Jokainen osuus alkaa suoran huippunopeudesta ja päättyy seuraavan
 # jarrutuksen alkuun. Muille radoille rajat tunnistetaan ajavan auton ensimmäisestä puhtaasta kierroksesta.
-SECTOR_PRESETS = {166: [106, 418, 990, 1892, 2140, 2278, 2576, 2758, 3124]}   # Okayama Full Course
+SECTOR_PRESETS = {
+    166: [106, 418, 990, 1892, 2140, 2278, 2576, 2758, 3124],                                 # Okayama Full Course
+    # Nürburgring Combined, Gesamtstrecke 24h (RT24h): 12 osuutta noin 2 km välein, rajat nopeushuippujen kohdalla (IBT 25.12.2025)
+    252: [1771, 3849, 5413, 7678, 10117, 12003, 14940, 16856, 18506, 20545, 24193],
+}
 
 
 def _median(a):
@@ -1555,15 +1622,30 @@ def start_overlay(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description="Sorsa Bridge")
-    ap.add_argument("--replay", help="toista .ibt-tiedostoa iRacingin sijaan")
+    ap.add_argument("ibt", nargs="?", help="Bridgen loki (.jsonl) tai IBT: raahaa exen päälle, niin se toistetaan ja lähetetään testikisaan")
+    ap.add_argument("--replay", help="toista Bridgen lokia (.jsonl, koko kenttä) tai .ibt-tiedostoa (vain oma auto) iRacingin sijaan")
     ap.add_argument("--speed", type=float, default=10, help="toistonopeus (oletus 10x)")
+    ap.add_argument("--push", action="store_true", help="toistossa: lähetä data kisaan (Pitwall, Standings, Coach…)")
+    ap.add_argument("--kisa", help="toistossa: kisan linkki tai avain (muuten kysytään)")
+    ap.add_argument("--alku", type=float, default=0, help="toistossa: aloita näin monen minuutin kohdalta")
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--log", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
-    if irsdk is None:
+    if args.ibt and not args.replay:
+        if not args.ibt.lower().endswith((".ibt", ".jsonl")):
+            print(f"Tuntematon tiedosto: {args.ibt}. Raahaa exen päälle Bridgen loki (.jsonl lokit-kansiosta) tai .ibt-tiedosto.")
+            sys.exit(1)
+        args.replay, args.push = args.ibt, True
+    log_replay = bool(args.replay and args.replay.lower().endswith(".jsonl"))
+    if irsdk is None and not log_replay:
         print("pyirsdk puuttuu. Asenna:  pip install pyirsdk")
         sys.exit(1)
-    src = ReplaySource(args.replay, args.speed) if args.replay else LiveSource()
+    if log_replay:
+        src = LogSource(args.replay, args.speed, loop=not args.push, start_s=args.alku * 60)
+    elif args.replay:
+        src = ReplaySource(args.replay, args.speed, loop=not args.push, start_s=args.alku * 60)
+    else:
+        src = LiveSource()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError as e:
@@ -1575,7 +1657,13 @@ def main():
     if not args.replay and cfg.get("lahetys", True):
         cfg = choose_event(cfg)
     pusher = None
-    if cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
+    if args.replay and args.push:
+        # toisto lähettää vain erikseen annettuun kisaan, ei tallennettuun oikeaan kisaan
+        print(" TOISTO: data lähetetään kisaan kuin oikealta rigiltä. Käytä testikisaa (Pitwall > Luo uusi kisa).")
+        key = key_from(args.kisa or "") or ask_key()
+        cfg = {**cfg, "key": key}
+        pusher = Pusher(key, cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2)) if key else None
+    elif cfg.get("key") and cfg.get("lahetys", True) and not args.replay:
         pusher = Pusher(cfg["key"], cfg.get("kentta_vali_s", 10), cfg.get("kartta_vali_s", 2))
     threading.Thread(target=reader, args=(src, args.log, pusher), daemon=True).start()
     if not args.replay:
