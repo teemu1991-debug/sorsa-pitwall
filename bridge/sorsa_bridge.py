@@ -1,4 +1,4 @@
-"""Sorsa Bridge (v1.7): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
+"""Sorsa Bridge (v1.8): iRacing-silta Bensalaskurille ja Sorsa Pitwallille.
 
 Lukee iRacingin live-datan ja avaa Bensalaskurin osoitteeseen http://localhost:8765,
 jossa laskuri saa live-arvot automaattisesti.
@@ -398,7 +398,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "1.7"
+VERSION = "1.8"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -754,6 +754,8 @@ class Pusher:
         self.base = f"{DB_URL}/t/{key}"
         self.q, self.lock, self.last = {}, threading.Lock(), {}
         self.ok, self.fail = 0, 0
+        self.stall, self.stint = False, None     # oman auton pittihistoria
+        self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
         threading.Thread(target=self.loop, daemon=True).start()
 
     def due(self, name, every):
@@ -786,6 +788,37 @@ class Pusher:
                         log(f"Pitwall-lähetys epäonnistui ({e}). Data tallentuu silti lokiin.")
             time.sleep(0.5)
 
+    def pit_history(self, src, tr, drivers, me, now):
+        """Kirjaa jokaisesta omasta pitistä kuluman, renkaat, bensan ja stintin olosuhteet."""
+        lc = src.get("LapCompleted", 0) or 0
+        stall = bool(src.get("PlayerCarInPitStall", False))
+        fuel = src.get("FuelLevel")
+        if self.stint is None:
+            self.stint = {"start": lc, "tt": [], "air": [], "fuel_in": None, "cs": None, "nread": len(tr.corner_readings)}
+        s = self.stint
+        if not stall and self.due("stintsample", 10):
+            s["tt"].append(src.get("TrackTempCrew") or 0)
+            s["air"].append(src.get("AirTemp") or 0)
+        if stall and not self.stall:
+            s["fuel_in"], s["cs"] = fuel, dict(tr.corner_start)
+        if self.stall and not stall:
+            num = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
+            rd = tr.corner_readings[-1] if len(tr.corner_readings) > s["nread"] else None
+            laps = [l["t"] for l in tr.laps if l["valid"] and s["start"] < l["n"] <= lc]
+            changed = [c for c in CORNERS if s["cs"] and tr.corner_start[c] != s["cs"].get(c)]
+            entry = {"ts": now, "lap": lc, "stintStart": s["start"], "stintLaps": lc - s["start"],
+                     "wear": rd["w"] if rd else None, "age": rd["age"] if rd else None, "changed": changed,
+                     "fuelAdded": round(fuel - s["fuel_in"], 2) if isinstance(fuel, (int, float)) and isinstance(s["fuel_in"], (int, float)) else None,
+                     "avgLap": round(sorted(laps)[len(laps) // 2], 3) if laps else None,
+                     "track": round(sum(s["tt"]) / len(s["tt"]), 1) if s["tt"] else src.get("TrackTempCrew"),
+                     "air": round(sum(s["air"]) / len(s["air"]), 1) if s["air"] else src.get("AirTemp"),
+                     "tod": src.get("SessionTimeOfDay")}
+            if num and entry["stintLaps"] > 0:
+                self.put(f"pits/{num}/l{lc}", entry)
+                log(f"Pitti kirjattu Pitwalliin: kierros {lc}, renkaat {', '.join(changed) or 'ei vaihdettu'}.")
+            self.stint = {"start": lc, "tt": [], "air": [], "fuel_in": None, "cs": None, "nread": len(tr.corner_readings)}
+        self.stall = stall
+
     def step(self, src, info, tr, field, sn):
         if not field.__dict__.get("sn") == sn:
             return
@@ -816,6 +849,11 @@ class Pusher:
             r["pos"] = k + 1
         if rows and self.due("field", 5):
             self.put("field", {"ts": now, "rows": rows})
+        if rows and self.due("pos", 1):      # ratakartta
+            self.put("pos", {"ts": now, "cars": [[r["num"], round(r["prog"] % 1, 4), 1 if r["onPit"] else 0] for r in rows]})
+        st_ = src.get("SessionTime") or 0
+        if self.due("temps", 60):           # lämpötilahistoria minuutin välein
+            self.put(f"temps/m{int(st_ // 60)}", {"tod": src.get("SessionTimeOfDay"), "track": src.get("TrackTempCrew"), "air": src.get("AirTemp"), "ts": now})
         if self.due("session", 10):
             remain = src.get("SessionTimeRemain")
             self.put("session", {"ts": now, "remain": remain if isinstance(remain, (int, float)) and 0 <= remain < 604000 else None,
@@ -824,7 +862,16 @@ class Pusher:
                                  "wet": src.get("TrackWetness"), "track_name": wk.get("TrackDisplayName")})
         # oma auto vain ajavalta koneelta (katsoja ei näe bensaa)
         me = drv.get("DriverCarIdx")
-        if src.get("IsSpectator", False) or me is None or not self.due("car", 2):
+        if src.get("IsSpectator", False) or me is None:
+            return
+        self.pit_history(src, tr, drivers, me, now)
+        if tr.laps and tr.laps[-1]["n"] != self.sent_lap:
+            l = tr.laps[-1]
+            num = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
+            if num:
+                self.put(f"laps/{num}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"]})
+            self.sent_lap = l["n"]
+        if not self.due("car", 2):
             return
         r = next((x for x in rows if x["idx"] == me), None)
         if r is None:
@@ -840,7 +887,7 @@ class Pusher:
         fl = src.get("FuelLevel")
         self.put(f"cars/{r['num']}", {"ts": now, "src": "rigi", "num": r["num"], "team": r["team"], "cls": r["cls"],
                                       "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
-                                      "avg5": avg_lap, "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
+                                      "avg5": avg_lap, "avg3": r["avg3"], "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
                                       "fpl": avg_fuel, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
                                       "wearPit": tr.corner_readings[-1] if tr.corner_readings else None,
                                       "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],
