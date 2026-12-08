@@ -331,6 +331,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <h2>Kisaraportti</h2>
   <p class="mute" style="margin:0 0 10px;font-size:14px">Tiimin autot. Keskiarvot ovat mediaaneja kaikista kierroksista paitsi pittien sisään- ja ulostulokierroksista.</p>
   <div id="repBody"></div>
+  <div id="repSaved"></div>
   <div class="dlgb"><button class="ghost" id="repCsvL">Lataa kierrokset (CSV)</button><button class="ghost" id="repCsvP">Lataa pitit (CSV)</button><button class="swap" id="repClose">Sulje</button></div>
 </dialog>
 <style>#repBody table{width:100%;border-collapse:collapse;margin:6px 0 16px;font-size:14px}#repBody th,#repBody td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#repBody th{color:var(--mute);font-weight:500}#repBody .l{text-align:left}#repBody h3{margin:14px 0 2px;font-size:20px}</style>
@@ -937,9 +938,9 @@ function report(num){
   const ends=[...pits.map(p=>p.lap),Infinity];let start=0;const stints=ends.map(e=>{const rs=rows.filter(r=>r.n>start&&r.n<=e),s={from:start+1,to:Math.min(e,laps[laps.length-1]||0),rs};start=e;return s}).filter(s=>s.rs.length);
   return{rows,drv,stints,stops,pits};
 }
-function renderReport(){
+function reportHTML(){
   const own=Object.keys(S.config?.cars||{}),med=a=>a.length?Sorsa.med(a):null,mn=a=>a.length?Math.min(...a):null;
-  $('repBody').innerHTML=own.map(num=>{const r=report(num),c=S.cars?.[num]||{},fr=(S.field?.rows||[]).find(x=>String(x.num)===num),okT=r.rows.filter(x=>!x.pit&&x.t>0).map(x=>x.t);
+  return own.map(num=>{const r=report(num),c=S.cars?.[num]||{},fr=(S.field?.rows||[]).find(x=>String(x.num)===num),okT=r.rows.filter(x=>!x.pit&&x.t>0).map(x=>x.t);
     if(!r.rows.length)return`<h3>#${esc(num)}</h3><p class="mute">Ei kierrosdataa.</p>`;
     return`<h3>#${esc(num)} ${esc(fr?.team||c.team||'')}</h3><div class="mute" style="font-size:14px">${r.rows.length} krs · ${r.pits.length||r.stops.length} pittiä · mediaani ${Sorsa.lap(med(okT))} · paras ${Sorsa.lap(mn(okT))}${fr?` · sijoitus P${fr.pos}`:''}</div>
     <table><tr><th class="l">Kuski</th><th>Krs</th><th>Mediaani</th><th>Paras</th><th>Bensa l/krs</th></tr>${Object.entries(r.drv).map(([d,v])=>`<tr><td class="l">${esc(d||'–')}</td><td>${v.laps}</td><td>${Sorsa.lap(med(v.t))}</td><td>${Sorsa.lap(v.t.length?Math.min(...v.t):null)}</td><td>${v.f.length?Sorsa.dec(med(v.f),3):'–'}</td></tr>`).join('')}</table>
@@ -947,9 +948,24 @@ function renderReport(){
       return`<tr><td class="l">${i+1}</td><td class="l">${esc(ds.join(', ')||'–')}</td><td>${s.from}–${s.to}</td><td>${s.rs.length}</td><td>${Sorsa.lap(med(t))}</td><td>${Sorsa.lap(t.length?Math.min(...t):null)}</td><td>${f.length?Sorsa.dec(med(f),3):'–'}</td></tr>`}).join('')}</table>
     ${r.stops.length?`<table><tr><th>Pitti krs</th><th>Pit lane s</th><th>Paikallaan s</th><th>Menetys s</th><th class="l">Renkaat</th><th>Bensaa l</th></tr>${r.stops.map(s=>{const p=r.pits.find(x=>x.lap===s.lap)||{};return`<tr><td>${s.lap}</td><td>${s.pitroad!=null?Sorsa.dec(s.pitroad,1):'–'}</td><td>${s.stall!=null?Sorsa.dec(s.stall,1):'–'}</td><td>${s.loss!=null?Sorsa.dec(s.loss,1):'–'}</td><td class="l">${esc((p.changed||[]).join(' ')||'–')}</td><td>${p.fuelAdded!=null?Sorsa.dec(p.fuelAdded,1):'–'}</td></tr>`}).join('')}</table>`:''}`}).join('')||'<p class="mute">Tiimin autot valitaan Asetuksista.</p>';
 }
+function renderReport(){$('repBody').innerHTML=reportHTML();savedReports()
+}
 function csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>v==null?'':typeof v==='number'?String(v).replace('.',','):/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v)).join(';')).join('\r\n')}
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 const repName=k=>`${Sorsa.slugify(S.config?.name||'kisa')}-${k}-${new Date().toISOString().slice(0,10)}.csv`;
+/* Automaattinen raportti: kun kisa päättyy (iRacingin ruutulippu tai aika loppu), raportti tallentuu kisan tietoihin kerran (reports/...). */
+let repEndAt=null,repDone=false;
+function autoReport(){if(demoOn||!KEY||repDone||!isRace())return;const ss=S.session||{},now=Date.now()/1000,rem=ss.remain!=null?ss.remain-(now-(ss.ts||now)):null;
+  const ended=(+ss.flags&1)||(rem!=null&&rem<=0&&ss.len>0);if(!ended){repEndAt=null;return}
+  if(!repEndAt){repEndAt=now;return}if(now-repEndAt<300)return;   // odotetaan 5 min, että autot ajavat viimeisen kierroksen
+  repDone=true;const id=new Date((ss.ts||now)*1000).toISOString().slice(0,10)+'-s'+(ss.sn??0);
+  Sorsa.get('reports/'+id).then(x=>{if(x)return;return Sorsa.put('reports/'+id,{ts:now,name:S.config?.name||'Kisa',track:ss.track_name||'',html:reportHTML()}).then(()=>{try{if(window.Notification&&Notification.permission==='granted')new Notification('Sorsa Pitwall',{body:'Kisa päättyi: raportti tallennettu (Kisa → Kisaraportti).'})}catch(e){}})}).catch(()=>{repDone=false})}
+setInterval(autoReport,15000);
+/* Tallennettu raportti tulee tietokannasta: vain taulukot ja teksti, ei skriptejä eikä attribuutteja (paitsi class). */
+function cleanHTML(h){const d=new DOMParser().parseFromString(String(h),'text/html');d.body.querySelectorAll('*').forEach(e=>{if(!e.isConnected)return;if(!/^(H3|DIV|P|SPAN|B|TABLE|TBODY|THEAD|TR|TD|TH)$/.test(e.tagName)){e.replaceWith(document.createTextNode(e.textContent));return}[...e.attributes].forEach(x=>{if(x.name!=='class')e.removeAttribute(x.name)})});return d.body.innerHTML}
+function savedReports(){if(!KEY){$('repSaved').innerHTML='';return}Sorsa.get('reports').then(R=>{const ks=Object.keys(R||{}).sort().reverse();
+  $('repSaved').innerHTML=ks.length?'<h3 style="margin:14px 0 4px">Tallennetut raportit</h3>'+ks.map(k=>`<button class="ghost" data-rep="${esc(k)}" style="margin:0 6px 6px 0">${esc(R[k].name||'')} ${esc(k)}</button>`).join(''):'';
+  $('repSaved').querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{$('repBody').innerHTML=`<p class="mute">Tallennettu raportti ${esc(b.dataset.rep)} (${esc(R[b.dataset.rep].track||'')}).</p>`+cleanHTML(R[b.dataset.rep].html||'')})}).catch(()=>{})}
 $('repBtn').onclick=()=>{renderReport();$('repDlg').showModal()};$('repClose').onclick=()=>$('repDlg').close();
 $('repCsvL').onclick=()=>{const out=[['auto','kierros','aika_s','kuski','bensa_l','rata_c','pittikierros']];Object.keys(S.config?.cars||{}).forEach(num=>report(num).rows.forEach(r=>out.push([num,r.n,r.t,r.drv,r.fuel,r.tt,r.pit?1:0])));download(repName('kierrokset'),csv(out))};
 $('repCsvP').onclick=()=>{const out=[['auto','kierros','pitlane_s','paikallaan_s','menetys_s','renkaat','bensaa_l','stintin_krs','stintin_mediaani_s']];Object.keys(S.config?.cars||{}).forEach(num=>{const r=report(num);r.stops.forEach(s=>{const p=r.pits.find(x=>x.lap===s.lap)||{};out.push([num,s.lap,s.pitroad,s.stall,s.loss,(p.changed||[]).join(' '),p.fuelAdded,p.stintLaps,p.avgLap])})});download(repName('pitit'),csv(out))};
