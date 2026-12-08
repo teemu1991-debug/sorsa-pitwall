@@ -128,7 +128,7 @@
     delete st._demo;
     return st;
   }
-  const BRIDGE_VERSION = '3.6';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.7';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -213,10 +213,12 @@
   function rivalPit(st, r) {
     if (!r) return null;
     if (r.onPit) return { now: true };
-    let ls = stints(st, r.num).laps; if (!ls.length && r.prevStint > 0) ls = [r.prevStint];
+    let ls = stints(st, r.num).laps, same = false; if (!ls.length && r.prevStint > 0) ls = [r.prevStint];
+    /* ennen ensimmäistä pittiä: saman automallin muiden autojen stintit (eri autoilla eri tankki ja kulutus) */
+    if (!ls.length && r.car) { (((st.field && st.field.rows) || []).filter(x => x && x.car === r.car && String(x.num) !== String(r.num))).forEach(x => { const l = stints(st, x.num).laps; if (l.length) ls.push(...l); else if (x.prevStint > 0) ls.push(x.prevStint) }); same = ls.length > 0 }
     if (!ls.length) return null;
     const done = r.stint || 0, m = med(ls), f = v => Math.max(0, Math.round(v - done));
-    return { in: f(m), lo: f(Math.min(...ls)), hi: f(Math.max(...ls)), n: ls.length };
+    return { in: f(m), lo: f(Math.min(...ls)), hi: f(Math.max(...ls)), n: ls.length, same };
   }
   /* Pitin kesto kilpailijalle: sen omien pysähdysten mediaani (pit lane + seisonta). */
   function pitDur(st, num) {

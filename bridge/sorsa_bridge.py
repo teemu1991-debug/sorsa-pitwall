@@ -577,7 +577,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.6"
+VERSION = "3.7"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1471,6 +1471,10 @@ class Pusher:
         comp = src.get("CarIdxTireCompound") or []
         wetidx = {t.get("TireIndex") for t in (drv.get("DriverTires") or []) if "wet" in str(t.get("TireCompoundType", "")).lower()}
         now = round(time.time(), 1)
+        # incidentit kaikille autoille (iRacingin tulostaulukko), pit lanen kesto ajantasaisena
+        ses_l = (info.get("SessionInfo") or {}).get("Sessions") or []
+        resp = {r.get("CarIdx"): r for r in (((ses_l[sn] if isinstance(sn, int) and 0 <= sn < len(ses_l) else {}) or {}).get("ResultsPositions") or []) if isinstance(r, dict)}
+        stime = src.get("SessionTime")
         rows = []
         for d in drivers:
             i = d.get("CarIdx")
@@ -1479,6 +1483,9 @@ class Pusher:
             ll, cl = field.lastlaps.get(i, []), field.clean.get(i, [])
             rows.append({"idx": i, "num": str(d.get("CarNumber")), "team": d.get("TeamName") or d.get("UserName"), "driver": d.get("UserName"),
                          "cls": class_of(self.rules, d.get("CarNumber"), d.get("CarClassShortName")), "laps": laps[i],
+                         "car": d.get("CarScreenNameShort") or d.get("CarScreenName"),   # automalli: pittiennuste saman auton stinteistä
+                         "ir": d.get("IRating"), "lic": d.get("LicString"), "inc": (resp.get(i) or {}).get("Incidents"),
+                         "pitT": round(stime - field.pit_t0[i], 1) if field.inpit.get(i) and i in field.pit_t0 and isinstance(stime, (int, float)) else None,
                          "prog": round(laps[i] + (pct[i] if i < len(pct) and pct[i] and pct[i] > 0 else 0), 4),
                          "f2": round(f2[i], 2) if i < len(f2) and f2[i] and f2[i] > 0 else None,
                          "last": ll[-1] if ll else None, "avg3": round(sum(cl[-3:]) / len(cl[-3:]), 3) if len(cl) >= 1 else None,

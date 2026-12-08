@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.6 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.7 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -125,3 +125,8 @@ Firebasen kiintiötä. Kisan pituus tulee iRacingista.
 
 v3.6: Bridge lähettää incidentit ja fast repairit Pitwallin tapahtumalokiin, turva-auton tilan
 (turva-autopäätös) sekä tiedon sadekumeista ja radan pinnan kehityksestä.
+
+v3.7: Bridge lähettää kentän autoista automallin, iRatingin, lisenssin, incidentit ja pit lanen
+keston. Pitwall arvioi kilpailijan ensimmäisen pitin
+saman automallin muiden autojen stinteistä (eri autoilla eri tankki ja kulutus). Päivitä kaikille
+rigeille ennen kisaa.
