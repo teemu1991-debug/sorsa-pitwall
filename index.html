@@ -278,7 +278,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
     <p class="mute" style="font-size:13px;margin:6px 0 0">Täysi pitti = luokan autot vaihtavat renkaat ja tankkaavat täyteen joka pitissä. Väri näkyy ratakartalla.</p>
   </div>
   <div class="cfgsec"><h3>Kuskien ajorajat</h3>
-    <label class="fld">Yksikkö<select id="limUnit"><option value="laps">kierrokset</option><option value="minutes">minuutit</option></select></label>
+    <label class="fld">Yksikkö<select id="limUnit"><option value="laps">kierrokset</option><option value="minutes">minuutit</option><option value="percent">% kisan kierroksista</option></select></label>
     <div id="limRows"></div><button class="ghost" id="addLim">+ Lisää rivi</button>
     <p class="mute" style="font-size:13px;margin:6px 0 0">Rivi valitaan auton kuskimäärän mukaan. Kuskimäärä 0 = oletus muille. Tyhjä raja = ei rajaa.</p>
   </div>
@@ -414,7 +414,7 @@ function rotation(num){
   const laps=car.laps||0, tot={}; (cfg.drivers||[]).forEach(d=>tot[d]=0);
   sw.forEach((s,i)=>{const end=i+1<sw.length?sw[i+1].lap:laps;tot[s.name]=(tot[s.name]||0)+Math.max(0,end-s.lap)});
   const cur=sw.length?sw[sw.length-1]:null, n=(cfg.drivers||[]).length||Object.keys(tot).length;
-  const lim=Sorsa.driverLimits(R(),n,carP(num).lt),lc=lim.lc,lt=lim.lt;
+  const lim=Sorsa.driverLimits(R(),n,carP(num).lt,raceLen()),lc=lim.lc,lt=lim.lt;
   return{cur:cur?.name||'–',cons:cur?Math.max(0,laps-cur.lap):0,tot,lc,lt,n};
 }
 

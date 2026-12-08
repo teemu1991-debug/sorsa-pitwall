@@ -1,0 +1,75 @@
+{
+  "template": "iec-barcelona",
+  "name": "IEC Round 1 @ Barcelona Historic 6 h",
+  "type": "online",
+  "durationH": 6,
+  "raceLen": 21600,
+  "rules": {
+    "classes": {
+      "source": "numbers",
+      "list": [
+        {
+          "name": "Hypercar",
+          "from": 1,
+          "to": 99,
+          "color": "#ff7a59",
+          "fullStop": false
+        },
+        {
+          "name": "LMP2 PRO",
+          "from": 100,
+          "to": 199,
+          "color": "#4da3ff",
+          "fullStop": false
+        },
+        {
+          "name": "GT3 PRO",
+          "from": 200,
+          "to": 299,
+          "color": "#ffc53d",
+          "fullStop": false
+        }
+      ]
+    },
+    "drivers": {
+      "unit": "percent",
+      "limits": [
+        {
+          "drivers": 0,
+          "cons": null,
+          "total": 66
+        }
+      ]
+    },
+    "incidentLimit": 50,
+    "fastRepairs": null,
+    "safetyCar": false,
+    "swapNote": "IEC: kuski saa ajaa enintään 66 % luokan voittajan kierroksista. Inc-raja 50 (+25 jatkorajat).",
+    "coach": {
+      "usLimit": 1.1,
+      "pushDelta": 0.25
+    }
+  },
+  "cars": {
+    "125": {
+      "crew": "HAVU",
+      "cls": "LMP2 PRO",
+      "drivers": [
+        "Henry Salmén",
+        "Matias Penttilä"
+      ],
+      "tank": 75,
+      "lap": 91.0,
+      "fpl": 3.09,
+      "rate": 1.85,
+      "tt": 5
+    }
+  },
+  "pitcal": {
+    "rate": 1.85,
+    "tt": 5,
+    "loss": 27,
+    "c": 2,
+    "sim": false
+  }
+}

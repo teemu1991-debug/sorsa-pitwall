@@ -71,7 +71,7 @@
 
   /* ---------- pohjat ja säännöt ---------- */
   const ROOT = (document.currentScript && document.currentScript.src || '').replace(/core\/sorsa-core\.js.*$/, '');
-  const TEMPLATES = [['rt24h', 'Rengas Turku 24h'], ['clicra', 'Clicra Endurance'], ['vapaa', 'Vapaa kisa']];
+  const TEMPLATES = [['rt24h', 'Rengas Turku 24h'], ['clicra', 'Clicra Endurance'], ['vapaa', 'Vapaa kisa'], ['iec-barcelona', 'IEC Barcelona 6 h (LMP2)']];
   async function template(id) {
     const r = await fetch(ROOT + 'templates/' + id + '.json');
     if (!r.ok) throw new Error('Pohjaa ei löytynyt');
@@ -147,10 +147,11 @@
   /* Pakollinen tankkaus ja renkaat joka pitissä (luokan asetus). */
   const mandatoryStop = (rules, cls) => !!classInfo(rules, cls).fullStop;
   /* Kuskien ajorajat: rivi kuskimäärän mukaan, muuten oletusrivi (drivers: 0). Palauttaa kierroksina. */
-  function driverLimits(rules, nDrivers, lapTime) {
+  function driverLimits(rules, nDrivers, lapTime, raceS) {
     const d = rules.drivers || {}, L = d.limits || [];
     const row = L.find(x => +x.drivers === nDrivers) || L.find(x => !+x.drivers) || {};
-    const conv = v => v == null || v === '' ? Infinity : d.unit === 'minutes' ? Math.floor(v * 60 / (lapTime || 120)) : +v;
+    /* percent = osuus kisan kierroksista (arvio: kisan pituus / oma kierrosaika; luokan voittaja ajaa vähintään yhtä monta, joten arvio on varovainen) */
+    const conv = v => v == null || v === '' ? Infinity : d.unit === 'minutes' ? Math.floor(v * 60 / (lapTime || 120)) : d.unit === 'percent' ? (raceS > 0 ? Math.floor(v / 100 * raceS / (lapTime || 120)) : Infinity) : +v;
     return { lc: conv(row.cons), lt: conv(row.total), unit: d.unit || 'laps' };
   }
 
@@ -253,7 +254,7 @@
       if (lf != null && !c.onPit) { if (lf < 1.5) out.push({ lv: 3, car: num, t: 'Pittiin tällä kierroksella', k: 'fuel' }); else if (lf < 2.5) out.push({ lv: 2, car: num, t: 'Pitti seuraavalla kierroksella', k: 'fuel' }) }
       const lim = R.incidentLimit; if (lim > 0 && c.inc != null) { if (c.inc >= lim) out.push({ lv: 3, car: num, t: `Incident-raja täynnä (${c.inc}/${lim})`, k: 'inc' }); else if (c.inc >= lim * 0.8) out.push({ lv: 2, car: num, t: `Incidentit ${c.inc}/${lim}`, k: 'inc' }) }
       const sw = ((st.drivers && st.drivers[num] && st.drivers[num].swaps) || []).filter(Boolean).slice().sort((a, b) => a.lap - b.lap), cur = sw[sw.length - 1];
-      const nD = ((st.config.cars[num] || {}).drivers || []).length || 1, L = driverLimits(R, nD, c.avg3 || c.avg5 || 120), laps = c.laps != null ? c.laps : me ? me.laps : 0;
+      const nD = ((st.config.cars[num] || {}).drivers || []).length || 1, L = driverLimits(R, nD, c.avg3 || c.avg5 || 120, (st.session && st.session.len > 0 && st.session.len < 604800 ? st.session.len : (st.config && st.config.raceLen) || 0)), laps = c.laps != null ? c.laps : me ? me.laps : 0;
       if (cur && isFinite(L.lc)) { const left = L.lc - Math.max(0, laps - cur.lap); if (left <= 0) out.push({ lv: 3, car: num, t: `${cur.name}: ajoraja täynnä, vaihto tässä pitissä`, k: 'drv' }); else if (left <= 3) out.push({ lv: 2, car: num, t: `${cur.name}: ${left} krs ajorajaan`, k: 'drv' }) }
       if (me) { const cl = rows.filter(r => r.cls === me.cls), i = cl.indexOf(me);
         [[cl[i - 1], 'Edellä'], [cl[i + 1], 'Takana']].forEach(([r, w]) => { if (r && r.onPit) out.push({ lv: 1, car: num, t: `${w} #${r.num} pitissä`, k: 'rival' }) }) }

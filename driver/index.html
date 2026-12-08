@@ -130,7 +130,7 @@ function render(){
   const fpl=c.fpl||c.fplEst,fl=c.fuel!=null&&fpl?Math.floor(c.fuel/fpl):null,tank=c.tank||cfg.tank;
   const pitLap=fl!=null?laps+fl:null;
   // kuskin rajat
-  const nD=(cfg.drivers||[]).length||1,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120);
+  const nD=(cfg.drivers||[]).length||1,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120,(S.session?.len>0&&S.session.len<604800?S.session.len:S.config?.raceLen)||0);
   const cons=cur?Math.max(0,laps-cur.lap):laps;
   let tot=0;sw.forEach((s,i)=>{if(s.name===cur?.name)tot+=Math.max(0,(i+1<sw.length?sw[i+1].lap:laps)-s.lap)});
   const consLeft=isFinite(lim.lc)?lim.lc-cons:null,totLeft=isFinite(lim.lt)?lim.lt-tot:null;
