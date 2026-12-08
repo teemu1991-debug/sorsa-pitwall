@@ -45,6 +45,27 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 .fbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(1.2vw,14px) 12px;font-size:.85em;color:var(--mute)}
 .fbbar button{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 14px;font:600 1em Barlow,sans-serif;min-height:44px}
 .fbbar button.sent{border-color:var(--ok);color:var(--ok)}
+.hud{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.5vw}
+.hud .c{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.25em .6em;min-width:0}
+.hud .c span{display:block;font:500 .68em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud .c b{display:block;font:700 2em/1.05 "Barlow Condensed",sans-serif;white-space:nowrap}
+.hud .c i{display:block;font:500 .78em Barlow,sans-serif;font-style:normal;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.field main{display:flex;flex-direction:column;gap:.6vw}
+body.field .msg{font-size:2.2em;margin-top:6px}
+.ft{flex:1;min-height:0;overflow:hidden}
+.ft table{width:100%;border-collapse:collapse;font:600 1em/1.1 "Barlow Condensed",sans-serif}
+.ft th{font:500 .68em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;text-align:right;padding:.15em .4em;border-bottom:1px solid var(--line);white-space:nowrap}
+.ft td{padding:.12em .4em;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.ft .l{text-align:left}
+.ft td.nm b{display:block;max-width:17vw;overflow:hidden;text-overflow:ellipsis}
+.ft td.nm span{display:block;font:400 .72em Barlow,sans-serif;color:var(--mute);max-width:17vw;overflow:hidden;text-overflow:ellipsis}
+.ft tr.me td{background:#eef0f2;color:#111}.ft tr.me td.nm span{color:#444}
+.ft tr.inpit td{opacity:.55}.ft tr.inpit td.pt{opacity:1;color:var(--warn)}
+.ft .no{display:inline-block;min-width:2.3em;text-align:center;border-radius:3px;color:#111;padding:0 .2em}
+.ft .lic{display:inline-block;border-radius:3px;padding:0 .3em;color:#fff;font-size:.82em}
+.ft .up{color:var(--ok)}.ft .dn{color:var(--bad)}.ft .pb{color:#c58bff}
+.ft svg{width:4.6em;height:1.1em;vertical-align:middle}
+.ft tr.gap td{text-align:center;color:var(--mute);font-size:.7em;padding:0}
 .empty{grid-column:span 3;text-align:center;color:var(--mute);padding:4em 1em;font-size:1.3em}
 @media (max-width:800px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:none;flex:none}html,body{height:auto}.gaps,.laps{grid-column:span 1;grid-template-columns:1fr}.empty{grid-column:span 1}}
 </style>
@@ -54,6 +75,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
   <div><div class="brand">SORSA <b>KUSKI</b></div><span class="rname" id="rname"></span></div>
   <select id="car" aria-label="Auto"></select>
   <span class="drv" id="drv"></span>
+  <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
   <span class="sp"></span>
   <div class="stat"><span>Aikaa jäljellä</span><strong class="clock" id="remain" style="font-size:1.8em">--:--:--</strong></div>
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
@@ -66,6 +88,10 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
 let S={}, live=false, car=null;
+/* Näkymä: kojelauta (oma auto) tai kenttä (koko kenttä, erillinen 16:9-näyttö). ?nakyma=kentta tai nappi; muistetaan koneella. */
+let FIELD=false;try{const q=new URLSearchParams(location.search).get('nakyma');FIELD=q?q==='kentta':localStorage.getItem('sorsa-kuski-nakyma')==='kentta'}catch(e){}
+function modeUI(){document.body.classList.toggle('field',FIELD);$('modeBtn').textContent=FIELD?'Kojelauta':'Kenttä'}
+const HIST={};let FITN=0;   // ero omaan autoon kierroksittain (trendikäyrä)
 Sorsa.nav('driver/',$('snav'));if(new URLSearchParams(location.search).get('tv'))document.body.classList.add('tv');
 try{car=new URLSearchParams(location.search).get('auto')||localStorage.getItem('sorsa-kuski-auto')}catch(e){}
 const R=()=>Sorsa.rulesOf(S.config);
@@ -117,6 +143,7 @@ function render(){
   const best=c.best??me?.best,last=c.last??me?.last,avg=c.avg3??me?.avg3;
   const dl=last&&best?last-best:null;
 
+  if(FIELD){renderField({rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl});renderMsg();return}
   $('main').innerHTML=`
   <div class="t"><h2>Bensa</h2><div class="big ${fl!=null&&fl<=2?'bad':fl!=null&&fl<=5?'warn':''}">${fl??'–'}<small>krs</small></div>
     <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${pitLap?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
@@ -134,11 +161,50 @@ function render(){
   </div>`;
   renderMsg();
 }
+/* iRacingin SOF: 1600/ln2 · ln(N / Σ exp(−iR/(1600/ln2))) */
+function sof(list){const B=1600/Math.LN2,ir=list.map(r=>r.ir).filter(v=>v>0);if(!ir.length)return null;return Math.round(B*Math.log(ir.length/ir.reduce((a,v)=>a+Math.exp(-v/B),0)))}
+const LICC={R:'#c0392b',D:'#e67e22',C:'#c9a400',B:'#2e9e44',A:'#1f6fd1',P:'#222'};
+function clsColor(n){const c=Sorsa.classInfo(R(),n).color;if(c)return c;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'][Math.max(0,all.indexOf(n))%6]}
+function renderField(x){
+  const {rows,me,c,fpl,fl,laps,stintEnd,why,pw,lapsLeft,k,cl}=x,race=isRace(),D=(v,n=1)=>v==null||!isFinite(v)?'–':Sorsa.dec(v,n);
+  const all=rows.slice().sort((a,b)=>race?(a.pos||999)-(b.pos||999):(a.best||1e9)-(b.best||1e9)),lead=all[0];
+  const need=lapsLeft!=null&&fpl&&c.fuel!=null?Math.max(0,lapsLeft*fpl-c.fuel):null;
+  const classes=[...new Set(all.map(r=>r.cls).filter(Boolean))],sofs=classes.map(n=>[n,sof(all.filter(r=>r.cls===n))]).filter(([,v])=>v);
+  const cell=(t,v,i='')=>`<div class="c"><span>${t}</span><b>${v}</b>${i?`<i>${i}</i>`:''}</div>`;
+  const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${cell('Kulutus',fpl?D(fpl,2):'–','l/krs')}
+    ${cell('Kierroksia jäljellä',D(lapsLeft))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
+    ${cell('Pittiikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
+    ${cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
+    ${cell('Sijoitus',k>=0?'P'+(k+1):'–',esc(me?.cls||''))}${cell('SOF',sofs.length?sofs.map(([n,v])=>v).join(' / '):'–',sofs.map(([n])=>esc(n)).join(' / '))}</div>`;
+  // ero omaan autoon ja sen historia
+  const rel=r=>{if(!me||r===me)return null;const ahead=(r.prog||0)>(me.prog||0),g=ahead?Sorsa.gap(r,me):Sorsa.gap(me,r);return g&&g.t!=null?(ahead?1:-1)*g.t:null};
+  if(me&&me.laps!=null)all.forEach(r=>{const v=rel(r);if(v==null||Math.abs(v)>600)return;const h=HIST[r.num]=HIST[r.num]||[];if(!h.length||h[h.length-1].l!==me.laps)h.push({l:me.laps,v});else h[h.length-1].v=v;if(h.length>25)h.shift()});
+  const spark=num=>{const h=HIST[num]||[];if(h.length<3)return'';const vs=h.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),sp=mx-mn||1;
+    const pts=vs.map((v,i)=>`${(i/(vs.length-1)*60).toFixed(1)},${(14-(v-mn)/sp*12).toFixed(1)}`).join(' '),gain=vs[vs.length-1]<vs[Math.max(0,vs.length-6)];
+    return`<svg viewBox="0 0 60 16" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${gain?'var(--ok)':'var(--bad)'}" stroke-width="1.6"/></svg>`};
+  const lastStop=num=>Object.values(S.stops?.[num]||{}).filter(s=>s&&s.lap>1).sort((a,b)=>b.lap-a.lap)[0];
+  const best=Math.min(...all.map(r=>r.best||1e9));
+  // rivit: kaikki, tai kärki ja oman auton ympäristö, jos ei mahdu
+  const fs=parseFloat(getComputedStyle(document.body).fontSize)||20,nFit=FITN||Math.max(6,Math.floor((($('main').clientHeight||800)-fs*5.2)/(fs*2.05)));
+  let show=all.map((r,i)=>i);if(all.length>nFit&&me){const i0=all.indexOf(me),keep=new Set([0,1,2]);let lo=i0,hi=i0;while(keep.size+(hi-lo+1)<nFit&&(lo>0||hi<all.length-1)){if(lo>0)lo--;if(keep.size+(hi-lo+1)<nFit&&hi<all.length-1)hi++}for(let i=lo;i<=hi;i++)keep.add(i);show=[...keep].sort((a,b)=>a-b)}
+  let prev=-1;const cpos={};const body=show.map(i=>{const r=all[i],v=rel(r),st=lastStop(r.num),mine=r===me,inc=r.inc;
+    const sep=prev>=0&&i-prev>1?'<tr class="gap"><td colspan="17">⋯</td></tr>':'';prev=i;
+    const cp=all.filter(x=>x.cls===r.cls).indexOf(r)+1,g=i&&race?Sorsa.gap(lead,r):null,lic=String(r.lic||'');
+    const relTxt=v==null?'':(v>0?'+':'−')+(Math.abs(v)>=60?Sorsa.hms(Math.abs(v)).replace(/^0:/,''):D(Math.abs(v)));
+    return sep+`<tr class="${mine?'me':''}${r.onPit?' inpit':''}"><td>${r.pos||i+1}</td><td>${cp}</td><td><span class="no" style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td>
+      <td class="l nm"><b>${esc(r.team||'')}</b><span>${esc(r.driver||'')}${r.car?' · '+esc(r.car):''}</span></td><td>${r.ir??''}</td><td>${lic?`<span class="lic" style="background:${LICC[lic[0]]||'#555'}">${esc(lic)}</span>`:''}</td>
+      <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td>
+      <td>${Sorsa.lap(r.last)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits??''}</td>
+      <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
+  $('main').innerHTML=hud+`<div class="ft"><table><thead><tr><th>P</th><th>L</th><th>#</th><th class="l">Tiimi / kuski</th><th>iR</th><th>Lis.</th><th title="Ero omaan autoon">Oma ero</th><th>Trendi</th><th>Ero kärkeen</th><th>Viimeisin</th><th>Paras</th><th>Krs</th><th>Stintti</th><th>Pitit</th><th>Pit lane</th><th>Paikallaan</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  // mitataan, montako riviä oikeasti mahtuu (viestibanneri vie tilaa), ja käytetään seuraavalla piirrolla
+  const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight));if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
+}
 function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);   // kuitattu viesti piiloon
   if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){el.innerHTML=`${esc(a.t.toUpperCase())}<small>Sorsa</small>`;el.classList.add('on');el.dataset.ts='a'+a.k;return}el.classList.remove('on');el.dataset.ts='';return}
   if(el.dataset.ts!==String(m.ts)){el.dataset.ts=String(m.ts);el.classList.remove('on');void el.offsetWidth}
   el.innerHTML=`${esc(m.t)}<small>${m.auto?'Sorsa automaattinen':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}</small><button class="ack" id="ackBtn" type="button">OK</button>`;el.classList.add('on');
-  $('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
+  if(document.body.classList.contains('tv')||FIELD){$('ackBtn').replaceWith(Object.assign(document.createElement('small'),{textContent:'Kuittaa ratin Mark Event -napilla'}))}else $('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
 
 /* kuskin palaute: napautus pitissä tai suoralla, näkyy Pitwallin hälytysrivillä ja tapahtumissa */
 const FB=['Auto puskee','Perä karkaa','Renkaat loppu','Vaurio','Liikenne vaikeaa','Kaikki hyvin'];
@@ -146,6 +212,8 @@ if(Sorsa.KEY){$('fbBar').hidden=false;$('fbBar').insertAdjacentHTML('beforeend',
 $('fbBar').onclick=async e=>{const b=e.target.closest('[data-fb]');if(!b||!car)return;b.classList.add('sent');setTimeout(()=>b.classList.remove('sent'),3000);
   try{await Sorsa.put(`fb/${car}/k${Date.now()}`,{t:b.dataset.fb,ts:Date.now()/1000})}catch(x){b.classList.remove('sent')}};
 $('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-auto',car)}catch(x){}render()};
+modeUI();$('modeBtn').onclick=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
+addEventListener('resize',()=>{if(FIELD)render()});
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}

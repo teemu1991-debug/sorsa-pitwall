@@ -55,7 +55,7 @@ async def main():
             check(ov <= 2, f"Pitwall ei vaakavieritystä {sz}", f"{ov}px")
             await pg.close()
             for path, name in [("coach/", "Coach"), ("standings/", "Standings"), ("standings/?org=1", "Järjestäjän näyttö"),
-                               ("driver/", "Kuskinäkymä"), ("driver/?auto=54&tv=1", "Kuskinäkymä TV")]:
+                               ("driver/", "Kuskinäkymä"), ("driver/?auto=54&tv=1", "Kuskinäkymä TV"), ("driver/?auto=54&tv=1&nakyma=kentta", "Kuskinäkymä kenttä")]:
                 pg, e = await page(b, path, w, h)
                 check(not e, f"{name} {sz}", "; ".join(e))
                 ov = await pg.evaluate("()=>document.documentElement.scrollWidth-innerWidth")
