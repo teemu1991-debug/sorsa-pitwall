@@ -140,6 +140,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="r"><label for="race">Kisan pituus</label><input class="in" id="race" value="240" inputmode="decimal"><span class="u">min</span></div>
 <div class="r"><label for="clock">Kisan alku</label><input class="in w" id="clock" value="18:40"><span class="u">kello</span></div>
 <div class="r" data-f="mand"><label for="mp">Pakollisia pittejä (säännöt)</label><input class="in" id="mp" value="0" inputmode="decimal"><span class="u">kpl</span></div>
+<div class="r" data-f="mand"><label for="fsr">Täysi pitti joka kerta (luokan sääntö: täysi tankki ja 4 rengasta)</label><select class="in" id="fsr"><option value="0">Ei</option><option value="1">Kyllä</option></select><span class="u"></span></div>
 <div class="r"><span class="k">Tankilla pääsee</span><span class="v" id="o_tl"></span><span class="u"></span></div>
 <div class="r"><span class="k">Kierroksia kisassa</span><span class="v" id="o_lapsp"></span><span class="u">krs</span></div>
 <div class="r"><span class="k">Bensaa koko kisaan</span><span class="v" id="o_fuel"></span><span class="u">l</span></div>
@@ -352,7 +353,7 @@ const esc=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const KEY="bensalaskuri-v4",PRESET_VER=6;
 const DEF_DRV=["Teemu Korhonen","Teemu Korhonen","Teemu Korhonen","Ossi Peltola","Ossi Peltola","Ossi Peltola","Teemu Korhonen","Teemu Korhonen","Teemu Korhonen","Ossi Peltola"];
-const FEATS=[["sc","Turva-autot"],["traf","Muut luokat (liikenne)"],["save","Bensansäästö"],["corner","Yksittäisten renkaiden vaihto"],["mand","Pakolliset pitit"],["cal","Kierrosaikamittaukset"],["drv","Kuskit ja incidentit"]];
+const FEATS=[["sc","Turva-autot"],["traf","Muut luokat (liikenne)"],["save","Bensansäästö"],["corner","Yksittäisten renkaiden vaihto"],["mand","Pitsäännöt"],["cal","Kierrosaikamittaukset"],["drv","Kuskit ja incidentit"]];
 const FDEF={sc:true,traf:true,save:true,corner:false,mand:false,cal:false,drv:true};
 let F={...FDEF},I={},D={},TACS=[],BASE=null,ALL=[],names={},tselKey="",SCHD=[];
 const SCN=["Ei turva-autoa","1 turva-auto","2 turva-autoa"];
@@ -375,7 +376,7 @@ function read(){
   const o={lap:ts(V("lap")),f:N("f"),tank:N("tank"),res:Math.max(0,N("res")),race:N("race"),pl:N("pl"),rate:N("rate"),tr:Math.max(0,N("tr")),to:Math.max(0,N("to")),sim:V("sim")==="Kyllä",
     d3:N("d3"),dg:N("dg"),d4:N("d4")||0,wl:N("wl"),tsl:N("tsl"),tw:clamp(N("tw"),0,99.9),fs:N("fs"),cl:Math.max(0,N("cl")),cl2:Math.max(0,N("cl2")),
     scn:Math.max(0,N("scn")),sct:N("sct"),scf:clamp(N("scf"),0,100)/100,scp:N("scp"),pu:clamp(N("pu"),0,100)/100,
-    pr:F.sc?[N("p0"),N("p1"),N("p2")].map(x=>Math.max(0,x)):[1,0,0],inc:N("inc"),ll:N("ll"),fl:N("fl"),mp:F.mand?Math.max(0,Math.round(N("mp"))):0};
+    pr:F.sc?[N("p0"),N("p1"),N("p2")].map(x=>Math.max(0,x)):[1,0,0],inc:N("inc"),ll:N("ll"),fl:N("fl"),mp:F.mand?Math.max(0,Math.round(N("mp"))):0,fsr:!!F.mand&&$("fsr").value==="1"};
   const c=V("clock").split(/[.:]/).map(Number);o.clock=((c[0]||0)*60+(c[1]||0))*60;
   if(!(o.sct>0))o.sct=o.lap;
   let sh=F.corner?CID.map(id=>Math.max(0,N(id))):[1,1,1,1];const ss=sh.reduce((a,b)=>a+b,0);o.sh=ss>0?sh.map(x=>x/ss):[.25,.25,.25,.25];
@@ -413,13 +414,14 @@ function plan(lay,masks,k){
   const {T,ex,sc}=scn(k),lap=I.lap,f=I.f,res=I.res,scb=I.pu*Math.max(0,I.pl-I.scp),Ls=lay.Ls,p=Ls.length;
   const fr=s=>sc(s)?ex:0,need=(l,s)=>Math.max(0,l-fr(s))*f+res;
   const burn=(l,free,fu)=>{const nd=Math.max(0,l-free)*f,av=Math.max(0,fu-res);return nd<=av+1e-9?{end:fu-nd,save:0,rate:f}:{end:res,save:nd-av,rate:av/Math.max(1e-9,l-free)}};
-  let fuel=lay.start==="need"&&p?Math.min(I.tank,c1(need(Ls[0],1))):I.tank;
+  const FS=I.fsr;let fuel=!FS&&lay.start==="need"&&p?Math.min(I.tank,c1(need(Ls[0],1))):I.tank;
   const st=[],pits=[];let t=0,cum=0;
   for(let s=1;s<=p;s++){
-    const l=Ls[s-1],b=burn(l,fr(s),fuel),m=masks?(masks[s-1]??15):15,red=sc(s)?scb:0;
+    const l=Ls[s-1],b=burn(l,fr(s),fuel),m=FS?15:masks?(masks[s-1]??15):15,red=sc(s)?scb:0;
     st.push({l,free:fr(s),fuel,rate:b.rate,save:b.save,sc:sc(s),from:cum});t+=l*lap;cum+=l;
     let lit,pt;
-    if(s<p){lit=lay.fm==="need"?Math.min(I.tank-b.end,Math.max(0,c1(need(Ls[s],s+1)-b.end))):I.tank-b.end;pt=I.pl+svc(lit,m)-red}
+    if(FS){lit=I.tank-b.end;pt=I.pl+svc(lit,m)-red}
+    else if(s<p){lit=lay.fm==="need"?Math.min(I.tank-b.end,Math.max(0,c1(need(Ls[s],s+1)-b.end))):I.tank-b.end;pt=I.pl+svc(lit,m)-red}
     else{let L=Math.max(0,(T-t-I.pl)/lap);for(let i=0;i<6;i++){lit=Math.min(I.tank-b.end,Math.max(0,c1(need(Math.ceil(L-1e-9),p+1)-b.end)));pt=I.pl+svc(lit,m)-red;L=Math.max(0,(T-t-pt)/lap)}}
     pits.push({time:pt,lit,m,sc:sc(s),lap:cum,t});t+=pt;fuel=b.end+lit;
   }
@@ -485,6 +487,7 @@ function runTac(d,k){
 }
 function nameOf(d,r){
   if(d.fixed!=null)return d.kind==="full"?"Perus: täydet tankit, kaikki renkaat joka pitillä":"Perus: tasaiset stintit, täydet tankkaukset, kaikki renkaat joka pitillä";
+  if(I.fsr&&!d.save)return r.np===0?"Ei pittejä":"Täysi pitti joka kerta (luokan sääntö)";
   if(d.kind==="full")return r.np===0?"Ei pittejä":`Täydet tankit + ${r.fin<=15?"splash":"lyhyt loppustintti"}`;
   if(d.save)return `Bensaa säästäen, ${d.p} ${d.p===1?"pitti":"pittiä"}`;
   return d.start==="full"?"Tasaiset stintit, täysi aloitustankki":"Tasaiset stintit, vajaat tankit";
@@ -504,6 +507,7 @@ function build(){
   const pE=Math.max(pNat,I.mp);
   defs.push({kind:"even",p:pE,fm:"need",start:"full"},{kind:"even",p:pE,fm:"need",start:"need"});
   if(F.save)for(let p=pNat-1;p>=pNat-2;p--)if(p>=I.mp&&p>=0)defs.push({kind:"even",p,fm:"full",start:"full",save:true});
+  if(I.fsr){const keep=defs.filter(d=>d.kind==="full"||d.save);if(!keep.some(d=>!d.save))keep.unshift({kind:"even",p:pE,fm:"full",start:"full"});defs.splice(0,defs.length,...keep)}
   const T=defs.map(mkT).filter(x=>{const r=x.r[0];if(x.save)return r.tg>=0.85*I.f;return F.save||r.save<0.05});
   BASE=mkT(pNat>=I.mp?{kind:"full",fixed:15}:{kind:"even",p:pE,fm:"full",start:"full",fixed:15});
   const seen=new Set();TACS=T.filter(x=>{if(seen.has(x.name))return false;seen.add(x.name);return true});
@@ -812,7 +816,7 @@ $("ibtFile").onchange=e=>ibtFile(e.target.files[0]);
 /* Opeta tämän kisan datasta: Bridgen keräämät kierrokset, pitit ja pysähdykset → Plannerin arvot (mediaanit, kierrosaikamalli) */
 if(window.Sorsa&&Sorsa.KEY)$("learnBtn").hidden=false;
 $("learnBtn").onclick=async()=>{$("ibtOut").textContent="Haetaan kisan dataa…";
-  try{const [cars,laps,pits,stops,cfg]=await Promise.all(["cars","laps","pits","stops","config/cars"].map(p=>Sorsa.get(p).catch(()=>null)));
+  try{const [cars,laps,pits,stops,cfg,rules,field]=await Promise.all(["cars","laps","pits","stops","config/cars","config/rules","field"].map(p=>Sorsa.get(p).catch(()=>null)));
     const own=Object.keys(cfg||{}),has=n=>n&&laps&&laps[n]&&Object.keys(laps[n]).length>4,sel=$("xferCar")&&$("xferCar").value,num=has(sel)?sel:(own.find(has)||sel||own[0]);
     const L=Object.entries((laps||{})[num]||{}).map(([k,v])=>({n:+k.slice(1),...v})).filter(l=>l.n>=1&&l.t>0).sort((a,b)=>a.n-b.n);
     if(L.length<5){$("ibtOut").textContent=`Autolta #${num||"?"} ei ole vielä tarpeeksi kierroksia (${L.length}).`;return}
@@ -822,7 +826,8 @@ $("learnBtn").onclick=async()=>{$("ibtOut").textContent="Haetaan kisan dataa…"
     const clean=L.filter(l=>!pl.has(l.n)),lap=md(clean.map(l=>l.t)),f=md(clean.map(l=>l.fuel).filter(v=>v>0)),tank=(cars||{})[num]?.tank;
     const loss=md(ST.map(s=>s.loss).filter(v=>v>0)),rate=md(P.filter(p=>!(p.changed||[]).length&&p.fuelAdded>2&&p.stall>3).map(p=>p.fuelAdded/p.stall));
     const R={track:"tämä kisa",car:"#"+num,lap,fuel:f,tank,pitLoss:loss,rate,nClean:clean.length,stops:ST,laps:L};
-    const v=ibtVals(R),parts=[`kierros ${lt(lap)}`,f?`${fx(f,2)} l/krs`:null,tank?`tankki ${fx(tank,1)} l`:null,loss?`pit lane loss ${fx(loss,1)} s`:null,rate?`tankkaus ${fx(rate,2)} l/s`:null].filter(Boolean);
+    const v=ibtVals(R),cls=rules?Sorsa.classOf(rules,num,((field||{}).rows||[]).find(x=>x&&String(x.num)===String(num))?.cls):"",fsr=rules&&Sorsa.mandatoryStop(rules,cls);if(rules){v.fsr=fsr?"1":"0";if(fsr){F.mand=true;applyF()}}
+    const parts=[`kierros ${lt(lap)}`,f?`${fx(f,2)} l/krs`:null,tank?`tankki ${fx(tank,1)} l`:null,loss?`pit lane loss ${fx(loss,1)} s`:null,rate?`tankkaus ${fx(rate,2)} l/s`:null,fsr?`luokka ${cls}: täysi pitti joka kerta`:null].filter(Boolean);
     const note=`Kisan data, auto #${num}: ${clean.length} kierrosta ilman pittejä, ${ST.length} pittiä: ${parts.join(", ")}.`;
     $("ibtOut").innerHTML=`<b>${esc(note)}</b> <button type="button" id="ibtUse">Käytä arvoja</button> <button type="button" id="ibtSave">Tallenna tiimin kirjastoon</button>`;
     $("ibtUse").onclick=()=>useVals(v,note);
