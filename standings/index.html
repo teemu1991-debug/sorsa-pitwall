@@ -26,6 +26,8 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,27vw);
 .cyc{font-size:.8em;color:var(--mute)}
 .cbar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:.5em}.cbar div{height:100%;background:var(--acc);width:0}
 .tw{flex:1;overflow:hidden;min-height:0}
+body.free .tw{overflow-y:auto}
+body.compact .st{font-size:.78em}body.compact .st td{padding-top:.15em;padding-bottom:.15em}
 table.st{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .st th{font:500 .72em/1.2 Barlow,sans-serif;color:var(--mute);text-align:right;padding:.3em .5em;border-bottom:1px solid var(--line);white-space:nowrap}
 .st td{text-align:right;padding:.32em .4em;border-bottom:1px solid var(--line);white-space:nowrap;font:600 1.05em/1.15 "Barlow Condensed",sans-serif}
@@ -88,7 +90,10 @@ const ORG=!!P.get('org');
 $('alH').textContent='Luokkien kärki';   // Standings on kaikille katsojille: ei tiimikorostusta
 if(ORG)$('snav').hidden=true;else Sorsa.nav('standings/',$('snav'));if(P.get('tv'))document.body.classList.add('tv');
 const CYCLE=+(P.get('kierto')||15)*1000;      // luokan vaihto TV:llä, ?kierto=0 lukitsee
+let SCR=P.get('rullaus')||(()=>{try{return localStorage.getItem('st-rullaus')}catch(e){}})()||'sivut',PG=0,PAGES=1;
+if(P.get('tiivis')==='1'||(()=>{try{return localStorage.getItem('st-tiivis')==='1'}catch(e){}})())document.body.classList.add('compact');
 let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0, cycAt=Date.now(), live=false;
+document.body.classList.toggle('free',SCR==='vapaa');
 const R=()=>Sorsa.rulesOf(S.config);
 const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
 function clsColor(name){const c=Sorsa.classInfo(R(),name).color;if(c)return c;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]}
@@ -110,16 +115,15 @@ function render(){
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
   $('ctabs').innerHTML=cl.map(c=>`<button class="ctab" aria-pressed="${c===cls}" data-c="${esc(c)}"><i style="background:${c==='Kaikki'?'var(--mute)':clsColor(c)}"></i>${esc(c)}</button>`).join('')+
-    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button>`;
+    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button><button class="ctab" id="scrBtn" title="Sivut vaihtuvat itsestään tai vieritä vapaasti">${SCR==='vapaa'?'Vapaa vieritys':'Sivut'+(PAGES>1?` ${PG+1}/${PAGES}`:'')}</button><button class="ctab" id="cmpBtn" aria-pressed="${document.body.classList.contains('compact')}">Tiivis</button>`;
   renderRows();renderAlerts();renderMap();renderWx();
 }
 function renderRows(){
   const list=rowsOf(cls),o=own(),race=isRace(),best=Math.min(...list.map(r=>r.best||1e9));
   if(!list.length){$('rows').innerHTML=`<tr><td colspan="14" class="empty">Odotetaan kenttädataa Sorsa Bridgeltä.</td></tr>`;return}
-  const n=innerWidth<900?list.length:Math.max(1,Math.floor(($('tw').clientHeight-40)/($('tw').querySelector('tr')?.offsetHeight||34)));
-  // pidä tiimin autot näkyvissä: jos luokassa on enemmän autoja kuin mahtuu, näytetään kärki ja oman auton ympäristö
-  let show=list.map((r,i)=>i);if(list.length>n){const keep=new Set();const head=Math.max(3,n-(o.size*3));for(let i=0;i<head&&i<list.length;i++)keep.add(i);
-    list.forEach((r,i)=>{if(o.has(String(r.num)))[i-1,i,i+1].forEach(k=>k>=0&&k<list.length&&keep.add(k))});show=[...keep].sort((a,b)=>a-b).slice(0,n)}
+  // rullaus: sivut (vaihtuvat kierron tahdissa, TV) tai vapaa (kaikki rivit, vieritä hiirellä)
+  const rh=[...$('rows').querySelectorAll('tr')].find(t=>t.offsetHeight)?.offsetHeight||34,n=innerWidth<900||SCR==='vapaa'?list.length:Math.max(1,Math.floor(($('tw').clientHeight-($('tw').querySelector('thead')?.offsetHeight||30))/rh));
+  let show=list.map((r,i)=>i);PAGES=Math.max(1,Math.ceil(list.length/n));if(PG>=PAGES)PG=0;if(PAGES>1)show=show.slice(PG*n,PG*n+n);
   let prev=-1;
   $('rows').innerHTML=show.map(i=>{const r=list[i],me=o.has(String(r.num));
     const gp=i?(race?Sorsa.gap(list[0],r):(r.best&&list[0].best?{t:r.best-list[0].best}:null)):null,iv=i?(race?Sorsa.gap(list[i-1],r):(r.best&&list[i-1].best?{t:r.best-list[i-1].best}:null)):null;
@@ -162,12 +166,14 @@ function renderWx(){const s=S.session||{},f=v=>v!=null?Sorsa.dec(v,1)+' °C':'�
   $('wx').innerHTML=`<div><span>Rata</span><b>${f(s.track)}</b></div><div><span>Ilma</span><b>${f(s.air)}</b></div><div><span>Radan pinta</span><b>${wet}</b></div><div><span>Taivas</span><b>${esc(s.sky||'–')}</b></div>`}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cls=b.dataset.c;cycAt=Date.now();render();return}
-  if(e.target.closest('#lockBtn')){locked=!locked;cycAt=Date.now();render()}});
+  if(e.target.closest('#lockBtn')){locked=!locked;cycAt=Date.now();render()}
+  if(e.target.closest('#scrBtn')){SCR=SCR==='vapaa'?'sivut':'vapaa';PG=0;try{localStorage.setItem('st-rullaus',SCR)}catch(x){}document.body.classList.toggle('free',SCR==='vapaa');render()}
+  if(e.target.closest('#cmpBtn')){const on=document.body.classList.toggle('compact');try{localStorage.setItem('st-tiivis',on?'1':'0')}catch(x){}PG=0;render();setTimeout(render,50)}});
 document.addEventListener('keydown',e=>{const cl=classes(),i=cl.indexOf(cls);
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){cls=cl[(i+(e.key==='ArrowRight'?1:cl.length-1))%cl.length];cycAt=Date.now();render()}
   if(e.key==='l'||e.key==='L'){locked=!locked;render()}});
 setInterval(()=>{const cl=classes();
-  if(!locked&&cl.length>1){const f=(Date.now()-cycAt)/CYCLE;$('cbar').style.width=Math.min(100,f*100)+'%';if(f>=1){cls=cl[(cl.indexOf(cls)+1)%cl.length];cycAt=Date.now();render()}}
+  if(CYCLE>0&&((!locked&&cl.length>1)||PAGES>1)){const f=(Date.now()-cycAt)/CYCLE;$('cbar').style.width=Math.min(100,f*100)+'%';if(f>=1){if(PG+1<PAGES)PG++;else{PG=0;if(!locked&&cl.length>1)cls=cl[(cl.indexOf(cls)+1)%cl.length]}cycAt=Date.now();render()}}
   else $('cbar').style.width='0';
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   if(live&&S.session?.remain!=null&&S.session.ts){$('remain').textContent=Sorsa.hms(S.session.remain-(Date.now()/1000-S.session.ts))}
