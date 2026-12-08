@@ -117,5 +117,36 @@
   /* Rengaskuluman kutistus: kuskin oma arvo vedetään yhteisen keskiarvon suuntaan, kun dataa on vähän (k = kierroksia). */
   const shrink = (own, nOwn, common, k = 20) => own == null ? common : (nOwn * own + k * common) / (nOwn + k);
 
-  window.SorsaModels = { lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med };
+  /* Dynaaminen ohjelmointi stinteille: jokaisen stintin pituus ja renkaanvaihto (kaikki neljä) jokaiseen pittiin.
+     Minimoi pittiajan + rengas- ja bensakustannukset. o: {N kierroksia maaliin, fpl, tank, res, mp pakollisia pittejä,
+     fs täysi pitti joka kerta, save (0.85 = enintään 15 % säästö), cap (lyhennä maksimistinttiä), fuel0 ja age0 (nykytila),
+     pitCost(litrat, renkaat), tyreCost(ikä, L), tyreOk(ikä, L), fuelCost(alkubensa, L)}.
+     Palauttaa {Ls: stintit ennen kutakin pittiä, ms: renkaat pitti pitiltä (15/0), last, first, cost} tai null. */
+  function dpStints(o) {
+    const N = Math.max(1, Math.round(o.N)), f = o.fpl, res = o.res || 0, use = o.tank - res, FS = !!o.fs, mp = Math.max(0, o.mp || 0), a0 = Math.max(0, Math.round(o.age0 || 0));
+    if (!(f > 0) || !(use > 0)) return null;
+    const sv = o.save || 1, Lmax = Math.max(1, Math.floor(use / (f * sv) + 1e-9) - (o.cap || 0));
+    const tc = o.tyreCost || (() => 0), ok = o.tyreOk || (() => true), fc = o.fuelCost || (() => 0), pit = o.pitCost, A = N + a0 + 2;
+    const FW = [0]; for (let L = 1; L <= Lmax; L++) FW[L] = fc(FS ? o.tank : Math.min(o.tank, L * f + res), L);
+    const lit = L => Math.min(L * f, use), pitFS = L => pit(lit(L), true);
+    const P = mp + 1, ix = (p, n, a) => (p * (N + 1) + n) * (A + 1) + a, Q = new Float64Array(P * (N + 1) * (A + 1)).fill(Infinity), CH = new Int32Array(Q.length).fill(-1);
+    for (let n = N - 1; n >= 1; n--) for (let p = P - 1; p >= 0; p--) for (let a = 0; a <= Math.min(A - 1, n + a0); a++) {
+      let best = Infinity, ch = -1;
+      for (const m of FS ? [1] : [0, 1]) { const a1 = m ? 0 : a;
+        for (let L = 1; L <= Lmax && n + L <= N; L++) { if (!ok(a1, L)) break;
+          const end = n + L === N ? (p >= mp ? 0 : Infinity) : (FS ? pitFS(L) : 0) + Q[ix(Math.min(p + 1, mp), n + L, Math.min(A - 1, a1 + L))]; if (end === Infinity) continue;
+          const c = (FS ? 0 : pit(lit(L), !!m)) + tc(a1, L) + FW[L] + end; if (c < best) { best = c; ch = m * 10000 + L } } }
+      Q[ix(p, n, a)] = best; CH[ix(p, n, a)] = ch }
+    const L0max = o.fuel0 != null ? Math.floor(Math.max(0, o.fuel0 - res) / (f * sv) + 1e-9) : Lmax; let best = Infinity, L0 = -1;
+    for (let L = 1; L <= Math.min(L0max, N); L++) { if (!ok(a0, L)) break;
+      const fw = o.fuel0 != null ? fc(o.fuel0, L) : FW[L], end = L === N ? (mp <= 0 ? 0 : Infinity) : (FS ? pitFS(L) : 0) + Q[ix(Math.min(1, mp), L, Math.min(A - 1, a0 + L))];
+      const c = tc(a0, L) + fw + end; if (c < best) { best = c; L0 = L } }
+    if (L0 < 0) return null;
+    const Ls = [], ms = []; let n = L0, p = Math.min(1, mp), a = a0 + L0; if (n < N) Ls.push(L0);
+    while (n < N) { const ch = CH[ix(p, n, Math.min(A - 1, a))]; if (ch < 0) return null; const m = Math.floor(ch / 10000), L = ch % 10000; ms.push(m ? 15 : 0); if (m) a = 0;
+      if (n + L < N) Ls.push(L); n += L; a += L; p = Math.min(p + 1, mp) }
+    return { Ls, ms, last: N - Ls.reduce((x, y) => x + y, 0), cost: best, first: L0 };
+  }
+
+  window.SorsaModels = { lapModel, fairPace, Kalman, monteCarlo, shrink, wls, med, dpStints };
 })();
