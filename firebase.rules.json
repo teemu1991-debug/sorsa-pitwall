@@ -14,7 +14,24 @@
         },
         "d": {
           ".read": "root.child('e').child($k).child('c').exists()",
-          ".write": "root.child('e').child($k).child('c').exists()"
+          ".write": "root.child('e').child($k).child('c').exists()",
+          "msg": {
+            "$car": {
+              ".validate": "!newData.child('t').exists() || (newData.child('t').isString() && newData.child('t').val().length <= 80)"
+            }
+          },
+          "fb": {
+            "$car": {
+              "$id": {
+                ".validate": "!newData.child('t').exists() || (newData.child('t').isString() && newData.child('t').val().length <= 80)"
+              }
+            }
+          },
+          "reports": {
+            "$id": {
+              ".validate": "(!newData.child('html').exists() || (newData.child('html').isString() && newData.child('html').val().length <= 300000)) && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 120))"
+            }
+          }
         },
         "p": {
           ".read": "root.child('e').child($k).child('c').exists()",
