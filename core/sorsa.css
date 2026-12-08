@@ -15,7 +15,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* yläpalkki */
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top{min-height:76px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px max(2vw,16px);background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .brand{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
 .brand b{color:var(--acc)}
 .rname{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--mute);margin-top:3px;letter-spacing:0}.rname:empty{display:none}
@@ -63,6 +63,10 @@ table.t th{font-weight:500;color:var(--mute);font-size:12px;vertical-align:botto
 table.t td.l,table.t th.l{text-align:left}
 
 /* yhteinen näkymävalitsin ja Kisa-valikko */
+.sbar{display:flex;align-items:center;height:48px;box-sizing:border-box;padding:0 max(2vw,16px);background:var(--bg);border-bottom:1px solid var(--line);flex:none}
+.sbar[hidden]{display:none}
+.sbar .snav a{min-height:34px;padding:6px 14px}
+body.tv .sbar{display:none}
 .snav{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
 .snav a{padding:8px 12px;min-height:40px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;border-left:1px solid var(--line)}
 .snav a:first-child{border-left:0}

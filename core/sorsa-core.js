@@ -180,6 +180,10 @@
   const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], ['planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Driver']];
   function nav(cur, el) {
     if (!el) return;
+    /* sama näkymävalitsin jokaisen sivun ylimpänä, aina samankokoisena (sivun oma yläpalkki sen alla) */
+    let bar = document.querySelector('.sbar');
+    if (!bar) { bar = document.createElement('div'); bar.className = 'sbar'; document.body.prepend(bar) }
+    bar.appendChild(el); bar.hidden = !!el.hidden;
     el.innerHTML = VIEWS.map(([p, n]) => `<a href="${link(p)}"${p === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
   }
   /* ---------- päätöstuki ---------- */

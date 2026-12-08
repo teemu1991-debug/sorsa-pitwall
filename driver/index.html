@@ -54,7 +54,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 body.field main{display:flex;flex-direction:column;gap:.6vw}
 body.field .msg{font-size:2.2em;top:12vh}
 /* 8 s jälkeen viesti pienenee alareunan palkiksi, joka ei peitä tietoja */
-.msg.mini{top:auto;bottom:0;left:0;right:0;border-radius:0;font-size:1.3em;padding:.15em .6em;box-shadow:none;animation:none}.msg.mini small{display:inline;margin-left:.8em;font-size:.6em}.msg.mini button.ack{display:inline-block;min-height:0;margin:0 0 0 .8em;font-size:.55em;padding:.25em 1em}
+.msg.mini,body.field .msg.mini{top:auto;bottom:0;left:0;right:0;border-radius:0;font-size:1.3em;padding:.15em .6em;box-shadow:none;animation:none}.msg.mini small{display:inline;margin-left:.8em;font-size:.6em}.msg.mini button.ack{display:inline-block;min-height:0;margin:0 0 0 .8em;font-size:.55em;padding:.25em 1em}
 @media (max-height:820px) and (min-width:801px){.big{font-size:3.3em}.laps .big{font-size:2.3em}.gap .v{font-size:2.8em}.t{padding:.45em .8em}main{gap:.7vw;padding:.7vw 1.2em}.sub{font-size:.95em}}
 .ft{flex:1;min-height:0;overflow:hidden}
 .ft table{width:100%;border-collapse:collapse;font:600 1em/1.1 "Barlow Condensed",sans-serif}
