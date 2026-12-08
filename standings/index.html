@@ -85,13 +85,14 @@ const $=id=>document.getElementById(id), esc=Sorsa.esc;
 const P=new URLSearchParams(location.search);
 /* ?org=1: järjestäjän näyttö: ei tiimikorostusta eikä tiimin hälytyksiä, sivupaneelissa luokkien kärki */
 const ORG=!!P.get('org');
-if(ORG){$('snav').hidden=true;$('alH').textContent='Luokkien kärki'}else Sorsa.nav('standings/',$('snav'));if(P.get('tv'))document.body.classList.add('tv');
+$('alH').textContent='Luokkien kärki';   // Standings on kaikille katsojille: ei tiimikorostusta
+if(ORG)$('snav').hidden=true;else Sorsa.nav('standings/',$('snav'));if(P.get('tv'))document.body.classList.add('tv');
 const CYCLE=+(P.get('kierto')||15)*1000;      // luokan vaihto TV:llä, ?kierto=0 lukitsee
 let S={}, cls=P.get('luokka')||null, locked=!!P.get('luokka')||CYCLE===0, cycAt=Date.now(), live=false;
 const R=()=>Sorsa.rulesOf(S.config);
 const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
 function clsColor(name){const c=Sorsa.classInfo(R(),name).color;if(c)return c;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]}
-const own=()=>ORG?new Set():new Set(Object.keys(S.config?.cars||{}));
+const own=()=>new Set();
 const isRace=()=>!S.session?.type||/race/i.test(S.session.type);
 function classes(){const rows=S.field?.rows||[],o=own(),seen=[...new Set(rows.map(r=>r.cls).filter(Boolean))];
   const ord=Sorsa.classNames(R());seen.sort((a,b)=>{const ia=ord.indexOf(a),ib=ord.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
@@ -109,7 +110,7 @@ function render(){
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
   $('ctabs').innerHTML=cl.map(c=>`<button class="ctab" aria-pressed="${c===cls}" data-c="${esc(c)}"><i style="background:${c==='Kaikki'?'var(--mute)':clsColor(c)}"></i>${esc(c)}</button>`).join('')+
-    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Lukittu':'Kierto '+CYCLE/1000+' s'}</button>`;
+    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button>`;
   renderRows();renderAlerts();renderMap();renderWx();
 }
 function renderRows(){
@@ -131,7 +132,7 @@ function renderLeaders(){const race=isRace();
   $('alerts').innerHTML=classes().map(c=>{const L=rowsOf(c),a=L[0],b=L[1];if(!a)return'';
     const g=b?(race?Sorsa.gapTxt(Sorsa.gap(a,b)):(b.best&&a.best?'+'+Sorsa.dec(b.best-a.best,3):'')):'';
     return`<div class="i"><span class="ic" style="color:${c==='Kaikki'?'var(--mute)':clsColor(c)}">■</span><span><b>${esc(c)}</b> (${L.length}) · #${esc(a.num)} ${esc(a.team||'')}${race?` · ${a.laps??'–'} krs`:` · ${Sorsa.lap(a.best)}`}${g?` · P2 ${g}`:''}${a.onPit?' · <span class="pit">PIT</span>':''}</span></div>`}).join('')||'<div class="mute">Odotetaan kenttädataa.</div>'}
-function renderAlerts(){if(ORG)return renderLeaders();
+function renderAlerts(){return renderLeaders();
   const out=[],rows=S.field?.rows||[],o=own(),now=Date.now()/1000;
   [...o].forEach(num=>{const r=rows.find(x=>String(x.num)===num);if(!r)return;const cl=rows.filter(x=>x.cls===r.cls),k=cl.indexOf(r),c=S.cars?.[num]||{};
     const pi=Sorsa.pitIn(S,r);

@@ -368,7 +368,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 
 <dialog id="msgDlg">
   <h2 id="msgTitle">Viesti kuskille</h2>
-  <p class="mute" style="margin:0 0 8px;font-size:14px">Näkyy isona kuskinäkymässä 5 minuuttia.</p>
+  <p class="mute" style="margin:0 0 8px;font-size:14px">Näkyy isona Sorsa Driverissa 5 minuuttia.</p>
   <div id="msgQuick" style="display:flex;flex-wrap:wrap;gap:6px"></div>
   <label class="fld" style="margin-top:10px">Oma viesti<input id="msgTxt" maxlength="60" autocomplete="off"></label>
   <div class="dlgb"><button class="ghost" id="msgClear">Poista viesti</button><button class="ghost" id="msgCancel">Peruuta</button><button class="swap" id="msgSend">Lähetä</button></div>
@@ -685,7 +685,7 @@ function pitIn(r){
 function pwLine(num,r){const T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)});
   if(!w)return'';if(w.finish)return`<div class="pwin ok">Bensa riittää maaliin (${w.fuelLaps} krs)</div>`;
   const now=(S.cars[num]?.laps)||0,open=now>=w.earliest;
-  return`<div class="pwin ${now>=w.latest-1?'bad':open?'open':''}">Pittiikkuna: krs ${w.earliest}–${w.latest}${open?' · <b>auki</b>':` · aukeaa ${w.earliest-now} krs päästä`} · raja: ${w.by} · ${w.stops} ${w.stops===1?'pitti':'pittiä'} jäljellä</div>`}
+  return`<div class="pwin ${now>=w.latest-1?'bad':open?'open':''}">Pitti-ikkuna: krs ${w.earliest}–${w.latest}${open?' · <b>auki</b>':` · aukeaa ${w.earliest-now} krs päästä`} · raja: ${w.by} · ${w.stops} ${w.stops===1?'pitti':'pittiä'} jäljellä</div>`}
 function rivals(num){
   const rows=S.field?.rows||[],me=rows.find(r=>String(r.num)===String(num));if(!me)return'';
   const cl=rows.filter(r=>r.cls===me.cls),k=cl.indexOf(me),c=S.cars[num]||{},cp=carP(num);
@@ -737,9 +737,9 @@ function renderAlerts(){
     const rows=S.field?.rows||[],me=rows.find(x=>String(x.num)===String(num));
     if(me){const cl=rows.filter(x=>x.cls===me.cls),k=cl.indexOf(me);[[cl[k-1],'edellä'],[cl[k+1],'takana']].forEach(([x,l])=>{if(x&&x.onPit)out.push([1,'info',`#${num}: ${l} oleva #${x.num} varikolla`])})}
   });
-  // turva-auto: pitti kannattaa, jos pittiikkuna on auki (pit lane loss pienenee)
+  // turva-auto: pitti kannattaa, jos pitti-ikkuna on auki (pit lane loss pienenee)
   const fl=+(S.session?.flags||0);if(R().safetyCar&&(fl&0xC000))Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)}),lap=S.cars[num]?.laps||0;
-    if(w&&!w.finish){if(lap<w.earliest){out.push([2,'warn',`Turva-auto: #${num} pittiikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);return}
+    if(w&&!w.finish){if(lap<w.earliest){out.push([2,'warn',`Turva-auto: #${num} pitti-ikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);return}
       const k=scStops(num);
       if(k.now>k.later)out.push([2,'warn',`Turva-auto: #${num} älä pittaa: pitti nyt lisäisi pysähdyksen (${k.now} vs ${k.later} pittiä maaliin)`]);
       else{out.push([3,'bad',`Turva-auto: #${num} pittaa nyt: pittien määrä ei kasva (${k.now} maaliin), ikkuna krs ${w.earliest}–${w.latest}${AUTOMSG?' · kuskille lähetetty BOX':''}`]);autoSend(num,'sc','TURVA-AUTO: BOX')}}});
@@ -1006,7 +1006,7 @@ const MSGQ=['BOX THIS LAP','BOX NEXT LAP','PUSH','HOLD','SÄÄSTÄ BENSAA','KUSK
 document.addEventListener('click',e=>{const b=e.target.closest('[data-msg]');if(b){msgCar=b.dataset.msg;$('msgTitle').textContent=`Viesti kuskille #${msgCar}`;$('msgTxt').value='';
   $('msgQuick').innerHTML=MSGQ.map(t=>`<button class="ghost" data-mq="${esc(t)}">${esc(t)}</button>`).join('');$('msgDlg').showModal();return}
   const q=e.target.closest('[data-mq]');if(q){sendMsg(q.dataset.mq)}});
-/* Automaattiviestit kuskinäkymään (Kisa-valikko, tämä selain): turva-auto ja pittiikkuna auki → BOX. Kerran jaksoa kohden, ei tuoreen käsin lähetetyn viestin päälle. */
+/* Automaattiviestit kuskinäkymään (Kisa-valikko, tämä selain): turva-auto ja pitti-ikkuna auki → BOX. Kerran jaksoa kohden, ei tuoreen käsin lähetetyn viestin päälle. */
 function autoSend(num,kind,t){if(!AUTOMSG||!KEY||demoOn)return;const S0=AUTOSENT[kind]=AUTOSENT[kind]||{};if(S0[num])return;S0[num]=1;
   const m=S.msg?.[num],now=Date.now()/1000;if(m&&m.t&&!m.auto&&now-(m.ts||0)<60)return;
   const v={t,ts:now,auto:1};S.msg={...(S.msg||{}),[num]:v};save('msg/'+num,v)}
@@ -1098,7 +1098,7 @@ $('newOk').onclick=async()=>{
   }catch(e){$('newMsg').className='msg bad';$('newMsg').textContent=e.message}
 };
 function renderRecent(){const L=Sorsa.recent();$('recentBox').hidden=!L.length;
-  const roles=[['','Insinööri','Pitwall'],['planner/','Strategi','Planner'],['driver/','Kuski','Kuskinäkymä'],['standings/?tv=1','TV','Standings'],['coach/','Valmentaja','Coach']];
+  const roles=[['','Insinööri','Pitwall'],['planner/','Strategi','Planner'],['driver/','Kuski','Driver'],['standings/?tv=1','TV','Standings'],['coach/','Valmentaja','Coach']];
   $('recentList').innerHTML=L.map(x=>`<div class="rec"><div class="rec-h"><b>${esc(x.name)}</b><span class="mute">${new Date(x.ts).toLocaleDateString('fi-FI')}</span><button class="ghost" data-forget="${esc(x.key)}" aria-label="Poista listasta" title="Poista listasta">✕</button></div><div class="rec-r">${roles.map(([p,r,v])=>`<a class="ghost lnk" href="${Sorsa.linkFor(p.split('?')[0],x.key).replace('#',p.includes('?')?'?'+p.split('?')[1]+'#':'#')}" title="${v}">${r}</a>`).join('')}</div></div>`).join('')}
 document.addEventListener('click',e=>{const f=e.target.closest('[data-forget]');if(f){Sorsa.forget(f.dataset.forget);renderRecent()}});
 $('startBtn').onclick=()=>{renderRecent();$('startDlg').showModal()};
@@ -1114,7 +1114,7 @@ function renderBridges(){const now=Date.now()/1000,B=Object.values(S.bridges||{}
 /* QR-koodit: kirjasto ladataan vasta tarvittaessa (jsDelivr); ilman verkkoa näytetään pelkät linkit */
 function qrLoad(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function renderQR(){const L=[['Pitwall',Sorsa.link('')],['Standings (TV)',Sorsa.link('standings/').replace('#','?tv=1#')],...(S.config?.pub?[['Järjestäjän näyttö (julkinen)',Sorsa.linkFor('standings/',S.config.pub).replace('#','?org=1&tv=1#')]]:[]),['Planner',Sorsa.link('planner/')],['Coach',Sorsa.link('coach/')],
-  ...Object.keys(S.config?.cars||{}).map(n=>[`Kuski #${n}`,Sorsa.link('driver/').replace('#',`?auto=${encodeURIComponent(n)}&tv=1#`)])];
+  ...Object.keys(S.config?.cars||{}).map(n=>[`Driver #${n}`,Sorsa.link('driver/').replace('#',`?auto=${encodeURIComponent(n)}&tv=1#`)])];
   const draw=()=>{$('qrGrid').innerHTML=L.map(([n,u])=>{let svg='';try{if(window.qrcode){const q=qrcode(0,'M');q.addData(u);q.make();svg=q.createSvgTag({cellSize:3,margin:2,scalable:true})}}catch(e){}
     return`<a class="qr" href="${esc(u)}" target="_blank" rel="noopener">${svg||'<span class="mute" style="font-size:12px">QR ei latautunut</span>'}<span>${esc(n)}</span></a>`}).join('')};
   draw();qrLoad().then(draw).catch(()=>{})}

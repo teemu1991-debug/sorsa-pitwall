@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0e1113">
-<title>Sorsa Kuski</title>
+<title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../core/sorsa.css?v=3.9">
@@ -53,6 +53,8 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 .hud .c i{display:block;font:500 .78em Barlow,sans-serif;font-style:normal;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.field main{display:flex;flex-direction:column;gap:.6vw}
 body.field .msg{font-size:2.2em;top:12vh}
+/* 8 s jälkeen viesti pienenee alareunan palkiksi, joka ei peitä tietoja */
+.msg.mini{top:auto;bottom:0;left:0;right:0;border-radius:0;font-size:1.3em;padding:.15em .6em;box-shadow:none;animation:none}.msg.mini small{display:inline;margin-left:.8em;font-size:.6em}.msg.mini button.ack{display:inline-block;min-height:0;margin:0 0 0 .8em;font-size:.55em;padding:.25em 1em}
 @media (max-height:820px) and (min-width:801px){.big{font-size:3.3em}.laps .big{font-size:2.3em}.gap .v{font-size:2.8em}.t{padding:.45em .8em}main{gap:.7vw;padding:.7vw 1.2em}.sub{font-size:.95em}}
 .ft{flex:1;min-height:0;overflow:hidden}
 .ft table{width:100%;border-collapse:collapse;font:600 1em/1.1 "Barlow Condensed",sans-serif}
@@ -74,7 +76,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 </head>
 <body>
 <header class="top">
-  <div><div class="brand">SORSA <b>KUSKI</b></div><span class="rname" id="rname"></span></div>
+  <div><div class="brand">SORSA <b>DRIVER</b></div><span class="rname" id="rname"></span></div>
   <select id="car" aria-label="Auto"></select>
   <span class="drv" id="drv"></span>
   <button class="ghost" id="modeBtn" type="button" title="Vaihda näkymää (muistetaan tällä koneella)">Kenttä</button>
@@ -83,7 +85,7 @@ body.field .msg{font-size:2.2em;top:12vh}
   <span class="live"><span class="ldot" id="ldot"></span><span id="ltxt">Ei yhteyttä</span></span>
   <nav class="snav" id="snav" aria-label="Sorsa-näkymät"></nav>
 </header>
-<div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa kuskinäkymä Pitwallin linkistä oikeaa kisaa varten.</div>
+<div class="demo" id="demoBar" hidden>Demo: Clicra Endurance, Okayama 29.11.2026. Avaa Sorsa Driver Pitwallin linkistä oikeaa kisaa varten.</div>
 <div class="msg" id="msg" role="alert" aria-live="assertive"></div>
 <main id="main"></main>
 <footer class="fbbar" id="fbBar" hidden><span>Palaute tiimille:</span></footer>
@@ -126,7 +128,7 @@ function render(){
   const why=stintEnd===fl?'bensa':stintEnd===consLeft?'ajoraja peräkkäin':'ajoraja yhteensä';
   const ss=S.session||{},rem=ss.remain!=null?ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0):null;
   const pw=rem?Sorsa.pitWindow(S,car,{lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;
-  const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pittiikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
+  const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
   // seuraava kuski suunnitelmasta
   const order=S.config?.plan?.cars?.[car]?.order||cfg.drivers||[],ci=order.indexOf(cur?.name),next=order.length>1&&ci>=0?order[(ci+1)%order.length]:null;
   // erot luokassa
@@ -175,7 +177,7 @@ function renderField(x){
   const cell=(t,v,i='')=>`<div class="c"><span>${t}</span><b>${v}</b>${i?`<i>${i}</i>`:''}</div>`;
   const hud=`<div class="hud">${cell('Bensa',c.fuel!=null?D(c.fuel)+' l':'–',fl!=null?fl+' krs':'')}${cell('Kulutus',fpl?D(fpl,2):'–','l/krs')}
     ${cell('Kierroksia jäljellä',D(lapsLeft))}${cell('Bensaa maaliin',need!=null?D(need,0)+' l':'–')}
-    ${cell('Pittiikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
+    ${cell('Pitti-ikkuna',!pw?'–':pw.finish?'maaliin':`${pw.earliest}–${pw.latest}`,pw&&!pw.finish&&laps>=pw.earliest?'auki':'')}
     ${cell('Stintti',(me?.stint??c.stint??'–')+' krs',isFinite(stintEnd)?`loppuu ~${Math.max(0,stintEnd)} krs (${why})`:'')}
     ${cell('Sijoitus',k>=0?'P'+(k+1):'–',esc(me?.cls||''))}${cell('SOF',sofs.length?sofs.map(([n,v])=>v).join(' / '):'–',sofs.map(([n])=>esc(n)).join(' / '))}</div>`;
   // ero omaan autoon ja sen historia
@@ -204,7 +206,8 @@ function renderField(x){
 }
 function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);   // kuitattu viesti piiloon
   if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){el.innerHTML=`${esc(a.t.toUpperCase())}<small>Sorsa</small>`;el.classList.add('on');el.dataset.ts='a'+a.k;return}el.classList.remove('on');el.dataset.ts='';return}
-  if(el.dataset.ts!==String(m.ts)){el.dataset.ts=String(m.ts);el.classList.remove('on');void el.offsetWidth}
+  if(el.dataset.ts!==String(m.ts)){el.dataset.ts=String(m.ts);el.classList.remove('on','mini');void el.offsetWidth}
+  el.classList.toggle('mini',now-(m.ts||0)>8);
   el.innerHTML=`${esc(m.t)}<small>${m.auto?'Sorsa automaattinen':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}</small><button class="ack" id="ackBtn" type="button">OK</button>`;el.classList.add('on');
   if(document.body.classList.contains('tv')||FIELD){$('ackBtn').replaceWith(Object.assign(document.createElement('small'),{textContent:'Kuittaa ratin Mark Event -napilla'}))}else $('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
 

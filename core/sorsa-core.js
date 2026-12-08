@@ -177,7 +177,7 @@
   const PUBLIC = /\.github\.io$/.test(location.hostname) ? ROOT : HOME;
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
   /* Yhteinen näkymävalitsin kaikkiin näkymiin, aina samassa järjestyksessä. */
-  const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], ['planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Kuski']];
+  const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], ['planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Driver']];
   function nav(cur, el) {
     if (!el) return;
     el.innerHTML = VIEWS.map(([p, n]) => `<a href="${link(p)}"${p === cur ? ' aria-current="page"' : ''}>${n}</a>`).join('');
@@ -190,7 +190,7 @@
     const s = L.slice().sort((a, b) => a - b), q = (s.length - 1) * 0.9, i = Math.floor(q);
     return s[i] + (s[Math.min(s.length - 1, i + 1)] - s[i]) * (q - i);
   }
-  /* Pittiikkuna: aikaisin kierros, jolla pitti ei lisää pysähdyksiä, ja viimeisin, johon bensa (yläraja) ja kuskin ajoraja riittävät. */
+  /* Pitti-ikkuna: aikaisin kierros, jolla pitti ei lisää pysähdyksiä, ja viimeisin, johon bensa (yläraja) ja kuskin ajoraja riittävät. */
   function pitWindow(st, num, o) {
     const c = (st.cars && st.cars[num]) || {}, fpl = c.fpl || c.fplEst;
     if (c.fuel == null || !fpl || !(o.lt > 0) || !(o.remain > 0)) return null;
