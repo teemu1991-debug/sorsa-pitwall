@@ -14,6 +14,8 @@ html,body{height:100%}
 body{display:flex;flex-direction:column;font-size:clamp(15px,1.15vw,24px);overflow:hidden}
 .top{position:static;gap:8px 2.2vw}
 .top body:not(.tv) .clock{font-size:1.6em}body.tv .clock{font-size:2.2em}
+/* TV-tila: vain ajanotto, ei valikoita eikä nappeja (hiiren liike näyttää TV-napin) */
+body.tv #lockBtn,body.tv #scrBtn,body.tv #cmpBtn,body.tv .demo{display:none}body.tv #tvBtn{opacity:0;transition:opacity .3s}body.tv.mmove #tvBtn{opacity:1}
 .stat strong{font-size:1.35em}
 .stat span{font-size:.75em}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,27vw);gap:1.2vw;padding:1vw max(1.4vw,12px);min-height:0}
@@ -115,7 +117,7 @@ function render(){
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
   $('ctabs').innerHTML=cl.map(c=>`<button class="ctab" aria-pressed="${c===cls}" data-c="${esc(c)}"><i style="background:${c==='Kaikki'?'var(--mute)':clsColor(c)}"></i>${esc(c)}</button>`).join('')+
-    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button><button class="ctab" id="scrBtn" title="Sivut vaihtuvat itsestään tai vieritä vapaasti">${SCR==='vapaa'?'Vapaa vieritys':'Sivut'+(PAGES>1?` ${PG+1}/${PAGES}`:'')}</button><button class="ctab" id="cmpBtn" aria-pressed="${document.body.classList.contains('compact')}">Tiivis</button>`;
+    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button><button class="ctab" id="scrBtn" title="Sivut vaihtuvat itsestään tai vieritä vapaasti">${SCR==='vapaa'?'Vapaa vieritys':'Sivut'+(PAGES>1?` ${PG+1}/${PAGES}`:'')}</button><button class="ctab" id="tvBtn" title="TV-tila: ei valikoita, koko ruutu (F tai Esc)">TV</button><button class="ctab" id="cmpBtn" aria-pressed="${document.body.classList.contains('compact')}">Tiivis</button>`;
   renderRows();renderAlerts();renderMap();renderWx();
 }
 function renderRows(){
@@ -168,10 +170,15 @@ function renderWx(){const s=S.session||{},f=v=>v!=null?Sorsa.dec(v,1)+' °C':'�
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cls=b.dataset.c;cycAt=Date.now();render();return}
   if(e.target.closest('#lockBtn')){locked=!locked;cycAt=Date.now();render()}
   if(e.target.closest('#scrBtn')){SCR=SCR==='vapaa'?'sivut':'vapaa';PG=0;try{localStorage.setItem('st-rullaus',SCR)}catch(x){}document.body.classList.toggle('free',SCR==='vapaa');render()}
+  if(e.target.closest('#tvBtn')){const on=document.body.classList.toggle('tv');try{if(on)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}catch(x){}PG=0;setTimeout(render,300)}
   if(e.target.closest('#cmpBtn')){const on=document.body.classList.toggle('compact');try{localStorage.setItem('st-tiivis',on?'1':'0')}catch(x){}PG=0;render();setTimeout(render,50)}});
 document.addEventListener('keydown',e=>{const cl=classes(),i=cl.indexOf(cls);
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){cls=cl[(i+(e.key==='ArrowRight'?1:cl.length-1))%cl.length];cycAt=Date.now();render()}
-  if(e.key==='l'||e.key==='L'){locked=!locked;render()}});
+  if(e.key==='l'||e.key==='L'){locked=!locked;render()}
+  if(e.key==='f'||e.key==='F'){document.getElementById('tvBtn')?.click()}
+  if(e.key==='Escape'&&document.body.classList.contains('tv')&&!document.fullscreenElement){document.body.classList.remove('tv');render()}});
+let mmT=0;document.addEventListener('mousemove',()=>{document.body.classList.add('mmove');clearTimeout(mmT);mmT=setTimeout(()=>document.body.classList.remove('mmove'),2500)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('tv')&&!new URLSearchParams(location.search).get('tv')){document.body.classList.remove('tv');render()}});
 setInterval(()=>{const cl=classes();
   if(CYCLE>0&&((!locked&&cl.length>1)||PAGES>1)){const f=(Date.now()-cycAt)/CYCLE;$('cbar').style.width=Math.min(100,f*100)+'%';if(f>=1){if(PG+1<PAGES)PG++;else{PG=0;if(!locked&&cl.length>1)cls=cl[(cl.indexOf(cls)+1)%cl.length]}cycAt=Date.now();render()}}
   else $('cbar').style.width='0';
