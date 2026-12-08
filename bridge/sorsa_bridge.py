@@ -222,6 +222,8 @@ class Tracker:
         self.stall_min = None
         self.tyres_changed = False
         self.chg_bits = 0
+        self.used0 = {}          # renkaiden käyttölaskurit ruutuun tullessa (LFTiresUsed…)
+        self.corrections = []    # jälkikäteen havaitut renkaanvaihdot: {lap, corners}
         self.stall_min_c = {}
         self.corner_start = {c: 0 for c in CORNERS}   # LapCompleted, kun rengas vaihdettiin
         self.corner_readings = []                     # {age:{LF..}, w:{LF..}}
@@ -284,6 +286,7 @@ class Tracker:
             if not self.in_stall:
                 self.in_stall, self.stall_min, self.tyres_changed, self.chg_bits = True, avg, False, 0
                 self.stall_min_c = {c: v for c, v in w.items() if v is not None}
+                self.used0 = {c: src.get(f"{c}TiresUsed") for c in CORNERS}
             else:
                 self.stall_min = min(self.stall_min, avg)
                 for c, v in w.items():
@@ -295,10 +298,20 @@ class Tracker:
                 self.chg_bits |= bits
         elif self.in_stall and not stall:
             self.in_stall = False
+            # Jälkikorjaus: jos renkaassa on nyt enemmän pintaa kuin edellisessä pitissä, se vaihdettiin siellä, vaikka vaihtoa ei nähty
+            # (osittainen vaihto ei näy PitSvFlagsissa luotettavasti; 29.11. eturenkaat jäivät kirjaamatta).
+            prev = self.corner_readings[-1] if self.corner_readings else None
+            if prev and prev.get("lap") is not None and self.stall_min_c:
+                fix = [c for c in CORNERS if self.stall_min_c.get(c) is not None and prev["w"].get(c) is not None
+                       and self.stall_min_c[c] > prev["w"][c] + 1.0 and self.corner_start[c] < prev["lap"]]
+                if fix:
+                    for c in fix:
+                        self.corner_start[c] = prev["lap"]
+                    self.corrections.append({"lap": prev["lap"], "corners": fix})
             ages = {c: int(done) - self.corner_start[c] for c in CORNERS}
             # rengaskohtainen lukema (kuluman jakautuminen renkaille)
             if self.stall_min_c and min(self.stall_min_c.values()) < 99.5 and max(ages.values()) > 0:
-                self.corner_readings.append({"age": ages, "w": {c: round(v, 1) for c, v in self.stall_min_c.items()}})
+                self.corner_readings.append({"age": ages, "w": {c: round(v, 1) for c, v in self.stall_min_c.items()}, "lap": int(done)})
                 self.corner_readings = self.corner_readings[-8:]
             # keskiarvolukema vain, kun kaikki renkaat ovat yhtä vanhoja
             age = int(done) - self.tire_age_start
@@ -306,6 +319,10 @@ class Tracker:
                 self.wear_readings.append({"age": age, "w": round(self.stall_min, 1)})
                 self.wear_readings = self.wear_readings[-8:]
             bits = self.chg_bits
+            for i, c in enumerate(CORNERS):   # renkaiden käyttölaskuri kasvoi = rengas vaihdettiin (luotettavin tieto, kun iRacing antaa sen)
+                u0, u1 = self.used0.get(c), src.get(f"{c}TiresUsed")
+                if isinstance(u0, (int, float)) and isinstance(u1, (int, float)) and u1 > u0:
+                    bits |= 1 << i
             if not bits and avg is not None and avg > 99.5:   # kaikki uudet, vaikka bittejä ei nähty
                 bits = 0x0F
             for i, c in enumerate(CORNERS):
@@ -315,7 +332,7 @@ class Tracker:
         return info, w
 
     def averages(self):
-        v = [l for l in self.laps if l["valid"]][-10:]
+        v = [l for l in self.laps if l["valid"] and l["n"] > 1][-10:]   # kisan 1. kierros (lähtö) antaa liian pienen kulutuksen
         if not v:
             return None, None, 0
         clean = v   # kaikki kierrokset mukana, myös offtrack/incident (vain pitti- ja keltaisen lipun kierrokset pois)
@@ -331,7 +348,7 @@ PLAYER = ["DriverMarker", "SessionTime", "SessionNum", "SessionState", "SessionF
           "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
           "Precipitation", "WeatherDeclaredWet", "PitstopActive", "PitRepairLeft", "PitOptRepairLeft", "PlayerCarPitSvStatus",
           "FastRepairUsed", "FastRepairAvailable", "PlayerCarDriverIncidentCount", "PlayerTrackSurface",
-          "LFwearM", "RFwearM", "LRwearM", "RRwearM"]
+          "LFwearM", "RFwearM", "LRwearM", "RRwearM", "LFTiresUsed", "RFTiresUsed", "LRTiresUsed", "RRTiresUsed"]
 
 
 class Field:
@@ -577,7 +594,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.9"
+VERSION = "3.10"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1202,7 +1219,7 @@ class Pusher:
         self.field_s, self.pos_s = max(3, float(field_s)), max(1, float(pos_s))
         self.q, self.lock, self.last = {}, threading.Lock(), {}
         self.ok, self.fail = 0, 0
-        self.stall, self.stint = False, None     # oman auton pittihistoria
+        self.stall, self.stint, self.pit_entries = False, None, {}     # oman auton pittihistoria
         self.sent_lap = None                     # oman auton kierrokset kuskitilastoihin
         self.sess = None                         # uusi sessio tyhjentää oman auton historian
         self.fuph = None                         # tasoitettu FuelUsePerHour ennen ensimmäisiä kierroksia
@@ -1427,7 +1444,7 @@ class Pusher:
             num = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
             rd = tr.corner_readings[-1] if len(tr.corner_readings) > s["nread"] else None
             laps = [l["t"] for l in tr.laps if l["valid"] and s["start"] < l["n"] <= lc]
-            changed = [c for c in CORNERS if s["cs"] and tr.corner_start[c] != s["cs"].get(c)]
+            changed = [c for c in CORNERS if s["cs"] and tr.corner_start[c] != s["cs"].get(c) and tr.corner_start[c] >= lc - 1]   # jälkikorjaus (edellinen pitti) ei ole tämän pitin vaihto
             entry = {"ts": now, "lap": lc, "stintStart": s["start"], "stintLaps": lc - s["start"],
                      "wear": rd["w"] if rd else None, "age": rd["age"] if rd else None, "changed": changed,
                      "fuelAdded": round(fuel - s["fuel_in"], 2) if isinstance(fuel, (int, float)) and isinstance(s["fuel_in"], (int, float)) else None,
@@ -1437,7 +1454,15 @@ class Pusher:
                      "tod": src.get("SessionTimeOfDay")}
             if num and entry["stintLaps"] > 0:
                 self.put(f"pits/{num}/l{lc}", entry)
+                self.pit_entries[lc] = entry
                 log(f"Pitti kirjattu Pitwalliin: kierros {lc}, renkaat {', '.join(changed) or 'ei vaihdettu'}.")
+            while num and tr.corrections:
+                cor = tr.corrections.pop(0)
+                old = self.pit_entries.get(cor["lap"])
+                if old is not None:
+                    old["changed"] = sorted(set(old.get("changed") or []) | set(cor["corners"]), key=CORNERS.index)
+                    self.put(f"pits/{num}/l{cor['lap']}", old)
+                    log(f"Pitti kierroksella {cor['lap']}: renkaat {', '.join(cor['corners'])} vaihdettiin (kuluma parani), korjattu.")
             self.stint = {"start": lc, "tt": [], "air": [], "fuel_in": None, "cs": None, "nread": len(tr.corner_readings)}
         self.stall = stall
 
@@ -1533,6 +1558,7 @@ class Pusher:
                                  "tid": wk.get("TrackID"),
                                  "len": num(scur.get("SessionTime")),          # session pituus sekunteina iRacingista (None = rajaton)
                                  "flags": src.get("SessionFlags"),             # turva-auto (caution) ja liput Pitwallin päätöstukeen
+                                 "state": src.get("SessionState"),             # 4 = kisa käynnissä (ennen sitä Pitwall suunnittelee kisan alusta)
                                  "lapsTotal": num(scur.get("SessionLaps"))})
         # oma auto vain ajavalta koneelta: katsoja tai crew ei näe bensaa, joten se ei saa ylikirjoittaa rigin dataa
         me = drv.get("DriverCarIdx")
@@ -1545,7 +1571,7 @@ class Pusher:
                 getattr(self, "sw_seen", {}).pop(num0, None)   # automaattinen kuskikirjaus alkaa alusta
                 # session tunniste on Firebasessa, joten myös uudelleen käynnistetty Bridge tunnistaa uuden session
                 self.bg(lambda num0=num0, sess=sess, known=self.sess is not None: self.new_session(num0, sess, known))
-            self.sess, self.stint, self.stall, self.sent_lap = sess, None, False, None
+            self.sess, self.stint, self.stall, self.sent_lap, self.pit_entries = sess, None, False, None, {}
         self.track_map(src, wk)
         self.pit_history(src, tr, drivers, me, now)
         if tr.laps and tr.laps[-1]["n"] != self.sent_lap:
@@ -1573,7 +1599,7 @@ class Pusher:
             if a and b and a.get("f2") is not None and b.get("f2") is not None and a["laps"] == b["laps"]:
                 return round(b["f2"] - a["f2"], 1)
             return round((a["prog"] - b["prog"]) * (r["last"] or 0), 1) if a and b and r["last"] else None
-        avg_lap, avg_fuel, _ = tr.averages()
+        avg_lap, avg_fuel, n_avg = tr.averages()
         lc = src.get("LapCompleted", 0) or 0
         fl = src.get("FuelLevel")
         # auton ja radan omat arvot iRacingista, jotta Pitwall ei tarvitse oletuksia
@@ -1595,7 +1621,7 @@ class Pusher:
         self.put(f"cars/{r['num']}", {"ts": now, "src": "rigi", "num": r["num"], "team": r["team"], "cls": r["cls"],
                                       "pos": r["pos"], "cpos": k + 1, "laps": r["laps"], "last": r["last"],
                                       "avg5": avg_lap, "avg3": r["avg3"], "best": r["best"], "fuel": round(fl, 2) if isinstance(fl, (int, float)) else None,
-                                      "fpl": avg_fuel, "fplEst": fpl_est, "estLap": est,
+                                      "fpl": avg_fuel, "nFpl": n_avg, "fplEst": fpl_est, "estLap": est,
                                       "tank": round(fmax * fpct, 1) if fmax else None, "tyres": {c: lc - tr.corner_start[c] for c in CORNERS},
                                       "wearPit": tr.corner_readings[-1] if tr.corner_readings else None,
                                       "stint": r["stint"], "prevStint": r["prevStint"], "pits": r["pits"], "onPit": r["onPit"],

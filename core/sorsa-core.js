@@ -128,7 +128,7 @@
     delete st._demo;
     return st;
   }
-  const BRIDGE_VERSION = '3.9';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
+  const BRIDGE_VERSION = '3.10';   // uusin julkaistu Sorsa Bridge; vanhemmista varoitetaan Pitwallissa
   const vnum = v => String(v || '0').split('.').map(Number).reduce((a, x, i) => a + (x || 0) / Math.pow(100, i), 0);
   const isOnline = cfg => !!(cfg && cfg.type === 'online');
 
@@ -147,11 +147,12 @@
   /* Pakollinen tankkaus ja renkaat joka pitissä (luokan asetus). */
   const mandatoryStop = (rules, cls) => !!classInfo(rules, cls).fullStop;
   /* Kuskien ajorajat: rivi kuskimäärän mukaan, muuten oletusrivi (drivers: 0). Palauttaa kierroksina. */
-  function driverLimits(rules, nDrivers, lapTime, raceS) {
+  function driverLimits(rules, nDrivers, lapTime, raceS, lapsTotal) {
     const d = rules.drivers || {}, L = d.limits || [];
     const row = L.find(x => +x.drivers === nDrivers) || L.find(x => !+x.drivers) || {};
-    /* percent = osuus kisan kierroksista (arvio: kisan pituus / oma kierrosaika; luokan voittaja ajaa vähintään yhtä monta, joten arvio on varovainen) */
-    const conv = v => v == null || v === '' ? Infinity : d.unit === 'minutes' ? Math.floor(v * 60 / (lapTime || 120)) : d.unit === 'percent' ? (raceS > 0 ? Math.floor(v / 100 * raceS / (lapTime || 120)) : Infinity) : +v;
+    /* percent = osuus luokan voittajan kierroksista: lapsTotal (kisan aikana luokan kärjen ennuste, ennen kisaa pitit vähennettynä), muuten kisan pituus / oma kierrosaika */
+    const laps = lapsTotal > 0 ? lapsTotal : raceS > 0 ? raceS / (lapTime || 120) : 0;
+    const conv = v => v == null || v === '' ? Infinity : d.unit === 'minutes' ? Math.floor(v * 60 / (lapTime || 120)) : d.unit === 'percent' ? (laps > 0 ? Math.floor(v / 100 * laps) : Infinity) : +v;
     return { lc: conv(row.cons), lt: conv(row.total), unit: d.unit || 'laps' };
   }
 
@@ -198,6 +199,25 @@
   }
   /* ---------- päätöstuki ---------- */
   /* Kulutuksen yläraja: 90 %:n kvantiili viimeisistä 12 kierroksesta (pittikierrokset pois). Turvallinen, ei optimistinen. */
+  /* Pitti (pits, kierros ajettuna) ja pysähdys (stops, kierros varikkotiellä) kirjautuvat Bridgeltä peräkkäisillä kierrosnumeroilla: yhdistetään kierroksen tarkkuudella. */
+  const stopOf = (st, num, lap) => { const x = (st.stops && st.stops[num]) || {}; return x['l' + lap] || x['l' + (lap + 1)] || null };
+  const pitOf = (st, num, lap) => { const x = (st.pits && st.pits[num]) || {}; return x['l' + lap] || x['l' + (lap - 1)] || null };
+  /* Kulutus per kierros: kierrosdatan mediaani (10 viimeisintä vihreää kierrosta, ei kierrosta 1 eikä pittikierroksia), kun niitä on vähintään 3;
+     muuten Bridgen keskiarvo, jos se on vähintään 3 kierroksesta, muuten fb (asetus). Kisan alun 1–2 kierrosta antavat liian pienen kulutuksen. */
+  function fuelPerLap(st, num, fb) {
+    const c = (st.cars && st.cars[num]) || {}, pl = new Set();
+    [...Object.values((st.pits && st.pits[num]) || {}), ...Object.values((st.stops && st.stops[num]) || {})].forEach(p => { if (p && p.lap != null) { pl.add(p.lap); pl.add(p.lap + 1) } });
+    const v = Object.entries((st.laps && st.laps[num]) || {}).map(([k, x]) => ({ n: +k.slice(1), ...(x || {}) })).filter(l => l.n >= 2 && l.ok && l.fuel > 0 && !pl.has(l.n)).sort((a, b) => a.n - b.n).slice(-10).map(l => l.fuel);
+    if (v.length >= 3) return med(v);
+    if (c.fpl > 0 && (c.nFpl || 0) >= 3) return c.fpl;
+    return fb > 0 ? fb : (c.fpl || c.fplEst || null);
+  }
+  /* Luokan kärjen ennustettu kierrosmäärä maaliin (kuskirajan %-yksikkö): kärjen kierrokset + jäljellä oleva aika / kärjen kierrosaika. */
+  function leaderLaps(st, num, remain) {
+    const rows = (st.field && st.field.rows) || [], me = rows.find(r => String(r.num) === String(num)); if (!me || !(remain >= 0)) return null;
+    const lead = rows.filter(r => r.cls === me.cls).sort((a, b) => (a.pos || 999) - (b.pos || 999))[0], lt = lead && (lead.avg3 || lead.last);
+    return lead && lead.laps > 0 && lt > 0 ? lead.laps + remain / lt : null;
+  }
   function fuelHi(st, num) {
     const L = Object.entries((st.laps && st.laps[num]) || {}).filter(([k, v]) => v && v.fuel > 0 && +k.slice(1) > 0).sort((a, b) => +a[0].slice(1) - +b[0].slice(1)).map(([, v]) => v.fuel).slice(-12);
     if (L.length < 3) return null;
@@ -206,7 +226,7 @@
   }
   /* Pitti-ikkuna: aikaisin kierros, jolla pitti ei lisää pysähdyksiä, ja viimeisin, johon bensa (yläraja) ja kuskin ajoraja riittävät. */
   function pitWindow(st, num, o) {
-    const c = (st.cars && st.cars[num]) || {}, fpl = c.fpl || c.fplEst;
+    const c = (st.cars && st.cars[num]) || {}, fpl = fuelPerLap(st, num, o.fpl);
     if (c.fuel == null || !fpl || !(o.lt > 0) || !(o.remain > 0)) return null;
     const hi = Math.max(fpl, fuelHi(st, num) || fpl * 1.03), laps = c.laps || 0;
     const fuelLaps = Math.floor(c.fuel / hi), tank = c.tank || o.tank, stintLen = tank ? Math.max(1, Math.floor(tank / hi)) : null;
@@ -276,5 +296,5 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
-  window.Sorsa = { createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, fuelPerLap, stopOf, pitOf, leaderLaps, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

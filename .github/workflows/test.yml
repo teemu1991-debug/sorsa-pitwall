@@ -1,6 +1,6 @@
 name: Testit
 
-# Savutestit jokaisesta näkymästä ja Bridgen käännös jokaisella pushilla.
+# Savutestit jokaisesta näkymästä, Bridgen käännös ja Pitwallin ja Plannerin käytännön testit jokaisella pushilla.
 # Punainen rasti GitHubissa = jokin näkymä hajosi; korjaa ennen kisaa.
 on:
   push:
@@ -23,3 +23,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Savutestit
         run: python tests/smoke.py
+      - name: Käytännön testit (Pitwall ja Planner yhdessä, paikallinen tietokanta)
+        run: python tests/e2e.py

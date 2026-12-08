@@ -7,9 +7,9 @@
 <title>Sorsa Driver</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.9">
-<script src="../core/sorsa-core.js?v=3.9"></script>
-<script src="../core/sorsa-models.js?v=3.9"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.10">
+<script src="../core/sorsa-core.js?v=3.10"></script>
+<script src="../core/sorsa-models.js?v=3.10"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -127,17 +127,17 @@ function render(){
   if(!me&&c.fuel==null){$('main').innerHTML='<div class="empty">Odotetaan dataa: auto ei ole vielä radalla tai Bridge ei lähetä.</div>';renderMsg();return}
 
   // bensa ja pitti
-  const fpl=c.fpl||c.fplEst,fl=c.fuel!=null&&fpl?Math.floor(c.fuel/fpl):null,tank=c.tank||cfg.tank;
+  const fpl=Sorsa.fuelPerLap(S,car,cfg.fpl),fl=c.fuel!=null&&fpl?Math.floor(c.fuel/fpl):null,tank=c.tank||cfg.tank;
   const pitLap=fl!=null?laps+fl:null;
   // kuskin rajat
-  const nD=(cfg.drivers||[]).length||1,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120,(S.session?.len>0&&S.session.len<604800?S.session.len:S.config?.raceLen)||0);
+  const nD=(cfg.drivers||[]).length||1,ss0=S.session||{},rem0=ss0.remain!=null?ss0.remain-(live&&ss0.ts?Date.now()/1000-ss0.ts:0):null,lim=Sorsa.driverLimits(R(),nD,c.avg3||c.avg5||c.estLap||120,(ss0.len>0&&ss0.len<604800?ss0.len:S.config?.raceLen)||0,isRace()&&rem0!=null?Sorsa.leaderLaps(S,car,Math.max(0,rem0)):null);
   const cons=cur?Math.max(0,laps-cur.lap):laps;
   let tot=0;sw.forEach((s,i)=>{if(s.name===cur?.name)tot+=Math.max(0,(i+1<sw.length?sw[i+1].lap:laps)-s.lap)});
   const consLeft=isFinite(lim.lc)?lim.lc-cons:null,totLeft=isFinite(lim.lt)?lim.lt-tot:null;
   const stintEnd=Math.min(...[fl,consLeft,totLeft].filter(v=>v!=null));
   const why=stintEnd===fl?'bensa':stintEnd===consLeft?'ajoraja peräkkäin':'ajoraja yhteensä';
   const ss=S.session||{},rem=ss.remain!=null?ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0):null;
-  const pw=rem?Sorsa.pitWindow(S,car,{lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;
+  const pw=rem?Sorsa.pitWindow(S,car,{fpl,lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;
   const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
   // seuraava kuski suunnitelmasta
   const order=S.config?.plan?.cars?.[car]?.order||cfg.drivers||[],ci=order.indexOf(cur?.name),next=order.length>1&&ci>=0?order[(ci+1)%order.length]:null;

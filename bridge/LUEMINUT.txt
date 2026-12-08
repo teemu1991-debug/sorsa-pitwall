@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.9 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.10 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -138,3 +138,9 @@ ratakartta). Tiimin bensa, renkaat, suunnitelmat ja viestit eivät mene sinne.
 v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Event In Telemetry"
 (oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
 Pitwall näyttää viestin kuitatuksi.
+
+v3.10: Renkaanvaihdon tunnistus korjattu. Osittainen vaihto (esim. vain eturenkaat) jäi aiemmin
+kirjaamatta, jolloin renkaiden ikä ja kulumaennuste menivät väärin. Nyt vaihto luetaan iRacingin
+renkaiden käyttölaskureista, ja jos rengas on seuraavassa pitissä paremmassa kunnossa kuin edellisessä,
+edellinen pitti korjataan jälkikäteen. Kisan ensimmäinen kierros ei enää vaikuta keskikulutukseen,
+ja Pitwall tietää, milloin kisa on oikeasti alkanut (gridi ei ole vielä kisaa).
