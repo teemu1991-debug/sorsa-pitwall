@@ -192,15 +192,15 @@ function renderField(x){
   const fs=parseFloat(getComputedStyle(document.body).fontSize)||20,nFit=FITN||Math.max(6,Math.floor((($('main').clientHeight||800)-fs*5.2)/(fs*2.05)));
   let show=all.map((r,i)=>i);if(all.length>nFit&&me){const i0=all.indexOf(me),keep=new Set([0,1,2]);let lo=i0,hi=i0;while(keep.size+(hi-lo+1)<nFit&&(lo>0||hi<all.length-1)){if(lo>0)lo--;if(keep.size+(hi-lo+1)<nFit&&hi<all.length-1)hi++}for(let i=lo;i<=hi;i++)keep.add(i);show=[...keep].sort((a,b)=>a-b)}
   let prev=-1;const cpos={};const body=show.map(i=>{const r=all[i],v=rel(r),st=lastStop(r.num),mine=r===me,inc=r.inc;
-    const sep=prev>=0&&i-prev>1?'<tr class="gap"><td colspan="17">⋯</td></tr>':'';prev=i;
+    const sep=prev>=0&&i-prev>1?'<tr class="gap"><td colspan="18">⋯</td></tr>':'';prev=i;
     const cp=all.filter(x=>x.cls===r.cls).indexOf(r)+1,g=i&&race?Sorsa.gap(lead,r):null,lic=String(r.lic||'');
     const relTxt=v==null?'':(v>0?'+':'−')+(Math.abs(v)>=60?Sorsa.hms(Math.abs(v)).replace(/^0:/,''):D(Math.abs(v)));
     return sep+`<tr class="${mine?'me':''}${r.onPit?' inpit':''}"><td>${r.pos||i+1}</td><td>${cp}</td><td><span class="no" style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td>
       <td class="l nm"><b>${esc(r.team||'')}</b><span>${esc(r.driver||'')}${r.car?' · '+esc(r.car):''}</span></td><td>${r.ir??''}</td><td>${lic?`<span class="lic" style="background:${LICC[lic[0]]||'#555'}">${esc(lic)}</span>`:''}</td>
       <td>${relTxt}</td><td>${mine?'':spark(r.num)}</td><td>${i?(g?Sorsa.gapTxt(g):''):''}</td>
-      <td>${Sorsa.lap(r.last)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits??''}</td>
+      <td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best<=best?'pb':''}">${Sorsa.lap(r.best)}</td><td>${r.laps??''}</td><td>${r.stint??''}</td><td>${r.pits??''}</td>
       <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
-  $('main').innerHTML=hud+`<div class="ft"><table><thead><tr><th>P</th><th>L</th><th>#</th><th class="l">Tiimi / kuski</th><th>iR</th><th>Lis.</th><th title="Ero omaan autoon">Oma ero</th><th>Trendi</th><th>Ero kärkeen</th><th>Viimeisin</th><th>Paras</th><th>Krs</th><th>Stintti</th><th>Pitit</th><th>Pit lane</th><th>Paikallaan</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  $('main').innerHTML=hud+`<div class="ft"><table><thead><tr><th>P</th><th>L</th><th>#</th><th class="l">Tiimi / kuski</th><th>iR</th><th>Lis.</th><th title="Ero omaan autoon">Oma ero</th><th>Trendi</th><th>Ero kärkeen</th><th>Viimeisin</th><th>Ka 3 krs</th><th>Paras</th><th>Krs</th><th>Stintti</th><th>Pitit</th><th>Pit lane</th><th>Paikallaan</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
   // mitataan, montako riviä oikeasti mahtuu (viestibanneri vie tilaa), ja käytetään seuraavalla piirrolla
   const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight-0.6));/* varaa tilaa ⋯-riville */if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
 }
