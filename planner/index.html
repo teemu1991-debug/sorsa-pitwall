@@ -258,7 +258,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="r"><label for="tsel">Taktiikka</label><select id="tsel" class="in" style="width:auto;max-width:100%;text-align:left"></select></div>
 <div class="r" data-f="sc"><label for="ssel">Skenaario</label><select id="ssel" class="in" style="width:auto;text-align:left"><option value="0">Ei turva-autoa</option><option value="1">1 turva-auto (stintti 2)</option><option value="2">2 turva-autoa (stintit 2 ja 4)</option></select></div>
 <div class="r" data-f="drv"><label for="inc">Incidenttiraja koko kisalle</label><input class="in" id="inc" value="49" inputmode="decimal"><span class="u">x</span></div>
-<div class="ibtbar" id="xferBar" hidden style="margin:10px 0 0"><select class="in" id="xferCar" aria-label="Pitwallin auto"></select><button type="button" id="xferBtn">Siirrä Pitwallin stint planiin</button><span class="sub" id="xferMsg">Siirtää stinttien pituudet, kuskit, kierrosajan, kulutuksen, kisan pituuden ja pittiarvot kisan Pitwalliin. Tankki tulee iRacingista, kun auto on radalla.</span></div>
+<div class="ibtbar" id="xferBar" hidden style="margin:10px 0 0"><select class="in" id="xferCar" aria-label="Pitwallin auto"></select><button type="button" id="xferBtn">Siirrä Pitwallin stint planiin</button><button type="button" id="xferGet" class="ghost">Hae kuskit stint planista</button><span class="sub" id="xferMsg">Siirtää stinttien pituudet, kuskit, kierrosajan, kulutuksen, kisan pituuden ja pittiarvot kisan Pitwalliin. Tankki tulee iRacingista, kun auto on radalla. Hae kuskit tuo Pitwallissa tehdyt kuskimuutokset takaisin Planneriin.</span></div>
 <div class="scroll" style="margin-top:8px"><table><thead id="schH"></thead><tbody id="sch"></tbody></table></div>
 <p class="note" id="drvsum"></p>
 <datalist id="drvlist"></datalist>
@@ -848,6 +848,13 @@ if(window.Sorsa&&Sorsa.KEY)Sorsa.get("config/name").then(n=>{if(n){$("rname").te
 async function xferInit(){if(!(window.Sorsa&&Sorsa.KEY))return;let cars={};try{cars=await Sorsa.get("config/cars")||{}}catch(e){}
   const ks=Object.keys(cars);if(!ks.length)return;$("xferBar").hidden=false;
   $("xferCar").innerHTML=ks.map(k=>`<option value="${esc(k)}">#${esc(k)} ${esc(cars[k].crew||"")}</option>`).join("")}
+/* Stint planista takaisin: Plannerista siirretyt kuskit ja Pitwallissa tehdyt muutokset (over[n].d) */
+$("xferGet").onclick=async()=>{const num=$("xferCar").value;if(!num)return;
+  try{const p=await Sorsa.get("config/plan/cars/"+num)||{},dr=p.drivers||[],ov=p.over||{},x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k],n=q?q.st.length:dr.length;let ch=0;
+    for(let i=0;i<n;i++){const d=(ov[i+1]&&ov[i+1].d)||dr[i];if(d&&d!==(names[i]!=null?names[i]:(DEF_DRV[i]||""))){names[i]=d;ch++}}
+    save();renderSch();
+    $("xferMsg").textContent=!dr.length&&!Object.keys(ov).length?`Autolla #${num} ei ole vielä stint plania.`:ch?`Haettu stint planista: ${ch} stintin kuski päivitetty.`:"Stint planin kuskit ovat samat kuin Plannerissa.";
+  }catch(e){$("xferMsg").textContent="Haku epäonnistui: "+(e.message||e)}};
 $("xferBtn").onclick=async()=>{
   const num=$("xferCar").value,x=selT(),k=F.sc?+V("ssel")||0:0,q=x.r[k];if(!num||!q)return;
   // stinttien pituudet kokonaisina kierroksina (viimeinen stintti jatkuu maaliin) ja kuskit stinteittäin
