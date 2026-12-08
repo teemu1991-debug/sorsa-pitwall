@@ -625,6 +625,13 @@ function optLine(num){if(!window.SorsaModels?.dpStints||!isRace())return'';const
   const html=!d?'':!d.Ls.length?`<div class="mute" style="font-size:13px">Optimi maaliin: ei pittejä</div>`:
     `<div class="mute" style="font-size:13px">Optimi maaliin: pitti krs <b>${(c.laps||0)+d.first}</b> (${d.first} krs päästä), ${d.Ls.length} ${d.Ls.length===1?'pitti':'pittiä'}, stintit ${[...d.Ls,d.last].join(' + ')}${d.ms.some(Boolean)?` · renkaat pitissä ${d.ms.map((m,i)=>m?i+1:null).filter(Boolean).join(', ')}`:''}</div>`;
   OPTC[num]={key,html};return html}
+/* Pitwallin laskema stint plan talteen (config/plan/cars/{auto}/snap), jotta Planner voi hakea sen: stintit, kuskit ja renkaat.
+   Kirjoitetaan vain kun suunnitelma muuttuu. */
+const SNAPSIG={};
+function planSnap(){if(!KEY||demoOn||!S.config?.cars)return;for(const num of Object.keys(S.config.cars)){let rows;try{rows=[...(pastStints(num)||[]),...buildPlan(num).rows]}catch(e){continue}   /* koko kisa: ajetut + suunnitellut */if(!rows?.length)continue;
+  const snap={stints:rows.map(r=>Math.round(r.laps||0)),drivers:rows.map(r=>r.d||''),tyres:rows.map(r=>!!r.tyre)},sig=JSON.stringify(snap),old=S.config?.plan?.cars?.[num]?.snap;
+  if(SNAPSIG[num]===sig)continue;SNAPSIG[num]=sig;if(old&&JSON.stringify({stints:old.stints,drivers:old.drivers,tyres:old.tyres})===sig)continue;save('config/plan/cars/'+num+'/snap',{...snap,ts:Date.now()/1000})}}
+setInterval(planSnap,20000);setTimeout(planSnap,4000);
 function renderPlan(){
   if(view!=='plan')return;
   const nums=Object.keys(S.config?.cars||{}),CM=colorMap(),plans={};nums.forEach(n=>plans[n]=buildPlan(n));

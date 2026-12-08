@@ -356,7 +356,9 @@ const set=(id,t)=>{const e=$(id);if(e)e.textContent=t};
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const KEY="bensalaskuri-v4",PRESET_VER=6;
-const DEF_DRV=["Teemu Korhonen","Teemu Korhonen","Teemu Korhonen","Ossi Peltola","Ossi Peltola","Ossi Peltola","Teemu Korhonen","Teemu Korhonen","Teemu Korhonen","Ossi Peltola"];
+let DEF_DRV=["Kuski 1","Kuski 1","Kuski 1","Kuski 2","Kuski 2","Kuski 2","Kuski 1","Kuski 1","Kuski 1","Kuski 2"];
+/* Kuskit syötetään vain Pitwallin asetuksiin (auton kuskit). Kisan kanssa Planner valitsee stinttien kuskit niistä. */
+let ROSTER=[];
 const FEATS=[["sc","Turva-autot"],["traf","Muut luokat (liikenne)"],["save","Bensansäästö"],["corner","Yksittäisten renkaiden vaihto"],["mand","Pitsäännöt"],["cal","Kierrosaikamittaukset"],["drv","Kuskit ja incidentit"]];
 const FDEF={sc:true,traf:true,save:true,corner:false,mand:false,cal:false,drv:true};
 let F={...FDEF},I={},D={},TACS=[],BASE=null,ALL=[],names={},tselKey="",SCHD=[],SPLAY=null;
@@ -659,17 +661,17 @@ function renderSch(){
     const nm=names[i]!=null?names[i]:(DEF_DRV[i]||"");
     const incC=I.inc>0?fx(I.inc*Math.min(1,(t+dur-I.clock)/T),1):"–";
     const tg=s.rate<I.f-1e-6?`<span class="bad">${fx(s.rate,2)}</span>`:fx(I.f,2);
-    h+=`<tr><td>${i+1}</td>${F.drv?`<td><input class="drv" list="drvlist" data-i="${i}" value="${esc(nm)}" aria-label="Kuski, stintti ${i+1}"></td>`:""}<td>${clk(t)}</td><td>${clk(t+dur)}</td><td>${from}–${to}${s.sc?' <span class="tag">SC</span>':""}</td>${F.save?`<td>${tg}</td>`:""}<td style="text-align:left">${pit?`${pit.lit>0.05?fx(pit.lit,1)+" l":"ei bensaa"} · ${glyph(pit.m)} ${subsetName(pit.m)} · ${fx(pit.time,1)} s`:"maali"}</td>${F.traf?`<td>${traf(cum-s.l,cum)}</td>`:""}${F.drv?`<td>${incC}</td>`:""}</tr>`;
+    h+=`<tr><td>${i+1}</td>${F.drv?`<td>${ROSTER.length?`<select class="drv" data-i="${i}" aria-label="Kuski, stintti ${i+1}">${[...new Set([...ROSTER,nm].filter(Boolean))].map(o=>`<option ${o===nm?"selected":""}>${esc(o)}</option>`).join("")}</select>`:`<input class="drv" list="drvlist" data-i="${i}" value="${esc(nm)}" aria-label="Kuski, stintti ${i+1}">`}</td>`:""}<td>${clk(t)}</td><td>${clk(t+dur)}</td><td>${from}–${to}${s.sc?' <span class="tag">SC</span>':""}</td>${F.save?`<td>${tg}</td>`:""}<td style="text-align:left">${pit?`${pit.lit>0.05?fx(pit.lit,1)+" l":"ei bensaa"} · ${glyph(pit.m)} ${subsetName(pit.m)} · ${fx(pit.time,1)} s`:"maali"}</td>${F.traf?`<td>${traf(cum-s.l,cum)}</td>`:""}${F.drv?`<td>${incC}</td>`:""}</tr>`;
     t+=dur+(pit?pit.time:0)});
   const cols=6+(F.drv?2:0)+(F.save?1:0)+(F.traf?1:0);
   h+=`<tr><td colspan="${cols}" style="text-align:left">Kisa päättyy klo ${clk(I.clock+T)}. Kierroksia yhteensä ${fx(cum,1)}.</td></tr>`;
   $("sch").innerHTML=h;
-  $("sch").querySelectorAll("input.drv").forEach(e=>e.addEventListener("input",()=>{names[e.dataset.i]=e.value;save();drvSum()}));
+  $("sch").querySelectorAll(".drv").forEach(e=>e.addEventListener(e.tagName==="SELECT"?"change":"input",()=>{names[e.dataset.i]=e.value;save();drvSum()}));
   drvSum();
 }
 function drvSum(){
   if(!F.drv){set("drvsum","");return}
-  const tot={},cnt={};document.querySelectorAll("#sch input.drv").forEach(inp=>{const i=+inp.dataset.i,nm=inp.value.trim()||"(nimetön)";tot[nm]=(tot[nm]||0)+(SCHD[i]||0);cnt[nm]=(cnt[nm]||0)+1});
+  const tot={},cnt={};document.querySelectorAll("#sch .drv").forEach(inp=>{const i=+inp.dataset.i,nm=inp.value.trim()||"(nimetön)";tot[nm]=(tot[nm]||0)+(SCHD[i]||0);cnt[nm]=(cnt[nm]||0)+1});
   set("drvsum","Ajoaika: "+Object.keys(tot).map(n=>{const m=Math.round(tot[n]/60);return `${n} ${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")} min (${cnt[n]} stinttiä)`}).join(", ")+". Pittiaika lasketaan seuraavan kuskin aikaan.");
   $("drvlist").innerHTML=Object.keys(tot).map(n=>`<option value="${esc(n)}">`).join("");
 }
@@ -901,18 +903,22 @@ async function xferInit(){if(!(window.Sorsa&&Sorsa.KEY)){   // demo / ilman kisa
   $("xferMsg").textContent="Siirto Pitwalliin toimii, kun Planner avataan kisan linkistä (Pitwall → Planner). Demossa ei ole kisaa, johon siirtää.";return}let cars={};try{cars=await Sorsa.get("config/cars")||{}}catch(e){}
   const ks=Object.keys(cars);if(!ks.length)return;$("xferBar").hidden=false;
   $("xferCar").innerHTML=ks.map(k=>`<option value="${esc(k)}">#${esc(k)} ${esc(cars[k].crew||"")}</option>`).join("");
-  let pick="";try{pick=localStorage.getItem(KEY+"-xfercar")||""}catch(e){}if(ks.includes(pick))$("xferCar").value=pick}
+  let pick="";try{pick=localStorage.getItem(KEY+"-xfercar")||""}catch(e){}if(ks.includes(pick))$("xferCar").value=pick;loadRoster()}
 /* Autokohtainen profiili: eri autoilla eri tankki, kulutus ja tankkausnopeus. Valinta lataa auton viimeksi siirretyt arvot. */
-$("xferCar").onchange=async()=>{const num=$("xferCar").value;try{localStorage.setItem(KEY+"-xfercar",num)}catch(e){}
+async function loadRoster(){const num=$("xferCar").value;if(!num||!Sorsa.KEY)return;try{const c=await Sorsa.get("config/cars/"+num);ROSTER=(c&&c.drivers||[]).filter(Boolean);
+    if(ROSTER.length){DEF_DRV=Array.from({length:60},(_,i)=>ROSTER[i%ROSTER.length]);F.drv=true;applyF()}renderSch()}catch(e){}}
+$("xferCar").onchange=async()=>{const num=$("xferCar").value;try{localStorage.setItem(KEY+"-xfercar",num)}catch(e){}loadRoster();
   try{const p=await Sorsa.get("config/planner/"+num);if(p&&p.v){Object.entries(p.v).forEach(([k,x])=>{if($(k)&&k!=="trk")$(k).value=x});if(p.F)F={...FDEF,...p.F};if(p.trk&&$("trk").querySelector(`option[value="${p.trk}"]`))$("trk").value=p.trk;applyF();calc();$("xferMsg").textContent=`Ladattu auton #${num} profiili (${new Date(p.ts*1000).toLocaleString("fi-FI")}).`}
     else $("xferMsg").textContent=`Autolla #${num} ei vielä ole profiilia: syötä arvot tai opeta kisan datasta, ja tallenna siirtämällä stint planiin.`}catch(e){}};
 /* Stint planista takaisin: Plannerista siirretyt kuskit ja Pitwallissa tehdyt muutokset (over[n].d) */
 $("xferGet").onclick=async()=>{const num=$("xferCar").value;if(!num)return;
-  try{const p=await Sorsa.get("config/plan/cars/"+num)||{},dr=p.drivers||[],ov=p.over||{},x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k],n=q?q.st.length:dr.length;let ch=0;
+  try{const p=await Sorsa.get("config/plan/cars/"+num)||{},sn=p.snap&&p.snap.stints?.length?p.snap:null;
+    if(sn){p.stints=sn.stints.slice(0,-1);p.drivers=sn.drivers;p.over={};sn.tyres.slice(0,-1).forEach((t,i)=>p.over[i+1]={t:!!t})}
+    const dr=p.drivers||[],ov=p.over||{},x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k],n=q?q.st.length:dr.length;let ch=0;
     for(let i=0;i<n;i++){const d=(ov[i+1]&&ov[i+1].d)||dr[i];if(d&&d!==(names[i]!=null?names[i]:(DEF_DRV[i]||""))){names[i]=d;ch++}}
     const ls=(p.stints||[]).map(Number).filter(x=>x>0);SPLAY=ls.length?{Ls:ls,ms:ls.map((_,i)=>{const t=ov[i+1]?.t;return t===true?15:t===false?0:null})}:null;
     if(SPLAY){calc();const sp=ALL.find(x=>x.kind==="sp");if(sp)pick(sp.key)}else{save();renderSch()}
-    $("xferMsg").textContent=!dr.length&&!Object.keys(ov).length?`Autolla #${num} ei ole vielä stint plania.`:ch?`Haettu stint planista: ${ls.length?ls.length+" stinttiä omaksi taktiikaksi, ":""}${ch} stintin kuski päivitetty.`:"Stint planin kuskit ovat samat kuin Plannerissa.";
+    $("xferMsg").textContent=!dr.length&&!Object.keys(ov).length?`Autolla #${num} ei ole vielä stint plania. Avaa kisa Pitwallissa, niin suunnitelma tallentuu.`:ch?`Haettu stint planista: ${ls.length?ls.length+" stinttiä omaksi taktiikaksi, ":""}${ch} stintin kuski päivitetty.`:"Stint planin kuskit ovat samat kuin Plannerissa.";
   }catch(e){$("xferMsg").textContent="Haku epäonnistui: "+(e.message||e)}};
 $("xferBtn").onclick=async()=>{
   const num=$("xferCar").value,x=selT(),k=F.sc?+V("ssel")||0:0,q=x.r[k];if(!num||!q)return;
