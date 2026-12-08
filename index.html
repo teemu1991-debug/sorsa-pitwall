@@ -544,6 +544,9 @@ function carP(num){ // auton arvot: mitattu > Bridgen arvio iRacingista > asetus
   const c=S.cars[num]||{},cfg=S.config?.cars?.[num]||{},tank=c.tank||cfg.tank||100,fpl=c.fpl||cfg.fpl||c.fplEst||12,lt=c.avg3||c.avg5||cfg.lap||c.estLap||(c.best?c.best*1.02:500);
   return{tank,fpl,lt,sl:Math.max(1,Math.floor(tank/fpl)),est:!(c.fpl&&(c.avg3||c.avg5))};
 }
+/* Turva-autopitti: montako pittiä maaliin, jos pitataan nyt (täysi tankki) tai jatketaan nykyisellä bensalla. Turva-auton hitaat kierrokset jätetään huomiotta (varovainen arvio). */
+function scStops(num){const c=S.cars[num]||{},cp=carP(num),T=timing(num),L=Math.max(0,(T.remain||0)/cp.lt),sl=Math.max(1,cp.sl),fl=c.fuel!=null?c.fuel/cp.fpl:sl;
+  return{now:1+Math.ceil(Math.max(0,L-sl)/sl-1e-9),later:Math.ceil(Math.max(0,L-fl)/sl-1e-9)}}
 /* Kisan pituus: iRacingin session pituus kisan aikana, muuten Asetusten arvo, muuten 24 h. */
 function raceLen(){const ss=S.session||{};if(isRace()&&ss.len>0&&ss.len<7*86400)return ss.len;return S.config?.raceLen>0?S.config.raceLen:24*3600}
 const hm=s=>Math.floor(s/3600)+':'+String(Math.round(s/60)%60).padStart(2,'0');
@@ -717,7 +720,10 @@ function renderAlerts(){
   });
   // turva-auto: pitti kannattaa, jos pittiikkuna on auki (pit lane loss pienenee)
   const fl=+(S.session?.flags||0);if(R().safetyCar&&(fl&0xC000))Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)}),lap=S.cars[num]?.laps||0;
-    if(w&&!w.finish){out.push(lap>=w.earliest?[3,'bad',`Turva-auto: #${num} pittaa nyt, ikkuna auki (krs ${w.earliest}–${w.latest})${AUTOMSG?' · kuskille lähetetty BOX':''}`]:[2,'warn',`Turva-auto: #${num} pittiikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);if(lap>=w.earliest)autoSend(num,'sc','TURVA-AUTO: BOX')}});
+    if(w&&!w.finish){if(lap<w.earliest){out.push([2,'warn',`Turva-auto: #${num} pittiikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);return}
+      const k=scStops(num);
+      if(k.now>k.later)out.push([2,'warn',`Turva-auto: #${num} älä pittaa: pitti nyt lisäisi pysähdyksen (${k.now} vs ${k.later} pittiä maaliin)`]);
+      else{out.push([3,'bad',`Turva-auto: #${num} pittaa nyt: pittien määrä ei kasva (${k.now} maaliin), ikkuna krs ${w.earliest}–${w.latest}${AUTOMSG?' · kuskille lähetetty BOX':''}`]);autoSend(num,'sc','TURVA-AUTO: BOX')}}});
   if(!(fl&0xC000))delete AUTOSENT.sc;
   // kilpailija pittasi: edellä tai takana oleva meni pittiin (näkyy minuutin)
   const nowS=Date.now()/1000,rows=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);
