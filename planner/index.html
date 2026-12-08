@@ -258,7 +258,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="r"><label for="tsel">Taktiikka</label><select id="tsel" class="in" style="width:auto;max-width:100%;text-align:left"></select></div>
 <div class="r" data-f="sc"><label for="ssel">Skenaario</label><select id="ssel" class="in" style="width:auto;text-align:left"><option value="0">Ei turva-autoa</option><option value="1">1 turva-auto (stintti 2)</option><option value="2">2 turva-autoa (stintit 2 ja 4)</option></select></div>
 <div class="r" data-f="drv"><label for="inc">Incidenttiraja koko kisalle</label><input class="in" id="inc" value="49" inputmode="decimal"><span class="u">x</span></div>
-<div class="ibtbar" id="xferBar" hidden style="margin:10px 0 0"><select class="in" id="xferCar" aria-label="Pitwallin auto"></select><button type="button" id="xferBtn">Siirrä Pitwallin stint planiin</button><button type="button" id="xferGet" class="ghost">Hae kuskit stint planista</button><span class="sub" id="xferMsg">Siirtää stinttien pituudet, kuskit, kierrosajan, kulutuksen, kisan pituuden ja pittiarvot kisan Pitwalliin. Tankki tulee iRacingista, kun auto on radalla. Hae kuskit tuo Pitwallissa tehdyt kuskimuutokset takaisin Planneriin.</span></div>
+<div class="ibtbar" id="xferBar" hidden style="margin:10px 0 0"><select class="in" id="xferCar" aria-label="Auto (profiili ja stint plan)"></select><button type="button" id="xferBtn">Siirrä Pitwallin stint planiin</button><button type="button" id="xferGet" class="ghost">Hae kuskit stint planista</button><span class="sub" id="xferMsg">Siirtää stinttien pituudet, kuskit, kierrosajan, kulutuksen, kisan pituuden ja pittiarvot kisan Pitwalliin. Tankki tulee iRacingista, kun auto on radalla. Hae kuskit tuo Pitwallissa tehdyt kuskimuutokset takaisin Planneriin. Jokaisella autolla on oma profiili: auton valinta lataa sen arvot, ja siirto tallentaa ne.</span></div>
 <div class="scroll" style="margin-top:8px"><table><thead id="schH"></thead><tbody id="sch"></tbody></table></div>
 <p class="note" id="drvsum"></p>
 <datalist id="drvlist"></datalist>
@@ -901,7 +901,12 @@ if(window.Sorsa&&Sorsa.KEY)Sorsa.get("config/name").then(n=>{if(n){$("rname").te
 /* ---------- siirto Pitwallin stint planiin ---------- */
 async function xferInit(){if(!(window.Sorsa&&Sorsa.KEY))return;let cars={};try{cars=await Sorsa.get("config/cars")||{}}catch(e){}
   const ks=Object.keys(cars);if(!ks.length)return;$("xferBar").hidden=false;
-  $("xferCar").innerHTML=ks.map(k=>`<option value="${esc(k)}">#${esc(k)} ${esc(cars[k].crew||"")}</option>`).join("")}
+  $("xferCar").innerHTML=ks.map(k=>`<option value="${esc(k)}">#${esc(k)} ${esc(cars[k].crew||"")}</option>`).join("");
+  let pick="";try{pick=localStorage.getItem(KEY+"-xfercar")||""}catch(e){}if(ks.includes(pick))$("xferCar").value=pick}
+/* Autokohtainen profiili: eri autoilla eri tankki, kulutus ja tankkausnopeus. Valinta lataa auton viimeksi siirretyt arvot. */
+$("xferCar").onchange=async()=>{const num=$("xferCar").value;try{localStorage.setItem(KEY+"-xfercar",num)}catch(e){}
+  try{const p=await Sorsa.get("config/planner/"+num);if(p&&p.v){Object.entries(p.v).forEach(([k,x])=>{if($(k)&&k!=="trk")$(k).value=x});if(p.F)F={...FDEF,...p.F};if(p.trk&&$("trk").querySelector(`option[value="${p.trk}"]`))$("trk").value=p.trk;applyF();calc();$("xferMsg").textContent=`Ladattu auton #${num} profiili (${new Date(p.ts*1000).toLocaleString("fi-FI")}).`}
+    else $("xferMsg").textContent=`Autolla #${num} ei vielä ole profiilia: syötä arvot tai opeta kisan datasta, ja tallenna siirtämällä stint planiin.`}catch(e){}};
 /* Stint planista takaisin: Plannerista siirretyt kuskit ja Pitwallissa tehdyt muutokset (over[n].d) */
 $("xferGet").onclick=async()=>{const num=$("xferCar").value;if(!num)return;
   try{const p=await Sorsa.get("config/plan/cars/"+num)||{},dr=p.drivers||[],ov=p.over||{},x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k],n=q?q.st.length:dr.length;let ch=0;
@@ -916,7 +921,8 @@ $("xferBtn").onclick=async()=>{
   const drivers=q.st.map((s,i)=>(names[i]!=null?names[i]:(DEF_DRV[i]||"")).trim());
   const order=[...new Set(drivers.filter(Boolean))];
   try{
-    await Sorsa.patch("config/cars/"+num,{tank:I.tank,lap:+I.lap.toFixed(3),fpl:+I.f.toFixed(3)});
+    await Sorsa.patch("config/cars/"+num,{tank:I.tank,lap:+I.lap.toFixed(3),fpl:+I.f.toFixed(3),rate:I.rate,tt:I.tr});
+    await Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().map(id=>[id,$(id).value])),F,trk:$("trk").value,ts:Date.now()/1000});   // auton profiili
     await Sorsa.patch("config/pitcal",{rate:I.rate,tt:I.tr,loss:I.pl,sim:!!I.sim});
     await Sorsa.put("config/raceLen",Math.round(I.race*60));
     const plan={stints,drivers:F.drv?drivers:null,src:"Sorsa Planner: "+x.name,ts:Date.now()/1000};if(F.drv&&order.length)plan.order=order;

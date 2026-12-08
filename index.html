@@ -552,8 +552,11 @@ function raceLen(){const ss=S.session||{};if(isRace()&&ss.len>0&&ss.len<7*86400)
 const hm=s=>Math.floor(s/3600)+':'+String(Math.round(s/60)%60).padStart(2,'0');
 function parseHM(v){v=String(v||'').trim();if(!v)return null;const m=v.match(/^(\d+)(?:[:.,](\d{1,2}))?$/);if(!m)return null;return (+m[1])*3600+(+(m[2]||0))*60}
 /* Pitin kesto suunnitelmaan: pit lane loss (mitattu omista piteistä tai asetus) + tankkaus + renkaat. */
-function pitTime(num,litres,tyres){const pc=S.config?.pitcal||{},own=Object.values(S.stops?.[num]||{}).map(s=>s&&s.loss).filter(v=>v>0);
-  const loss=own.length?Sorsa.med(own):(+pc.loss||40),ft=Math.max(0,litres||0)/(+pc.rate||2),tt=tyres?4*(+pc.tt||5.5):0;
+/* Tankkausnopeus autokohtaisesti: mitattu omista piteistä ilman renkaanvaihtoa > auton asetus > yleinen asetus (autot tankkaavat eri nopeudella). */
+function carRate(num){const v=Object.values(S.pits?.[num]||{}).filter(p=>p&&!(p.changed||[]).length&&p.fuelAdded>2&&p.stall>3).map(p=>p.fuelAdded/p.stall);
+  return v.length?Sorsa.med(v):(+S.config?.cars?.[num]?.rate||+S.config?.pitcal?.rate||2)}
+function pitTime(num,litres,tyres){const pc=S.config?.pitcal||{},cc=S.config?.cars?.[num]||{},own=Object.values(S.stops?.[num]||{}).map(s=>s&&s.loss).filter(v=>v>0);
+  const loss=own.length?Sorsa.med(own):(+pc.loss||40),ft=Math.max(0,litres||0)/carRate(num),tt=tyres?4*(+cc.tt||+pc.tt||5.5):0;
   return loss+(+pc.c||2)+(pc.sim?Math.max(ft,tt):ft+tt)}
 function timing(num){const c=S.cars[num]||{},ss=S.session||{},now=Date.now()/1000,cfg=S.config.cars[num];
   const total=raceLen(),remain=ss.remain!=null?ss.remain-(now-(ss.ts||now)):total,elapsed0=Math.max(0,total-remain),tod0=(ss.tod??(14*3600))+(now-(ss.ts||now));
@@ -1017,7 +1020,7 @@ $('swapOk').onclick=async()=>{
 /* ---------- asetukset ---------- */
 const carRow=(num,c)=>{const cn=Sorsa.classNames(R()),src=R().classes?.source;
   const clsF=src==='numbers'&&cn.length?`<select name="cls"><option value="">numerosta</option>${cn.map(x=>`<option ${x===c.cls?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input name="cls" value="${esc(c.cls||'')}" placeholder="iRacingista">`;
-  return `<div class="cfgcar"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew||'')}"></label><label>Luokka${clsF}</label><label>Tankki (l)<input name="tank" value="${esc(c.tank||'')}" inputmode="decimal" placeholder="iRacingista"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label><button class="ghost rmv" data-rm aria-label="Poista auto">✕</button></div>`};
+  return `<div class="cfgcar"><label>Numero<input name="num" value="${esc(num)}" inputmode="numeric"></label><label>Autokunta<input name="crew" value="${esc(c.crew||'')}"></label><label>Luokka${clsF}</label><label>Tankki (l)<input name="tank" value="${esc(c.tank||'')}" inputmode="decimal" placeholder="iRacingista"></label><label>Tankkaus (l/s)<input name="rate" value="${esc(c.rate||'')}" inputmode="decimal" placeholder="mitataan"></label><label class="w">Kuskit pilkulla erotettuna<input name="drivers" value="${esc((c.drivers||[]).join(', '))}"></label><button class="ghost rmv" data-rm aria-label="Poista auto">✕</button></div>`};
 const clsRow=c=>`<div class="rrow cls"><label>Luokka<input name="name" value="${esc(c.name||'')}"></label><label>Nro alk.<input name="from" value="${c.from??''}" inputmode="numeric"></label><label>Nro asti<input name="to" value="${c.to??''}" inputmode="numeric"></label><label>Väri<input name="color" type="color" value="${esc(c.color||'#4da3ff')}"></label><label class="chk"><input name="full" type="checkbox" ${c.fullStop?'checked':''}> Täysi pitti</label><button class="ghost rmv" data-rm aria-label="Poista luokka">✕</button></div>`;
 const limRow=l=>`<div class="rrow lim"><label>Kuskeja (0 = muut)<input name="drv" value="${l.drivers??0}" inputmode="numeric"></label><label>Peräkkäin enintään<input name="cons" value="${l.cons??''}" inputmode="numeric" placeholder="ei rajaa"></label><label>Yhteensä enintään<input name="total" value="${l.total??''}" inputmode="numeric" placeholder="ei rajaa"></label><button class="ghost rmv" data-rm aria-label="Poista rivi">✕</button></div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b&&b.closest('#cfg'))b.parentElement.remove()});
@@ -1034,7 +1037,7 @@ function fillCfg(cfg){
 }
 function readCfg(){
   const N=Sorsa.num,intOrNull=v=>{const x=parseInt(v,10);return isNaN(x)?null:x};
-  const cars={};$('cfgCars').querySelectorAll('.cfgcar').forEach(el=>{const v=n=>el.querySelector(`[name=${n}]`).value.trim();const num=v('num');if(num)cars[num]={crew:v('crew')||'#'+num,cls:v('cls'),tank:N(v('tank')),drivers:v('drivers').split(',').map(x=>x.trim()).filter(Boolean)}});
+  const cars={};$('cfgCars').querySelectorAll('.cfgcar').forEach(el=>{const v=n=>el.querySelector(`[name=${n}]`).value.trim();const num=v('num');if(num)cars[num]={...(S.config?.cars?.[num]||{}),crew:v('crew')||'#'+num,cls:v('cls'),tank:N(v('tank')),rate:N(v('rate')),drivers:v('drivers').split(',').map(x=>x.trim()).filter(Boolean)}});
   const list=[...$('clsRows').querySelectorAll('.rrow')].map(el=>{const v=n=>el.querySelector(`[name=${n}]`);return{name:v('name').value.trim(),from:intOrNull(v('from').value),to:intOrNull(v('to').value),color:v('color').value,fullStop:v('full').checked}}).filter(c=>c.name);
   const limits=[...$('limRows').querySelectorAll('.rrow')].map(el=>{const v=n=>el.querySelector(`[name=${n}]`).value;return{drivers:intOrNull(v('drv'))||0,cons:N(v('cons')),total:N(v('total'))}});
   const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&N(a[1])!=null).map(a=>[a[0],N(a[1])]);
