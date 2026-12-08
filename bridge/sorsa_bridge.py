@@ -326,7 +326,7 @@ class Tracker:
 CARIDX = ["CarIdxLap", "CarIdxLapCompleted", "CarIdxLapDistPct", "CarIdxPosition", "CarIdxClassPosition", "CarIdxClass",
           "CarIdxOnPitRoad", "CarIdxTrackSurface", "CarIdxLastLapTime", "CarIdxBestLapTime", "CarIdxF2Time", "CarIdxEstTime",
           "CarIdxFastRepairsUsed", "CarIdxTireCompound", "CarIdxSessionFlags"]
-PLAYER = ["SessionTime", "SessionNum", "SessionState", "SessionFlags", "SessionTimeRemain", "SessionLapsRemainEx", "PlayerCarIdx",
+PLAYER = ["DriverMarker", "SessionTime", "SessionNum", "SessionState", "SessionFlags", "SessionTimeRemain", "SessionLapsRemainEx", "PlayerCarIdx",
           "CamCarIdx", "FuelLevel", "FuelUsePerHour", "Lap", "LapCompleted", "LapDistPct", "OnPitRoad", "PlayerCarInPitStall",
           "PlayerCarTeamIncidentCount", "PitSvFuel", "PitSvFlags", "IsOnTrack", "IsSpectator", "AirTemp", "TrackTempCrew", "TrackWetness",
           "Precipitation", "WeatherDeclaredWet", "PitstopActive", "PitRepairLeft", "PitOptRepairLeft", "PlayerCarPitSvStatus",
@@ -577,7 +577,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.8"
+VERSION = "3.9"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1555,6 +1555,13 @@ class Pusher:
                 self.put(f"laps/{lnum}/l{l['n']}", {"t": l["t"], "ok": bool(l["valid"]), "fuel": l["fuel"],
                                                    "tod": src.get("SessionTimeOfDay"), "tt": src.get("TrackTempCrew")})
             self.sent_lap = l["n"]
+        mk = bool(src.get("DriverMarker"))        # iRacingin "Mark Event In Telemetry" -nappi (ratissa) kuittaa Pitwallin viestin
+        if mk and not getattr(self, "mk_prev", False):
+            mnum = next((str(d.get("CarNumber")) for d in drivers if d.get("CarIdx") == me), None)
+            if mnum:
+                self.put(f"msg/{mnum}/ack", now)
+                log("Pitwallin viesti kuitattu ratin napilla (Mark Event In Telemetry).")
+        self.mk_prev = mk
         if not self.due("car", 2):
             return
         r = next((x for x in rows if x["idx"] == me), None)

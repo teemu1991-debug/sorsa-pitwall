@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sorsa Planner</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="../core/sorsa.css?v=3.8">
-<script src="../core/sorsa-core.js?v=3.8"></script>
-<script src="../core/sorsa-models.js?v=3.8"></script>
-<script src="../core/ibt.js?v=3.8"></script>
+<link rel="stylesheet" href="../core/sorsa.css?v=3.9">
+<script src="../core/sorsa-core.js?v=3.9"></script>
+<script src="../core/sorsa-models.js?v=3.9"></script>
+<script src="../core/ibt.js?v=3.9"></script>
 <style>
 :root{--in:var(--panel2);--inInk:var(--ink);--hl:#2a2a1c;--hov:var(--panel2);--trk:var(--panel2);--st1:#3c4853;--st2:#4a5763;--stInk:var(--ink);--save:#8a6420;--scb:var(--warn);
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -118,7 +118,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <main>
 <p class="sub" style="margin:0 0 10px">Endurance-kisan taktiikat iRacingiin. Syötettävät kentät on merkitty keltaisella reunalla, ja arvot tallentuvat tähän selaimeen.</p>
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="nc">Nürburgring Combined (24h) · GT3</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
-<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><button type="button" id="learnBtn" hidden>Opeta tämän kisan datasta</button><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
+<div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><button type="button" id="learnBtn" hidden>Opeta tämän kisan datasta</button><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><button type="button" id="impBtn" class="ghost" hidden>Tuo toisesta kisasta…</button><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
 <style>.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>
@@ -879,6 +879,18 @@ let LIB={};
 async function libLoad(){if(!(window.Sorsa&&Sorsa.KEY))return;try{LIB=await Sorsa.get("presets")||{}}catch(e){LIB={}}
   const ks=Object.keys(LIB).sort();$("libSel").hidden=!ks.length;
   $("libSel").innerHTML='<option value="">Tiimin kirjasto…</option>'+ks.map(k=>`<option value="${esc(k)}">${esc(LIB[k].name||k)}</option>`).join("")}
+/* Opetettu data toisesta kisasta (esim. testikisa → RT24h): kirjasto, autojen profiilit ja autokohtaiset arvot kopioidaan tähän kisaan. */
+if(window.Sorsa&&Sorsa.KEY)$("impBtn").hidden=false;
+$("impBtn").onclick=async()=>{const v=prompt("Liitä toisen kisan linkki tai avain (esim. testikisan Pitwall-linkki):");if(!v)return;const src=Sorsa.keyFrom(v);
+  if(!src||src===Sorsa.KEY){$("ibtOut").textContent="Linkistä ei löytynyt toista kisaa.";return}
+  try{const g=p=>fetch(`${Sorsa.DB}/e/${src}/d/${p}.json`).then(r=>r.ok?r.json():null),[pr,pl,cars]=await Promise.all([g("presets"),g("config/planner"),g("config/cars")]);
+    if(!pr&&!pl&&!cars){$("ibtOut").textContent="Kisasta ei löytynyt opetettua dataa (tai linkki on väärä).";return}
+    const mine=await Sorsa.get("config/cars").catch(()=>null)||{},n={p:0,a:0};
+    for(const[k,x]of Object.entries(pr||{})){await Sorsa.put("presets/"+k,x);n.p++}
+    for(const[k,x]of Object.entries(pl||{}))if(mine[k]){await Sorsa.put("config/planner/"+k,x);n.a++}
+    for(const[k,x]of Object.entries(cars||{}))if(mine[k]){const{lap,fpl,rate,tt,tank}=x||{},o=Object.fromEntries(Object.entries({lap,fpl,rate,tt,tank}).filter(([,y])=>y!=null));if(Object.keys(o).length)await Sorsa.patch("config/cars/"+k,o)}
+    libLoad();$("ibtOut").textContent=`Tuotu: ${n.p} kirjaston pohjaa ja ${n.a} auton profiilia. Autot yhdistetään numeron mukaan.`}
+  catch(e){$("ibtOut").textContent="Tuonti epäonnistui: "+(e.message||e)}};
 $("libSel").onchange=e=>{const p=LIB[e.target.value];if(p){useVals(p.v||{},p.note||p.name);e.target.value=""}};
 libLoad();
 if(window.Sorsa&&Sorsa.KEY)Sorsa.get("config/name").then(n=>{if(n){$("rname").textContent=n;Sorsa.remember(n)}}).catch(()=>{});

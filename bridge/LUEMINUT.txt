@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.8 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.9 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -134,3 +134,7 @@ rigeille ennen kisaa.
 v3.8: Järjestäjän näyttö ilman omaa Bridgeä: kun Pitwallin "Jaa kisa" -ikkunasta luodaan
 järjestäjän näyttö, johtava Bridge kopioi julkiseen kisaan vain ajanoton (kenttä, sessio, sää,
 ratakartta). Tiimin bensa, renkaat, suunnitelmat ja viestit eivät mene sinne.
+
+v3.9: Viestin kuittaus ratin napilla. Sido iRacingin ohjainasetuksissa "Mark Event In Telemetry"
+(oletuksena M-näppäin) ratin nappiin. Kun kuski painaa sitä, kuskinäkymän viesti poistuu ja
+Pitwall näyttää viestin kuitatuksi.

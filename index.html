@@ -6,9 +6,9 @@
 <title>Sorsa Pitwall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="core/sorsa.css?v=3.8">
-<script src="core/sorsa-core.js?v=3.8"></script>
-<script src="core/sorsa-models.js?v=3.8"></script>
+<link rel="stylesheet" href="core/sorsa.css?v=3.9">
+<script src="core/sorsa-core.js?v=3.9"></script>
+<script src="core/sorsa-models.js?v=3.9"></script>
 </head>
 <body>
 
@@ -1069,7 +1069,7 @@ $('cfgCancel').onclick=()=>$('cfg').close();
 $('cfgSave').onclick=async()=>{S.config=readCfg();$('cfg').close();render();await save('config',S.config)};
 /* omat pohjat tallentuvat tähän selaimeen */
 const myTpl=()=>{try{return JSON.parse(localStorage.getItem('sorsa-tpl')||'{}')}catch{return{}}};
-$('tplSave').onclick=()=>{const c=readCfg();const nm=(c.name||'Oma pohja').trim();const t=myTpl();t[nm]={name:nm,type:c.type,raceLen:c.raceLen,rules:c.rules,cars:c.cars,pitcal:c.pitcal};try{localStorage.setItem('sorsa-tpl',JSON.stringify(t));$('cfgMsg').textContent=`Tallennettu pohjaksi nimellä "${nm}" tähän selaimeen.`}catch{$('cfgMsg').textContent='Tallennus ei onnistunut tässä selaimessa.'}};
+$('tplSave').onclick=async()=>{const c=readCfg();const nm=(c.name||'Oma pohja').trim();const t=myTpl();t[nm]={name:nm,type:c.type,raceLen:c.raceLen,rules:c.rules,cars:c.cars,pitcal:c.pitcal,planner:c.planner,presets:KEY?await Sorsa.get('presets').catch(()=>null):null};try{localStorage.setItem('sorsa-tpl',JSON.stringify(t));$('cfgMsg').textContent=`Tallennettu pohjaksi nimellä "${nm}" tähän selaimeen.`}catch{$('cfgMsg').textContent='Tallennus ei onnistunut tässä selaimessa.'}};
 
 /* ---------- kisan luonti, liittyminen ja jakaminen ---------- */
 function openNew(){
@@ -1088,11 +1088,12 @@ $('newOk').onclick=async()=>{
   $('newMsg').className='msg';$('newMsg').textContent='Luodaan…';
   try{
     let base={};
-    if(src==='cur'){const c=S.config||{},plan={cars:{}};for(const[n,q]of Object.entries(c.plan?.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}base={type:c.type,rules:c.rules,cars:c.cars,pitcal:c.pitcal,plan}}
+    if(src==='cur'){const c=S.config||{},plan={cars:{}};for(const[n,q]of Object.entries(c.plan?.cars||{})){const{over,...rest}=q||{};plan.cars[n]=rest}base={type:c.type,rules:c.rules,cars:c.cars,pitcal:c.pitcal,plan,planner:c.planner,presets:await Sorsa.get('presets').catch(()=>null)}}
     else if(src.startsWith('tpl:'))base=await Sorsa.template(src.slice(4));
     else if(src.startsWith('my:'))base=myTpl()[src.slice(3)]||{};
-    const config={type:base.type||'lan',raceLen:base.raceLen||null,rules:base.rules||{},cars:base.cars||{},pitcal:base.pitcal||{},plan:base.plan||{},forecast:[],name,template:base.template||null};
+    const config={type:base.type||'lan',raceLen:base.raceLen||null,rules:base.rules||{},cars:base.cars||{},pitcal:base.pitcal||{},plan:base.plan||{},planner:base.planner||{},forecast:[],name,template:base.template||null};
     const key=await Sorsa.createEvent({code,slug,config});
+    if(base.presets)await fetch(`${Sorsa.DB}/e/${key}/d/presets.json`,{method:'PUT',body:JSON.stringify(base.presets)}).catch(()=>{});   // Plannerin kirjasto mukaan
     location.hash='k='+key;location.reload();
   }catch(e){$('newMsg').className='msg bad';$('newMsg').textContent=e.message}
 };
