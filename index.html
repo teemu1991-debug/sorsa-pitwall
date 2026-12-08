@@ -31,6 +31,7 @@
     <button id="visBtn">Näytettävät osiot</button>
     <button id="cfgBtn">Kisan asetukset</button>
     <button id="soundBtn">Äänet ja ilmoitukset: pois</button>
+    <button id="autoMsgBtn">Automaattiviestit kuskille: päällä</button>
     <button id="startBtn">Vaihda kisaa</button>
   </div></details>
 </header>
@@ -398,6 +399,8 @@ const effCls=num=>S.config?.cars?.[num]?.cls||(S.field?.rows||[]).find(r=>String
 const PALC=['#4da3ff','#ffc53d','#c58bff','#9aa5ad','#3ddc84','#ff7a59'];
 const clsColor=name=>{const i=Sorsa.classInfo(R(),name);if(i.color)return i.color;const all=[...new Set((S.field?.rows||[]).map(r=>r.cls))];return PALC[Math.max(0,all.indexOf(name))%PALC.length]};
 const save=(path,data)=>KEY?Sorsa.put(path,data).catch(e=>console.warn(e)):Promise.resolve();
+let AUTOMSG=true;try{AUTOMSG=localStorage.getItem('pw-automsg')!=='0'}catch(e){}
+const AUTOSENT={};
 
 let S={config:null,cars:{},field:null,session:null,drivers:{},pits:{},pos:null,laps:{},stops:{},temps:{}},cls='Kaikki',swapCar=null;
 
@@ -714,7 +717,8 @@ function renderAlerts(){
   });
   // turva-auto: pitti kannattaa, jos pittiikkuna on auki (pit lane loss pienenee)
   const fl=+(S.session?.flags||0);if(R().safetyCar&&(fl&0xC000))Object.keys(S.config?.cars||{}).forEach(num=>{const r=rotation(num),T=timing(num),cp=carP(num),w=Sorsa.pitWindow(S,num,{lt:cp.lt,remain:T.remain,tank:cp.tank,consLeft:r.lc-r.cons,totLeft:r.lt-(r.tot[r.cur]||0)}),lap=S.cars[num]?.laps||0;
-    if(w&&!w.finish)out.push(lap>=w.earliest?[3,'bad',`Turva-auto: #${num} pittaa nyt, ikkuna auki (krs ${w.earliest}–${w.latest})`]:[2,'warn',`Turva-auto: #${num} pittiikkuna aukeaa vasta ${w.earliest-lap} krs päästä`])});
+    if(w&&!w.finish){out.push(lap>=w.earliest?[3,'bad',`Turva-auto: #${num} pittaa nyt, ikkuna auki (krs ${w.earliest}–${w.latest})${AUTOMSG?' · kuskille lähetetty BOX':''}`]:[2,'warn',`Turva-auto: #${num} pittiikkuna aukeaa vasta ${w.earliest-lap} krs päästä`]);if(lap>=w.earliest)autoSend(num,'sc','TURVA-AUTO: BOX')}});
+  if(!(fl&0xC000))delete AUTOSENT.sc;
   // kilpailija pittasi: edellä tai takana oleva meni pittiin (näkyy minuutin)
   const nowS=Date.now()/1000,rows=S.field?.rows||[];Object.keys(S.config?.cars||{}).forEach(num=>{const me=rows.find(x=>String(x.num)===num);if(!me)return;const cl=rows.filter(x=>x.cls===me.cls),i=cl.indexOf(me);
     [[cl[i-1],'Edellä'],[cl[i+1],'Takana']].forEach(([x,w])=>{if(!x)return;const was=PITSEEN[x.num];if(x.onPit&&!was)PITFLASH[x.num]={t:nowS,w,for:num};PITSEEN[x.num]=x.onPit;
@@ -977,6 +981,10 @@ const MSGQ=['BOX THIS LAP','BOX NEXT LAP','PUSH','HOLD','SÄÄSTÄ BENSAA','KUSK
 document.addEventListener('click',e=>{const b=e.target.closest('[data-msg]');if(b){msgCar=b.dataset.msg;$('msgTitle').textContent=`Viesti kuskille #${msgCar}`;$('msgTxt').value='';
   $('msgQuick').innerHTML=MSGQ.map(t=>`<button class="ghost" data-mq="${esc(t)}">${esc(t)}</button>`).join('');$('msgDlg').showModal();return}
   const q=e.target.closest('[data-mq]');if(q){sendMsg(q.dataset.mq)}});
+/* Automaattiviestit kuskinäkymään (Kisa-valikko, tämä selain): turva-auto ja pittiikkuna auki → BOX. Kerran jaksoa kohden, ei tuoreen käsin lähetetyn viestin päälle. */
+function autoSend(num,kind,t){if(!AUTOMSG||!KEY||demoOn)return;const S0=AUTOSENT[kind]=AUTOSENT[kind]||{};if(S0[num])return;S0[num]=1;
+  const m=S.msg?.[num],now=Date.now()/1000;if(m&&m.t&&!m.auto&&now-(m.ts||0)<60)return;
+  const v={t,ts:now,auto:1};S.msg={...(S.msg||{}),[num]:v};save('msg/'+num,v)}
 async function sendMsg(t){const v=t?{t:String(t).slice(0,60),ts:Date.now()/1000}:null;S.msg={...(S.msg||{}),[msgCar]:v};$('msgDlg').close();render();if(KEY)await save('msg/'+msgCar,v)}
 $('msgSend').onclick=()=>{const t=$('msgTxt').value.trim();if(t)sendMsg(t.toUpperCase())};
 $('msgClear').onclick=()=>sendMsg(null);$('msgCancel').onclick=()=>$('msgDlg').close();
@@ -1068,6 +1076,8 @@ function renderRecent(){const L=Sorsa.recent();$('recentBox').hidden=!L.length;
   $('recentList').innerHTML=L.map(x=>`<div class="rec"><div class="rec-h"><b>${esc(x.name)}</b><span class="mute">${new Date(x.ts).toLocaleDateString('fi-FI')}</span><button class="ghost" data-forget="${esc(x.key)}" aria-label="Poista listasta" title="Poista listasta">✕</button></div><div class="rec-r">${roles.map(([p,r,v])=>`<a class="ghost lnk" href="${Sorsa.linkFor(p.split('?')[0],x.key).replace('#',p.includes('?')?'?'+p.split('?')[1]+'#':'#')}" title="${v}">${r}</a>`).join('')}</div></div>`).join('')}
 document.addEventListener('click',e=>{const f=e.target.closest('[data-forget]');if(f){Sorsa.forget(f.dataset.forget);renderRecent()}});
 $('startBtn').onclick=()=>{renderRecent();$('startDlg').showModal()};
+function autoMsgLbl(){$('autoMsgBtn').textContent='Automaattiviestit kuskille: '+(AUTOMSG?'päällä':'pois')}autoMsgLbl();
+$('autoMsgBtn').onclick=()=>{AUTOMSG=!AUTOMSG;try{localStorage.setItem('pw-automsg',AUTOMSG?'1':'0')}catch(e){}autoMsgLbl()};
 function soundLbl(){$('soundBtn').textContent='Äänet ja ilmoitukset: '+(SOUND?'päällä':'pois')}soundLbl();
 $('soundBtn').onclick=()=>{SOUND=!SOUND;try{localStorage.setItem('pw-sound',SOUND?'1':'0')}catch(e){}soundLbl();if(SOUND){beep();try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}};
 $('joinBtn').onclick=()=>{const k=Sorsa.keyFrom($('joinKey').value);if(!k){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkistä ei löytynyt kisan avainta.';return}location.hash='k='+k;location.reload()};
