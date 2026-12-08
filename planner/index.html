@@ -158,11 +158,12 @@ ul.plain{margin:6px 0;padding-left:18px}
 </section>
 
 <section data-tab="perus" data-f="traf"><h2>Liikenne</h2>
-<div class="r"><label for="d3"><input class="in" id="cn3" value="LMP3" aria-label="Hitaamman luokan nimi" style="width:76px;text-align:left"> hitaampi kuin oma luokka</label><input class="in" id="d3" value="2.4" inputmode="decimal"><span class="u">s/krs</span></div>
-<div class="r"><label for="dg"><input class="in" id="cng" value="GT3" aria-label="Toisen hitaamman luokan nimi" style="width:76px;text-align:left"> hitaampi kuin oma luokka</label><input class="in" id="dg" value="5.6" inputmode="decimal"><span class="u">s/krs</span></div>
-<div class="r"><span class="k" id="k_gt">GT3-ruuhka</span><span class="v" id="o_gt"></span><span class="u">krs välein</span></div>
-<div class="r"><span class="k" id="k_lm">LMP3-ruuhka</span><span class="v" id="o_lm"></span><span class="u">krs välein</span></div>
-<p class="note">Ruuhkat stinteittäin näkyvät aikataulussa.</p>
+<p class="note" style="margin-top:0">Muut luokat: kierrosaikaero omaan luokkaan. Plus = hitaampi luokka (ohitat sen autoja), miinus = nopeampi luokka (sen autot ohittavat sinut), 0 = ei käytössä.</p>
+<div class="r"><label for="d3"><input class="in" id="cn3" value="LMP3" aria-label="Luokan 1 nimi" style="width:96px;text-align:left"> ero</label><input class="in" id="d3" value="2.4" inputmode="decimal"><span class="u">s/krs</span></div>
+<div class="r"><label for="dg"><input class="in" id="cng" value="GT3" aria-label="Luokan 2 nimi" style="width:96px;text-align:left"> ero</label><input class="in" id="dg" value="5.6" inputmode="decimal"><span class="u">s/krs</span></div>
+<div class="r"><label for="d4"><input class="in" id="cn4" value="" placeholder="luokka 3" aria-label="Luokan 3 nimi" style="width:96px;text-align:left"> ero</label><input class="in" id="d4" value="0" inputmode="decimal"><span class="u">s/krs</span></div>
+<div id="trafOut"></div>
+<p class="note">Ohitukset stinteittäin näkyvät aikataulussa.</p>
 </section>
 
 <!-- RENKAAT JA AJO -->
@@ -372,7 +373,7 @@ $("feat").innerHTML=FEATS.map(([k,t])=>`<button type="button" data-feat="${k}" a
 
 function read(){
   const o={lap:ts(V("lap")),f:N("f"),tank:N("tank"),res:Math.max(0,N("res")),race:N("race"),pl:N("pl"),rate:N("rate"),tr:Math.max(0,N("tr")),to:Math.max(0,N("to")),sim:V("sim")==="Kyllä",
-    d3:N("d3"),dg:N("dg"),wl:N("wl"),tsl:N("tsl"),tw:clamp(N("tw"),0,99.9),fs:N("fs"),cl:Math.max(0,N("cl")),cl2:Math.max(0,N("cl2")),
+    d3:N("d3"),dg:N("dg"),d4:N("d4")||0,wl:N("wl"),tsl:N("tsl"),tw:clamp(N("tw"),0,99.9),fs:N("fs"),cl:Math.max(0,N("cl")),cl2:Math.max(0,N("cl2")),
     scn:Math.max(0,N("scn")),sct:N("sct"),scf:clamp(N("scf"),0,100)/100,scp:N("scp"),pu:clamp(N("pu"),0,100)/100,
     pr:F.sc?[N("p0"),N("p1"),N("p2")].map(x=>Math.max(0,x)):[1,0,0],inc:N("inc"),ll:N("ll"),fl:N("fl"),mp:F.mand?Math.max(0,Math.round(N("mp"))):0};
   const c=V("clock").split(/[.:]/).map(Number);o.clock=((c[0]||0)*60+(c[1]||0))*60;
@@ -521,7 +522,7 @@ function render(){
   $("sum").innerHTML=chips.map(c=>`<div class="chip"><span>${c[0]}</span><b>${c[1]}</b></div>`).join("")+`<div class="chip w2"><span>Paras taktiikka</span><b>${esc(best.name)}</b></div>`;
   set("o_tl",`${fx(D.tl,2)} krs (${fx(D.tlr*lap/60,0)} min)`);set("o_lapsp",fx(q0.laps,1));set("o_fuel",fx(q0.laps*f,1));
   set("o_ft",fx(D.use/I.rate,1));set("o_tt",fx(I.to+4*I.tr,1));set("o_full",fx(I.pl+svc(D.use,15),1));
-  set("k_gt",($("cng").value||"Luokka 2")+"-ruuhka");set("k_lm",($("cn3").value||"Luokka 1")+"-ruuhka");set("o_gt",fx(I.dg>0?lap/I.dg:Infinity,1));set("o_lm",fx(I.d3>0?lap/I.d3:Infinity,1));
+  $("trafOut").innerHTML=TCLS().map(c=>`<div class="r"><span class="k">${esc(c.name)}: ${c.d>0?"ohitat":"ohittaa sinut"}</span><span class="v">${fx(lap/Math.abs(c.d),1)}</span><span class="u">krs välein</span></div>`).join("");
   // renkaat
   const ma=D.maxAge;set("o_wm",isFinite(ma)?`${fx(ma,0)} krs (${fx(ma*lap/60,0)} min)`:"koko kisan");
   set("o_ws",fx(Math.max(0,wear(D.tlr)),0));
@@ -610,7 +611,9 @@ function renderTac(){
   $("tac").innerHTML=TACS.map(x=>row(x,false)).join("")+row(BASE,true);
   set("tacNote",`Paras tod. = kuinka suuressa osassa 800 simuloitua kisaa taktiikka on nopein (turva-autot, kierrosaikojen ja pittien hajonta vaihtelevat). Huonoin 10 % = aikahäviö huonoimmissa simulaatioissa. Aikahäviö sekunteina: pitit + vanhan renkaan hidastus${F.save?" + bensansäästö":""} + tankin paino. Pienempi on parempi.${F.sc?" Vihreä = paras kyseisessä skenaariossa.":""} Renkaat: yksi merkki per pitti, musta = vaihdetaan. Laskuri valitsee renkaat jokaiselle taktiikalle itse${F.corner?" (myös yksittäiset renkaat)":""}. Napauta riviä valitaksesi taktiikan aikajanalle ja aikatauluun.`);
 }
-function traf(a,b){const gi=I.dg>0?I.lap/I.dg:Infinity,li=I.d3>0?I.lap/I.d3:Infinity,c=iv=>isFinite(iv)?Math.floor(b/iv+1e-9)-Math.floor(a/iv+1e-9):0,g=c(gi),l=c(li),o=[];if(g)o.push(($("cng").value||"Luokka 2")+" ×"+g);if(l)o.push(($("cn3").value||"Luokka 1")+" ×"+l);return o.join(", ")||"–"}
+/* Muut luokat liikenteessä: hitaammat (plus) ohitetaan, nopeammat (miinus) ohittavat. Kohtaamisväli = kierrosaika / vauhtiero. */
+const TCLS=()=>[["cn3","d3","Luokka 1"],["cng","dg","Luokka 2"],["cn4","d4","Luokka 3"]].map(([n,d,def])=>({name:V(n)||def,d:I[d]||0})).filter(c=>c.d);
+function traf(a,b){const o=[];TCLS().forEach(c=>{const iv=I.lap/Math.abs(c.d),k=Math.floor(b/iv+1e-9)-Math.floor(a/iv+1e-9);if(k>0)o.push(c.d>0?`${c.name} ×${k}`:`${c.name} ohittaa ×${k}`)});return o.join(", ")||"–"}
 function renderSch(){
   const sel=$("tsel");
   sel.innerHTML=ALL.map(x=>`<option value="${esc(x.key)}">${esc(x.name)}${x===TACS[0]?" (paras)":""}</option>`).join("");sel.value=tselKey;
