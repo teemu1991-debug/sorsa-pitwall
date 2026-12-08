@@ -609,13 +609,27 @@ function rota(num,plan,chip){const T=timing(num),now=T.tod0,rows=plan.rows.filte
     const restFrom=prev?Math.max(prev.end,now):now,rest=next?next.tod-restFrom:null;
     return`<tr><td class="l">${chip(d)}</td><td>${dur(driven)}</td><td>${curr?'<b>ajaa nyt</b>':next?klo(next.tod):'–'}</td><td>${rest!=null&&!curr?dur(rest):curr&&next?'–':'–'}</td></tr>`}).join('');
   return`<table class="t" style="margin-top:6px;font-size:13px"><thead><tr><th class="l">Kuski</th><th>Ajettu</th><th>Seuraava vuoro</th><th>Lepoa ennen</th></tr></thead><tbody>${tr}</tbody></table>`}
+/* Optimi maaliin (dynaaminen ohjelmointi, core/sorsa-models.js) nykytilasta: pittien ajoitus ja renkaat.
+   Pitwallissa renkaat vaihdetaan vain kuluman rajan (35 %) takia, koska renkaiden vaikutusta kierrosaikaan ei mallinneta tässä. */
+const OPTC={};
+function optLine(num){if(!window.SorsaModels?.dpStints||!isRace())return'';const c=S.cars[num]||{},cp=carP(num),T=timing(num);if(c.fuel==null||!(cp.fpl>0)||!(cp.tank>0))return'';
+  const N=Math.ceil(Math.max(0,T.remain)/cp.lt);if(N<1)return'';
+  const key=`${c.laps}|${Math.round(c.fuel*2)}|${N}|${cp.tank}|${Math.round(cp.fpl*100)}`;if(OPTC[num]?.key===key)return OPTC[num].html;
+  const {model}=fitWear(num),rate=Math.max(0,...CORN.map(k=>model[k]?.a0||0)),last=stintWear(num).slice(-1)[0];
+  const remNow=Math.min(...CORN.map(k=>{const b=last&&!(last.changed||[]).includes(k)?last.wear?.[k]??100:100;return b-((model[k]?.a0)||0)*Math.max(0,(c.laps||0)-(last?.lap||0))}));
+  const memo=new Map(),pc=(lit,t)=>{const k=lit.toFixed(2)+(t?'t':'');let v=memo.get(k);if(v==null){v=pitTime(num,lit,t);memo.set(k,v)}return v};
+  const d=SorsaModels.dpStints({N,fpl:cp.fpl,tank:cp.tank,res:0,fs:Sorsa.mandatoryStop(R(),effCls(num)),fuel0:c.fuel,age0:rate>0?Math.max(0,Math.round((100-remNow)/rate)):0,
+    pitCost:pc,tyreOk:(a,L)=>!(rate>0)||100-rate*(a+L)>=35});
+  const html=!d?'':!d.Ls.length?`<div class="mute" style="font-size:13px">Optimi maaliin: ei pittejä</div>`:
+    `<div class="mute" style="font-size:13px">Optimi maaliin: pitti krs <b>${(c.laps||0)+d.first}</b> (${d.first} krs päästä), ${d.Ls.length} ${d.Ls.length===1?'pitti':'pittiä'}, stintit ${[...d.Ls,d.last].join(' + ')}${d.ms.some(Boolean)?` · renkaat pitissä ${d.ms.map((m,i)=>m?i+1:null).filter(Boolean).join(', ')}`:''}</div>`;
+  OPTC[num]={key,html};return html}
 function renderPlan(){
   if(view!=='plan')return;
   const nums=Object.keys(S.config?.cars||{}),CM=colorMap(),plans={};nums.forEach(n=>plans[n]=buildPlan(n));
   const chip=(name,extra='')=>name&&name!=='–'?`<span class="pchip ${extra}" style="background:${CM[name]||'#ccc'}">${esc(name)}</span>`:'';
   const head=nums.map(num=>{const cfg=S.config.cars[num],q=S.config?.plan?.cars?.[num]||{},{tot,r,sl,lt}=plans[num],dur=sl*lt;
     return`<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(effCls(num))}</span></h3>
-    <div class="mute" style="font-size:13px">Stintin pituus ${Math.round(dur/60)} min (${sl} krs)${q.quali?` · Quali ${chip(q.quali)}`:''}</div>
+    <div class="mute" style="font-size:13px">Stintin pituus ${Math.round(dur/60)} min (${sl} krs)${q.quali?` · Quali ${chip(q.quali)}`:''}</div>${optLine(num)}
     ${q.stints?.length?`<div class="mute" style="font-size:13px;margin-top:2px">${esc(q.src||'Sorsa Planner')}: stintit ${q.stints.join(' + ')} krs + loput <button class="ghost" data-unplan="${esc(num)}" style="min-height:28px;padding:2px 8px;font-size:12px">Poista</button></div>`:''}
     <div style="margin-top:4px">${(cfg.drivers||[]).map(d=>`<span style="white-space:nowrap;display:inline-block">${chip(d,isFinite(r.lt)&&(tot[d]||0)>r.lt?'bad':'')}<span class="mute" style="font-size:12px;margin-right:8px">${tot[d]||0}${isFinite(r.lt)?'/'+r.lt:''} krs</span></span>`).join('')}</div>
     ${(q.spotters||[]).length?`<div style="margin-top:2px"><span class="mute" style="font-size:12px">Spot: </span>${q.spotters.map(x=>chip(x)).join('')}</div>`:''}
@@ -890,7 +904,7 @@ function carCard(num,now){
   <div class="src" style="margin-bottom:-6px">Renkaat: ikä nyt (krs) · jäljellä edellisessä pitissä (% ja ikä silloin)</div>
   <div class="tyres">${['LF','RF','LR','RR'].map(k=>{const wp=c.wearPit,w=wp?.w?.[k],a=wp?.age?.[k],lo=w!=null&&w<60;return`<div class="tyre"><span>${k} ikä</span><b>${tt[k]??'–'}</b><span style="margin-top:4px;white-space:nowrap">${w!=null?`<b style="font-size:15px;${lo?'color:var(--bad)':''}">${w.toFixed(0)} %</b>${a!=null?` · ${a} krs`:''}`:'–'}</span></div>`}).join('')}</div>
   <div class="drv">
-   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" data-msg="${esc(num)}" title="Näkyy kuskinäkymässä">${S.msg?.[num]?.t&&Date.now()/1000-(S.msg[num].ts||0)<300?'Viesti: '+esc(S.msg[num].t):'Viesti kuskille'}</button><a class="ghost lnk" target="_blank" rel="noopener" href="${Sorsa.link('driver/').replace('#','?auto='+encodeURIComponent(num)+'#')}">Kuskinäkymä</a>${R().swapMode==='auto'?`<button class="ghost" data-edsw="${esc(num)}" title="Bridge kirjaa vaihdot iRacingista. Tästä voi korjata.">Korjaa vaihdot</button>`:`<button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button>`}</span></div>
+   <div class="drvhd"><div><span class="mute" style="font-size:12px">Ajaa nyt</span><br><b>${esc(r.cur)}</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost" data-msg="${esc(num)}" title="Näkyy kuskinäkymässä">${S.msg?.[num]?.t&&Date.now()/1000-(S.msg[num].ts||0)<300?'Viesti: '+esc(S.msg[num].t)+(S.msg[num].ack>=S.msg[num].ts?' ✓ kuitattu':''):'Viesti kuskille'}</button><a class="ghost lnk" target="_blank" rel="noopener" href="${Sorsa.link('driver/').replace('#','?auto='+encodeURIComponent(num)+'#')}">Kuskinäkymä</a>${R().swapMode==='auto'?`<button class="ghost" data-edsw="${esc(num)}" title="Bridge kirjaa vaihdot iRacingista. Tästä voi korjata.">Korjaa vaihdot</button>`:`<button class="swap" data-swap="${esc(num)}">Kuskinvaihto</button>`}</span></div>
    <div class="barl"><span>Peräkkäin ${r.cons}${isFinite(r.lc)?' / '+r.lc:''} krs</span><span>Yhteensä ${r.tot[r.cur]||0}${isFinite(r.lt)?' / '+r.lt:''} krs</span></div>
    ${bar(r.cons,r.lc)}
    ${msg?`<div class="msg ${mc}">${msg}</div>`:''}

@@ -19,6 +19,7 @@ body{display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,26px);overfl
 .drv{font:600 1.5em/1 "Barlow Condensed",sans-serif}
 .msg{display:none;margin:12px max(1.2vw,14px) 0;border-radius:10px;padding:.3em .6em;font:700 3.2em/1.1 "Barlow Condensed",sans-serif;text-align:center;background:var(--warn);color:#111;letter-spacing:.02em}
 .msg.on{display:block;animation:fl 1s ease-in-out 4}
+.msg button.ack{display:block;margin:.25em auto .1em;font:700 .45em/1 Barlow,sans-serif;padding:.35em 1.6em;border:0;border-radius:10px;background:#111;color:#fff;min-height:48px;cursor:pointer}
 .msg small{display:block;font:500 .28em Barlow,sans-serif;opacity:.75;letter-spacing:0}
 @keyframes fl{50%{filter:brightness(1.35)}}
 main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto 1fr;gap:1vw;padding:1vw 1.2em;min-height:0}
@@ -133,10 +134,11 @@ function render(){
   </div>`;
   renderMsg();
 }
-function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300;
+function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);   // kuitattu viesti piiloon
   if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){el.innerHTML=`${esc(a.t.toUpperCase())}<small>Sorsa</small>`;el.classList.add('on');el.dataset.ts='a'+a.k;return}el.classList.remove('on');el.dataset.ts='';return}
   if(el.dataset.ts!==String(m.ts)){el.dataset.ts=String(m.ts);el.classList.remove('on');void el.offsetWidth}
-  el.innerHTML=`${esc(m.t)}<small>${m.auto?'Sorsa automaattinen':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}</small>`;el.classList.add('on')}
+  el.innerHTML=`${esc(m.t)}<small>${m.auto?'Sorsa automaattinen':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}</small><button class="ack" id="ackBtn" type="button">OK</button>`;el.classList.add('on');
+  $('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
 
 /* kuskin palaute: napautus pitissä tai suoralla, näkyy Pitwallin hälytysrivillä ja tapahtumissa */
 const FB=['Auto puskee','Perä karkaa','Renkaat loppu','Vaurio','Liikenne vaikeaa','Kaikki hyvin'];
