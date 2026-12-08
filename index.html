@@ -597,7 +597,7 @@ function buildPlan(num){
     rows.push({n,d,laps,from:lap,to:lap+laps,tod:st,end:en,spot:o.s||spotAuto(num,st),spotMan:!!o.s,drvMan:!first&&!!o.d,tyre,autoTyre,tyreMan:o.t!=null,warn,cur:first,isLast});
     tot[d]=(tot[d]||0)+laps;cons=(d===cur?cons:0)+laps;cur=d;block++;
     if(tyre)CORN.forEach(k=>rem[k]=100);
-    lap+=laps;t=en+(isLast?0:pitTime(num,(fixed?laps:Math.min(sl,endLap-lap))*fpl,tyre));   // täysi pitti: kulutus takaisin, muuten seuraavan stintin tarven++;first=false;
+    lap+=laps;t=en+(isLast?0:pitTime(num,(fixed?laps:Math.min(sl,endLap-lap))*fpl,tyre));n++;first=false;   // pitin tankkaus: täysi pitti = kulutus takaisin, muuten seuraavan stintin tarve
   }
   return{rows:[...past,...rows],tot,r,order,sl,lt};
 }

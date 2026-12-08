@@ -17,7 +17,8 @@ body{display:flex;flex-direction:column;font-size:clamp(14px,1.25vw,26px);overfl
 .top{position:static;padding:.5em 1.2em}
 .top select{font:600 1.1em "Barlow Condensed",sans-serif;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.2em .5em;min-height:40px}
 .drv{font:600 1.5em/1 "Barlow Condensed",sans-serif}
-.msg{display:none;margin:12px max(1.2vw,14px) 0;border-radius:10px;padding:.3em .6em;font:700 3.2em/1.1 "Barlow Condensed",sans-serif;text-align:center;background:var(--warn);color:#111;letter-spacing:.02em}
+/* viesti näkyy ruudun päällä eikä siirrä ruutuja (muuten pieni näyttö menee rikki) */
+.msg{display:none;position:fixed;left:max(1.2vw,14px);right:max(1.2vw,14px);top:18vh;z-index:50;box-shadow:0 10px 40px rgba(0,0,0,.6);border-radius:10px;padding:.3em .6em;font:700 3.2em/1.1 "Barlow Condensed",sans-serif;text-align:center;background:var(--warn);color:#111;letter-spacing:.02em}
 .msg.on{display:block;animation:fl 1s ease-in-out 4}
 .msg button.ack{display:block;margin:.25em auto .1em;font:700 .45em/1 Barlow,sans-serif;padding:.35em 1.6em;border:0;border-radius:10px;background:#111;color:#fff;min-height:48px;cursor:pointer}
 .msg small{display:block;font:500 .28em Barlow,sans-serif;opacity:.75;letter-spacing:0}
@@ -51,7 +52,8 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 .hud .c b{display:block;font:700 2em/1.05 "Barlow Condensed",sans-serif;white-space:nowrap}
 .hud .c i{display:block;font:500 .78em Barlow,sans-serif;font-style:normal;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.field main{display:flex;flex-direction:column;gap:.6vw}
-body.field .msg{font-size:2.2em;margin-top:6px}
+body.field .msg{font-size:2.2em;top:12vh}
+@media (max-height:820px) and (min-width:801px){.big{font-size:3.3em}.laps .big{font-size:2.3em}.gap .v{font-size:2.8em}.t{padding:.45em .8em}main{gap:.7vw;padding:.7vw 1.2em}.sub{font-size:.95em}}
 .ft{flex:1;min-height:0;overflow:hidden}
 .ft table{width:100%;border-collapse:collapse;font:600 1em/1.1 "Barlow Condensed",sans-serif}
 .ft th{font:500 .68em Barlow,sans-serif;color:var(--mute);text-transform:uppercase;text-align:right;padding:.15em .4em;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -198,7 +200,7 @@ function renderField(x){
       <td class="pt">${r.onPit?`PIT ${r.pitT!=null?Math.round(r.pitT)+' s':''}`:st?.pitroad!=null?D(st.pitroad):''}</td><td>${!r.onPit&&st?.stall!=null?D(st.stall):''}</td><td>${inc??''}</td></tr>`}).join('');
   $('main').innerHTML=hud+`<div class="ft"><table><thead><tr><th>P</th><th>L</th><th>#</th><th class="l">Tiimi / kuski</th><th>iR</th><th>Lis.</th><th title="Ero omaan autoon">Oma ero</th><th>Trendi</th><th>Ero kärkeen</th><th>Viimeisin</th><th>Paras</th><th>Krs</th><th>Stintti</th><th>Pitit</th><th>Pit lane</th><th>Paikallaan</th><th>Inc</th></tr></thead><tbody>${body}</tbody></table></div>`;
   // mitataan, montako riviä oikeasti mahtuu (viestibanneri vie tilaa), ja käytetään seuraavalla piirrolla
-  const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight));if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
+  const ft=$('main').querySelector('.ft'),tr=ft&&ft.querySelector('tbody tr:not(.gap)');if(tr){const n=Math.max(6,Math.floor((ft.clientHeight-ft.querySelector('thead').offsetHeight)/tr.offsetHeight-0.6));/* varaa tilaa ⋯-riville */if(n!==FITN){FITN=n;if(show.length>n)setTimeout(render,0)}}
 }
 function renderMsg(){const m=S.msg?.[car],el=$('msg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);   // kuitattu viesti piiloon
   if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){el.innerHTML=`${esc(a.t.toUpperCase())}<small>Sorsa</small>`;el.classList.add('on');el.dataset.ts='a'+a.k;return}el.classList.remove('on');el.dataset.ts='';return}

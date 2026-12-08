@@ -895,7 +895,9 @@ $("libSel").onchange=e=>{const p=LIB[e.target.value];if(p){useVals(p.v||{},p.not
 libLoad();
 if(window.Sorsa&&Sorsa.KEY)Sorsa.get("config/name").then(n=>{if(n){$("rname").textContent=n;Sorsa.remember(n)}}).catch(()=>{});
 /* ---------- siirto Pitwallin stint planiin ---------- */
-async function xferInit(){if(!(window.Sorsa&&Sorsa.KEY))return;let cars={};try{cars=await Sorsa.get("config/cars")||{}}catch(e){}
+async function xferInit(){if(!(window.Sorsa&&Sorsa.KEY)){   // demo / ilman kisaa: näytetään, mistä siirto löytyy
+  $("xferBar").hidden=false;["xferCar","xferBtn","xferGet"].forEach(i=>$(i).disabled=true);$("xferCar").innerHTML="<option>Ei kisaa</option>";
+  $("xferMsg").textContent="Siirto Pitwalliin toimii, kun Planner avataan kisan linkistä (Pitwall → Planner). Demossa ei ole kisaa, johon siirtää.";return}let cars={};try{cars=await Sorsa.get("config/cars")||{}}catch(e){}
   const ks=Object.keys(cars);if(!ks.length)return;$("xferBar").hidden=false;
   $("xferCar").innerHTML=ks.map(k=>`<option value="${esc(k)}">#${esc(k)} ${esc(cars[k].crew||"")}</option>`).join("");
   let pick="";try{pick=localStorage.getItem(KEY+"-xfercar")||""}catch(e){}if(ks.includes(pick))$("xferCar").value=pick}
