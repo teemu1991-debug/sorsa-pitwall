@@ -76,7 +76,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
   <section class="board" aria-label="Standings">
     <div class="ctabs" id="ctabs" role="group" aria-label="Luokka"></div>
     <div class="cbar" aria-hidden="true"><div id="cbar"></div></div>
-    <div class="tw" id="tw"><table class="st"><thead><tr><th>Pos</th><th>#</th><th class="l">Team</th><th class="l drv">Driver</th><th>Laps</th><th title="Ero kärkeen">Gap</th><th title="Ero edellä olevaan">Int</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Pits</th><th title="Kierroksia nykyisessä stintissä">Stint</th><th title="Edellisen stintin pituus">Prev</th><th title="Arvio: kierroksia seuraavaan pittiin">Pit in</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="tw" id="tw"><table class="st"><thead><tr><th>Pos</th><th>#</th><th class="l">Team</th><th class="l drv">Driver</th><th>Laps</th><th title="Ero kärkeen">Gap</th><th title="Ero edellä olevaan">Int</th><th>Last</th><th title="Kolmen viimeisen kierroksen keskiarvo">Avg 3</th><th>Best</th><th>Pits</th><th title="Kierroksia nykyisessä stintissä">Stint</th><th title="Edellisen stintin pituus">Prev</th></tr></thead><tbody id="rows"></tbody></table></div>
   </section>
   <aside>
     <div class="panel"><h2 id="alH">Tiimi</h2><div class="al" id="alerts"></div></div>
@@ -122,7 +122,7 @@ function render(){
 }
 function renderRows(){
   const list=rowsOf(cls),o=own(),race=isRace(),best=Math.min(...list.map(r=>r.best||1e9));
-  if(!list.length){$('rows').innerHTML=`<tr><td colspan="14" class="empty">Odotetaan kenttädataa Sorsa Bridgeltä.</td></tr>`;return}
+  if(!list.length){$('rows').innerHTML=`<tr><td colspan="13" class="empty">Odotetaan kenttädataa Sorsa Bridgeltä.</td></tr>`;return}
   // rullaus: sivut (vaihtuvat kierron tahdissa, TV) tai vapaa (kaikki rivit, vieritä hiirellä)
   const rh=[...$('rows').querySelectorAll('tr')].find(t=>t.offsetHeight)?.offsetHeight||34,n=innerWidth<900||SCR==='vapaa'?list.length:Math.max(1,Math.floor(($('tw').clientHeight-($('tw').querySelector('thead')?.offsetHeight||30))/rh));
   let show=list.map((r,i)=>i);PAGES=Math.max(1,Math.ceil(list.length/n));if(PG>=PAGES)PG=0;if(PAGES>1)show=show.slice(PG*n,PG*n+n);
@@ -130,9 +130,9 @@ function renderRows(){
   $('rows').innerHTML=show.map(i=>{const r=list[i],me=o.has(String(r.num));
     const gp=i?(race?Sorsa.gap(list[0],r):(r.best&&list[0].best?{t:r.best-list[0].best}:null)):null,iv=i?(race?Sorsa.gap(list[i-1],r):(r.best&&list[i-1].best?{t:r.best-list[i-1].best}:null)):null;
     const pi=Sorsa.pitIn(S,r);
-    const sep=prev>=0&&i-prev>1?`<tr><td colspan="14" class="mute" style="text-align:center;font-size:.7em;padding:.1em">⋯</td></tr>`:'';prev=i;
+    const sep=prev>=0&&i-prev>1?`<tr><td colspan="13" class="mute" style="text-align:center;font-size:.7em;padding:.1em">⋯</td></tr>`:'';prev=i;
     const drv=me?Sorsa.driverAt(S.drivers?.[r.num]?.swaps||[],r.laps,r.driver||''):(r.driver||'');
-    return sep+`<tr class="${me?'own':''}"><td class="pos">${i+1}</td><td class="num"><span style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td><td class="l team">${esc(r.team||'')}</td><td class="l drv">${esc(drv)}</td><td>${r.laps??''}</td><td>${Sorsa.gapTxt(gp)}</td><td>${Sorsa.gapTxt(iv)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best===best?'best':''}">${Sorsa.lap(r.best)}</td><td>${r.pits??''}</td><td>${r.stint??''}</td><td class="mute">${r.prevStint??'–'}</td><td>${r.onPit?'<span class="pit">PIT</span>':pi==null?'<span class="mute">–</span>':`<span class="${pi<=3?'soon':''}">~${pi}</span>`}</td></tr>`}).join('');
+    return sep+`<tr class="${me?'own':''}"><td class="pos">${i+1}</td><td class="num"><span style="background:${clsColor(r.cls)}">${esc(r.num)}</span></td><td class="l team">${esc(r.team||'')}</td><td class="l drv">${esc(drv)}</td><td>${r.laps??''}</td><td>${Sorsa.gapTxt(gp)}</td><td>${Sorsa.gapTxt(iv)}</td><td>${Sorsa.lap(r.last)}</td><td>${Sorsa.lap(r.avg3)}</td><td class="${r.best&&r.best===best?'best':''}">${Sorsa.lap(r.best)}</td><td>${r.pits??''}</td><td>${r.stint??''}</td><td class="mute">${r.onPit?'<span class="pit">PIT</span>':(r.prevStint??'–')}</td></tr>`}).join('');
 }
 function renderLeaders(){const race=isRace();
   $('alerts').innerHTML=classes().map(c=>{const L=rowsOf(c),a=L[0],b=L[1];if(!a)return'';
