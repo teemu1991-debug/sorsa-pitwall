@@ -54,6 +54,7 @@ main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-temp
 body.field main{display:flex;flex-direction:column;gap:.6vw}
 .hmsg{display:none;flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:700 2em/1.1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
 header.top.alert{flex-wrap:nowrap}header.top.alert .sp{display:none}
+@media (max-width:800px){header.top.alert{flex-wrap:wrap}header.top.alert .hmsg{flex:1 1 100%;white-space:normal}}
 .hmsg small{font:500 .4em Barlow,sans-serif;margin-left:.7em;opacity:.8}
 .hmsg button.ack{margin-left:.6em;font:700 .45em Barlow,sans-serif;padding:.3em 1.1em;border:0;border-radius:8px;background:#111;color:#fff;cursor:pointer;vertical-align:middle}
 header.top.alert{background:var(--warn);color:#111;border-color:var(--warn)}
