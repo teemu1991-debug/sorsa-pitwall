@@ -727,6 +727,7 @@ const OMA="Omat syötetyt arvot. Valitse rata palauttaaksesi sen arvot.";
 function applyTrack(id){
   const T=TRACKS[id];set("trkNote",T?T.note:OMA);if(!T)return;
   Object.entries(T.v).forEach(([k,v])=>{if($(k))$(k).value=v});
+  if(T.v.tank==null)$("tank").value="";   // pohja ei aseta tankkia (vaihtelee autoittain): ei jätetä edellisen auton arvoa
   if(!T.v.sLF)CID.forEach(id=>$(id).value="25");
   for(let i=0;i<4;i++){const w=T.wear[i]||["",""];$("wa"+i).value=w[0];$("wp"+i).value=w[1]}
   ["m1","m2","m3","m4"].forEach(k=>$(k).value="");
