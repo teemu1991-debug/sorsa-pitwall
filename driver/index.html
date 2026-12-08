@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../core/sorsa.css?v=3.10">
 <script src="../core/sorsa-core.js?v=3.10"></script>
 <script src="../core/sorsa-models.js?v=3.10"></script>
+<script src="../core/sorsa-plan.js?v=3.10"></script>
 <style>
 /* Kuskin näyttö rigin vieressä: iso, rauhallinen, vain olennainen. Värit vain kun jotain pitää tehdä. */
 html,body{height:100%}
@@ -102,6 +103,7 @@ body.field .msg{font-size:2.2em;top:12vh}
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
 let S={}, live=false, car=null;
+const DPL=window.SorsaPlan?SorsaPlan.make(()=>S):null;   // stint plan (seuraava kuski)
 /* Näkymä: kojelauta (oma auto) tai kenttä (koko kenttä, erillinen 16:9-näyttö). ?nakyma=kentta tai nappi; muistetaan koneella. */
 let FIELD=false;try{const q=new URLSearchParams(location.search).get('nakyma');FIELD=q?q==='kentta':localStorage.getItem('sorsa-kuski-nakyma')==='kentta'}catch(e){}
 function modeUI(){document.body.classList.toggle('field',FIELD);$('modeBtn').textContent=FIELD?'Kojelauta':'Kenttä'}
@@ -140,7 +142,7 @@ function render(){
   const pw=rem?Sorsa.pitWindow(S,car,{fpl,lt:c.avg3||c.avg5||c.estLap,remain:rem,tank,consLeft,totLeft}):null;
   const pwTxt=!pw?'':pw.finish?' · <b>bensa riittää maaliin</b>':` · pitti-ikkuna krs <b>${pw.earliest}–${pw.latest}</b>${laps>=pw.earliest?' (auki)':''}`;
   // seuraava kuski suunnitelmasta
-  const order=S.config?.plan?.cars?.[car]?.order||cfg.drivers||[],ci=order.indexOf(cur?.name),next=order.length>1&&ci>=0?order[(ci+1)%order.length]:null;
+  const nx=DPL?DPL.nextDriver(car):null,next=nx&&nx.d&&nx.d!=='–'?nx.d:null;   // seuraava kuski stint planista (sama laskenta kuin Pitwallissa)
   // erot luokassa
   const cl=rows.filter(r=>r.cls===me?.cls),k=me?cl.indexOf(me):-1,a=k>0?cl[k-1]:null,b=k>=0?cl[k+1]:null;
   const ga=a&&me?Sorsa.gap(a,me):null,gb=b&&me?Sorsa.gap(me,b):null;
