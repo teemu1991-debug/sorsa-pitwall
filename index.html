@@ -346,7 +346,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <h3 style="font-size:18px;margin:14px 0 4px">QR-koodit näytöille</h3>
   <p class="mute" style="margin:0 0 6px;font-size:14px">Skannaa puhelimella tai tabletilla: näkymä aukeaa suoraan oikeaan tehtävään.</p>
   <div id="qrGrid" class="qrgrid"></div>
-  <p class="mute" style="font-size:13px;margin:8px 0 0" id="pubInfo">Julkinen Standings (katsojille ja järjestäjälle) käyttää erillistä julkista kisaa: Bridge kopioi sinne vain ajanoton (kenttä, sessio, sää, ratakartta), ei tiimin bensaa, renkaita, suunnitelmia eikä viestejä. Tiimin linkkiä ei anneta järjestäjälle. <button class="ghost" id="pubBtn" type="button">Luo julkinen Standings katsojille</button></p>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Julkinen linkki katsojille jaetaan Standingsin Jaa-napista.</p>
   <h3 style="font-size:18px;margin:14px 0 4px">Yhdistetyt Bridget</h3>
   <div id="brList" class="mute" style="font-size:14px"></div>
   <div class="dlgb"><button class="swap" id="shareOk">Valmis</button></div>
@@ -1113,19 +1113,13 @@ function renderBridges(){const now=Date.now()/1000,B=Object.values(S.bridges||{}
   $('brList').innerHTML=B.length?`<table class="t"><thead><tr><th class="l">Kone</th><th class="l">Auto</th><th class="l">Tila</th><th>Versio</th><th>Viimeksi</th></tr></thead><tbody>${B.map(b=>{const age=now-b.ts,on=age<30;return`<tr><td class="l">${esc(b.machine)}</td><td class="l">${b.car?'#'+esc(b.car):'–'}</td><td class="l">${!on?'<span style="color:var(--bad)">ei yhteyttä</span>':b.driving?'ajaa':b.spectator?'katsoja':'iRacing auki'}${on&&b.lead?' · <b>lähettää kentän</b>':''}${on&&b.queue>20?` · <span style="color:var(--warn)">jonossa ${b.queue}</span>`:''}</td><td>${esc(b.v)}</td><td>${age<90?Math.round(age)+' s':Math.round(age/60)+' min'}</td></tr>`}).join('')}</tbody></table>`:'Yhtään Bridgeä ei ole vielä yhdistetty tähän kisaan.'}
 /* QR-koodit: kirjasto ladataan vasta tarvittaessa (jsDelivr); ilman verkkoa näytetään pelkät linkit */
 function qrLoad(){return window.qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-function renderQR(){const L=[['Pitwall',Sorsa.link('')],['Standings tiimin TV:lle',Sorsa.link('standings/').replace('#','?tv=1#')],...(S.config?.pub?[['Standings katsojille (julkinen)',Sorsa.linkFor('standings/',S.config.pub).replace('#','?org=1&tv=1#')]]:[]),['Planner',Sorsa.link('planner/')],['Coach',Sorsa.link('coach/')],
+function renderQR(){const L=[['Pitwall',Sorsa.link('')],['Standings tiimin TV:lle',Sorsa.link('standings/').replace('#','?tv=1#')],['Planner',Sorsa.link('planner/')],['Coach',Sorsa.link('coach/')],
   ...Object.keys(S.config?.cars||{}).map(n=>[`Driver #${n}`,Sorsa.link('driver/').replace('#',`?auto=${encodeURIComponent(n)}&tv=1#`)])];
   const draw=()=>{$('qrGrid').innerHTML=L.map(([n,u])=>{let svg='';try{if(window.qrcode){const q=qrcode(0,'M');q.addData(u);q.make();svg=q.createSvgTag({cellSize:3,margin:2,scalable:true})}}catch(e){}
     return`<a class="qr" href="${esc(u)}" target="_blank" rel="noopener">${svg||'<span class="mute" style="font-size:12px">QR ei latautunut</span>'}<span>${esc(n)}</span></a>`}).join('')};
   draw();qrLoad().then(draw).catch(()=>{})}
-$('shareBtn').onclick=()=>{$('shareUrl').textContent=shareUrl();renderBridges();renderQR();$('pubBtn').hidden=!KEY||!!S.config?.pub;$('shareDlg').showModal()};
-/* Julkinen kisa järjestäjälle: oma avain, jonne johtava Bridge kopioi vain ajanoton. Luokkien nimet ja värit kopioidaan, jotta näyttö näyttää samalta. */
-$('pubBtn').onclick=async()=>{if(!KEY)return;$('pubBtn').disabled=true;
-  try{const key=Sorsa.slugify((S.config?.name||'kisa')+'-julkinen').slice(0,40)+'-'+Sorsa.suffix();
-    const r=await fetch(`${Sorsa.DB}/e/${key}/c.json`,{method:'PUT',body:JSON.stringify({ts:Date.now(),pub:true})});if(!r.ok)throw new Error('HTTP '+r.status);
-    await fetch(`${Sorsa.DB}/e/${key}/d/config.json`,{method:'PUT',body:JSON.stringify({name:S.config?.name||'Kisa',type:S.config?.type||'lan',rules:{classes:Sorsa.rulesOf(S.config).classes||null},pub:true})});
-    S.config={...(S.config||{}),pub:key};await save('config/pub',key);renderQR();$('pubBtn').hidden=true}
-  catch(e){$('pubInfo').insertAdjacentHTML('beforeend',`<span class="msg bad"> Luonti epäonnistui: ${esc(e.message||String(e))}</span>`)}finally{$('pubBtn').disabled=false}};
+$('shareBtn').onclick=()=>{$('shareUrl').textContent=shareUrl();renderBridges();renderQR();$('shareDlg').showModal()};
+
 $('copyUrl').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl());$('copyUrl').textContent='Kopioitu'}catch{$('copyUrl').textContent='Valitse ja kopioi'}};
 $('shareOk').onclick=()=>$('shareDlg').close();
 

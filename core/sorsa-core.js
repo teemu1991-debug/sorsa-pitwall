@@ -178,6 +178,15 @@
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
   /* Yhteinen näkymävalitsin kaikkiin näkymiin, aina samassa järjestyksessä. */
   const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], ['planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Driver']];
+  /* Julkinen kisa katsojille: oma avain, jonne johtava Bridge kopioi vain ajanoton. Palauttaa julkisen avaimen. */
+  async function createPublic(cfg) {
+    if (!KEY) throw new Error('Ei kisaa');
+    const key = slugify(((cfg && cfg.name) || 'kisa') + '-julkinen').slice(0, 40) + '-' + suffix();
+    const r = await fetch(`${DB}/e/${key}/c.json`, { method: 'PUT', body: JSON.stringify({ ts: Date.now(), pub: true }) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    await fetch(`${DB}/e/${key}/d/config.json`, { method: 'PUT', body: JSON.stringify({ name: (cfg && cfg.name) || 'Kisa', type: (cfg && cfg.type) || 'lan', rules: { classes: rulesOf(cfg).classes || null }, pub: true }) });
+    await put('config/pub', key);
+    return key;
+  }
   function nav(cur, el) {
     if (!el) return;
     /* sama näkymävalitsin jokaisen sivun ylimpänä, aina samankokoisena (sivun oma yläpalkki sen alla) */
@@ -266,5 +275,5 @@
   function forget(key) { try { localStorage.setItem('sorsa-recent', JSON.stringify(recent().filter(x => x.key !== key))) } catch (e) {} }
   const linkFor = (path, key) => PUBLIC + path + '#k=' + key;
 
-  window.Sorsa = { DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
+  window.Sorsa = { createPublic, DB, KEY, KEY_RE, keyFrom, url, get, put, patch, stream, apply, slugify, suffix, createEvent, TEMPLATES, template, BRIDGE_VERSION, vnum, demoState, trackMap, trackDir, gap, gapTxt, pitIn, rulesOf, isOnline, classOf, classInfo, classNames, mandatoryStop, driverLimits, driverAt, esc, lap, hms, dec, sgn, med, mean, num, link, linkFor, nav, alerts, fuelHi, pitWindow, stints, rivalPit, pitDur, afterPits, remember, recent, forget, VIEWS, ROOT, HOME: PUBLIC };
 })();

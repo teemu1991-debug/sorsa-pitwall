@@ -219,8 +219,8 @@ function renderMsg(){const m=S.msg?.[car],hd=document.querySelector('header.top'
   const show=(txt,src,key,ack)=>{if(hd.dataset.ts!==key){hd.dataset.ts=key;hd.classList.remove('flash');void hd.offsetWidth;hd.classList.add('flash')}
     hd.classList.add('alert');el.innerHTML=`${esc(txt)}<small>${src}</small>${ack?'<button class="ack" id="ackBtn" type="button">OK</button>':''}`};
   if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){show(a.t.toUpperCase(),'Sorsa','a'+a.k,false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';el.innerHTML='';return}
-  const touch=!document.body.classList.contains('tv')&&!FIELD;
-  show(m.t,`${m.auto?'Sorsa':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})}${touch?'':' · kuittaus: Mark Event'}`,String(m.ts),touch);
+  const touch=true;   // sama kaikissa tiloissa: ratin Mark Event -nappi tai OK hiirellä
+  show(m.t,`${m.auto?'Sorsa':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})} · kuittaus: Mark Event`,String(m.ts),touch);
   if(touch)$('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
 
 /* kuskin palaute: napautus pitissä tai suoralla, näkyy Pitwallin hälytysrivillä ja tapahtumissa */

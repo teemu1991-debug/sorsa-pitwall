@@ -15,7 +15,7 @@ body{display:flex;flex-direction:column;font-size:clamp(15px,1.15vw,24px);overfl
 .top{position:static;gap:8px 2.2vw}
 .top body:not(.tv) .clock{font-size:1.6em}body.tv .clock{font-size:2.2em}
 /* TV-tila: vain ajanotto, ei valikoita eikä nappeja (hiiren liike näyttää TV-napin) */
-body.tv #lockBtn,body.tv #scrBtn,body.tv #cmpBtn,body.tv .demo{display:none}body.tv #tvBtn{opacity:0;transition:opacity .3s}body.tv.mmove #tvBtn{opacity:1}
+body.tv #shBtn,body.tv #lockBtn,body.tv #scrBtn,body.tv #cmpBtn,body.tv .demo{display:none}body.tv #tvBtn{opacity:0;transition:opacity .3s}body.tv.mmove #tvBtn{opacity:1}
 .stat strong{font-size:1.35em}
 .stat span{font-size:.75em}
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,27vw);gap:1.2vw;padding:1vw max(1.4vw,12px);min-height:0}
@@ -84,6 +84,7 @@ aside{display:flex;flex-direction:column;gap:1vw;min-height:0}
     <div class="panel"><h2>Olosuhteet</h2><div class="wx" id="wx"></div></div>
   </aside>
 </main>
+<dialog id="shDlg" style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:420px;padding:20px"><h2 style="margin:0 0 10px;font-size:20px">Standings katsojille</h2><div id="shBody"></div><form method="dialog" style="margin-top:12px;text-align:right"><button class="ctab">Sulje</button></form></dialog>
 <script>
 const $=id=>document.getElementById(id), esc=Sorsa.esc;
 const P=new URLSearchParams(location.search);
@@ -117,7 +118,7 @@ function render(){
   $('rtc').textContent=new Date().toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'});
   const cl=classes();if(!cls||!cl.includes(cls))cls=cl[0];
   $('ctabs').innerHTML=cl.map(c=>`<button class="ctab" aria-pressed="${c===cls}" data-c="${esc(c)}"><i style="background:${c==='Kaikki'?'var(--mute)':clsColor(c)}"></i>${esc(c)}</button>`).join('')+
-    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button><button class="ctab" id="scrBtn" title="Sivut vaihtuvat itsestään tai vieritä vapaasti">${SCR==='vapaa'?'Vapaa vieritys':'Sivut'+(PAGES>1?` ${PG+1}/${PAGES}`:'')}</button><button class="ctab" id="tvBtn" title="TV-tila: ei valikoita, koko ruutu (F tai Esc)">TV</button><button class="ctab" id="cmpBtn" aria-pressed="${document.body.classList.contains('compact')}">Tiivis</button>`;
+    `<span class="sp"></span><button class="ctab" id="lockBtn" aria-pressed="${locked}" title="Lukitse luokka (L)">${locked?'Luokka lukittu':'Luokat vaihtuvat '+CYCLE/1000+' s välein'}</button><button class="ctab" id="scrBtn" title="Sivut vaihtuvat itsestään tai vieritä vapaasti">${SCR==='vapaa'?'Vapaa vieritys':'Sivut'+(PAGES>1?` ${PG+1}/${PAGES}`:'')}</button><button class="ctab" id="shBtn" title="Julkinen linkki ja QR-koodi katsojille">Jaa</button><button class="ctab" id="tvBtn" title="TV-tila: ei valikoita, koko ruutu (F tai Esc)">TV</button><button class="ctab" id="cmpBtn" aria-pressed="${document.body.classList.contains('compact')}">Tiivis</button>`;
   renderRows();renderAlerts();renderMap();renderWx();
 }
 function renderRows(){
@@ -153,6 +154,16 @@ function renderAlerts(){return renderLeaders();
   if(!o.size)out.push(['i','i','Tiimin autot valitaan Pitwallin Asetuksista.']);
   $('alerts').innerHTML=out.map(([k,ic,t])=>`<div class="${k}"><span class="ic">${ic}</span><span>${t}</span></div>`).join('');
 }
+/* Jaa: julkinen linkki katsojille. Tiimin linkkiä ei jaeta: julkisessa kisassa on vain ajanotto. */
+function share(){const d=$('shDlg'),pubEv=S.config?.pub===true,pk=pubEv?Sorsa.KEY:(typeof S.config?.pub==='string'?S.config.pub:null);
+  const url=pk?Sorsa.linkFor('standings/',pk).replace('#','?org=1&tv=1#'):null;
+  $('shBody').innerHTML=!Sorsa.KEY?'<p>Demossa ei ole kisaa jaettavaksi. Avaa Standings kisan linkistä.</p>':url?`<div id="shQr" style="background:#fff;padding:10px;border-radius:8px;width:260px;height:260px;margin:0 auto"></div><p style="word-break:break-all;font-size:14px;margin:10px 0">${esc(url)}</p><button class="ctab" id="shCopy">Kopioi linkki</button>`:
+    '<p>Julkista linkkiä ei ole vielä luotu. Julkiseen linkkiin kopioituu vain ajanotto (kenttä, aika, sää, ratakartta), ei tiimin bensaa, renkaita, suunnitelmia eikä viestejä.</p><button class="ctab" id="shNew">Luo julkinen linkki</button>';
+  d.showModal();
+  if(url){const draw=()=>{try{const q=qrcode(0,'M');q.addData(url);q.make();$('shQr').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true})}catch(e){}};
+    if(window.qrcode)draw();else{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=draw;document.head.appendChild(s)}
+    $('shCopy').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('shCopy').textContent='Kopioitu'}catch(e){}}}
+  else if($('shNew'))$('shNew').onclick=async()=>{$('shNew').disabled=true;try{const k=await Sorsa.createPublic(S.config);S.config={...S.config,pub:k};share()}catch(e){$('shBody').insertAdjacentHTML('beforeend',`<p class="bad">Luonti epäonnistui: ${esc(e.message||String(e))}</p>`)}}}
 function renderMap(){
   const M=Sorsa.trackMap(S,render);if(!M){$('map').innerHTML=`<text x="500" y="500" text-anchor="middle" font-size="40" fill="var(--mute)" font-family="Barlow, sans-serif">Ratakartta puuttuu</text>`;return}
   const rows=S.field?.rows||[],info={};rows.forEach(r=>info[r.num]=r);const o=own();
@@ -170,6 +181,7 @@ function renderWx(){const s=S.session||{},f=v=>v!=null?Sorsa.dec(v,1)+' °C':'�
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){cls=b.dataset.c;cycAt=Date.now();render();return}
   if(e.target.closest('#lockBtn')){locked=!locked;cycAt=Date.now();render()}
   if(e.target.closest('#scrBtn')){SCR=SCR==='vapaa'?'sivut':'vapaa';PG=0;try{localStorage.setItem('st-rullaus',SCR)}catch(x){}document.body.classList.toggle('free',SCR==='vapaa');render()}
+  if(e.target.closest('#shBtn')){share();return}
   if(e.target.closest('#tvBtn')){const on=document.body.classList.toggle('tv');try{if(on)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}catch(x){}PG=0;setTimeout(render,300)}
   if(e.target.closest('#cmpBtn')){const on=document.body.classList.toggle('compact');try{localStorage.setItem('st-tiivis',on?'1':'0')}catch(x){}PG=0;render();setTimeout(render,50)}});
 document.addEventListener('keydown',e=>{const cl=classes(),i=cl.indexOf(cls);
