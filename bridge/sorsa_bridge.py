@@ -577,7 +577,7 @@ class Drivers:
                 "times": {k: round(v, 1) for k, v in tot.items()}, "laps": lp}
 
 
-VERSION = "3.7"
+VERSION = "3.8"
 TRK = {-1: "NotInWorld", 0: "OffTrack", 1: "InPitStall", 2: "AproachingPits", 3: "OnTrack"}
 CAR_FLAG_MASK = 0x003F0000   # black, disqualify, servicible, furled, repair (meatball)
 
@@ -1248,9 +1248,14 @@ class Pusher:
             return True
         return False
 
+    PUBLIC = ("field", "session", "temps", "pos", "trackmap")   # järjestäjän julkiseen näyttöön kopioitava ajanotto
+
     def put(self, path, data):
         with self.lock:
             self.q[path] = data       # uusin korvaa vanhan, jos verkko on hidas
+            pub = getattr(self, "pub", None)
+            if pub and path.split("/")[0] in self.PUBLIC:
+                self.q["pub:" + path] = data   # vain ajanotto, ei tiimin bensaa, renkaita, suunnitelmia eikä viestejä
 
     SPLIT = ("sec", "secu", "secsess", "secmeta", "track")
 
@@ -1319,6 +1324,8 @@ class Pusher:
             log(f"Kuskinvaihto #{num}: {name} (kierros {lap})")
 
     def url(self, path):
+        if path.startswith("pub:"):                  # järjestäjän julkinen kisa (eri avain)
+            return f"{DB_URL}/e/{self.pub}/d/{path[4:]}.json"
         if path.startswith("live/"):                 # Sorsa Plannerin live-data: p/{auto}
             return f"{self.pbase}/{path[5:]}.json"
         return f"{self.sbase if path.split('/')[0] in self.SPLIT else self.base}/{path}.json"
@@ -1444,6 +1451,8 @@ class Pusher:
         if isinstance(got, dict):
             self.rules = got
         self.etype = self.fetch("config/type", 60) or "lan"
+        pub = self.fetch("config/pub", 60)                 # järjestäjän julkinen kisa (Pitwallin Jaa kisa -ikkunasta)
+        self.pub = pub if isinstance(pub, str) and re.match(r"^[a-z0-9-]{3,40}-[a-z0-9]{10}$", pub) else None
         cars = self.fetch("config/cars", 60)
         self.team = set(cars.keys()) if isinstance(cars, dict) else getattr(self, "team", set())
         self.elect(time.time())

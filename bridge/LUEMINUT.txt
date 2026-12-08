@@ -1,4 +1,4 @@
-SORSA BRIDGE v3.7 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
+SORSA BRIDGE v3.8 (iRacing-silta Sorsa Plannerille ja Sorsa Pitwallille)
 ======================================================================
 
 HELPOIN TAPA: SorsaBridge.exe
@@ -130,3 +130,7 @@ v3.7: Bridge lähettää kentän autoista automallin, iRatingin, lisenssin, inci
 keston. Pitwall arvioi kilpailijan ensimmäisen pitin
 saman automallin muiden autojen stinteistä (eri autoilla eri tankki ja kulutus). Päivitä kaikille
 rigeille ennen kisaa.
+
+v3.8: Järjestäjän näyttö ilman omaa Bridgeä: kun Pitwallin "Jaa kisa" -ikkunasta luodaan
+järjestäjän näyttö, johtava Bridge kopioi julkiseen kisaan vain ajanoton (kenttä, sessio, sää,
+ratakartta). Tiimin bensa, renkaat, suunnitelmat ja viestit eivät mene sinne.
