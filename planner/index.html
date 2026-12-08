@@ -267,6 +267,9 @@ ul.plain{margin:6px 0;padding-left:18px}
 <section data-tab="kisa"><h2>Kesken kisaa</h2>
 <div class="r"><label for="ll">Kierroksia jäljellä</label><input class="in" id="ll" value="79" inputmode="decimal"><span class="u">krs</span></div>
 <div class="r"><label for="fl">Bensaa jäljellä</label><input class="in" id="fl" value="43" inputmode="decimal"><span class="u">l</span></div>
+<div class="r"><label for="tyl">Renkaiden ikä</label><input class="in" id="tyl" value="0" inputmode="decimal"><span class="u">krs</span></div>
+<div class="r"><span class="k"><b>Optimi loppukisaan</b></span><span class="v" id="o_dp"></span><span class="u"></span></div>
+<p class="note" id="o_dpn"></p>
 <div class="r"><span class="k">Tankilla pääsee vielä</span><span class="v" id="o_la"></span><span class="u">krs</span></div>
 <div class="r"><span class="k"><b>Pittejä maaliin</b></span><span class="v" id="o_lp"></span><span class="u"></span></div>
 <div class="r"><span class="k">Viimeisellä pitillä tankattava</span><span class="v" id="o_ll"></span><span class="u">l</span></div>
@@ -376,7 +379,7 @@ function read(){
   const o={lap:ts(V("lap")),f:N("f"),tank:N("tank"),res:Math.max(0,N("res")),race:N("race"),pl:N("pl"),rate:N("rate"),tr:Math.max(0,N("tr")),to:Math.max(0,N("to")),sim:V("sim")==="Kyllä",
     d3:N("d3"),dg:N("dg"),d4:N("d4")||0,wl:N("wl"),tsl:N("tsl"),tw:clamp(N("tw"),0,99.9),fs:N("fs"),cl:Math.max(0,N("cl")),cl2:Math.max(0,N("cl2")),
     scn:Math.max(0,N("scn")),sct:N("sct"),scf:clamp(N("scf"),0,100)/100,scp:N("scp"),pu:clamp(N("pu"),0,100)/100,
-    pr:F.sc?[N("p0"),N("p1"),N("p2")].map(x=>Math.max(0,x)):[1,0,0],inc:N("inc"),ll:N("ll"),fl:N("fl"),mp:F.mand?Math.max(0,Math.round(N("mp"))):0,fsr:!!F.mand&&$("fsr").value==="1"};
+    pr:F.sc?[N("p0"),N("p1"),N("p2")].map(x=>Math.max(0,x)):[1,0,0],inc:N("inc"),ll:N("ll"),fl:N("fl"),tyl:Math.max(0,N("tyl")||0),mp:F.mand?Math.max(0,Math.round(N("mp"))):0,fsr:!!F.mand&&$("fsr").value==="1"};
   const c=V("clock").split(/[.:]/).map(Number);o.clock=((c[0]||0)*60+(c[1]||0))*60;
   if(!(o.sct>0))o.sct=o.lap;
   let sh=F.corner?CID.map(id=>Math.max(0,N(id))):[1,1,1,1];const ss=sh.reduce((a,b)=>a+b,0);o.sh=ss>0?sh.map(x=>x/ss):[.25,.25,.25,.25];
@@ -462,6 +465,47 @@ function tyreOpt(r){
   for(let pass=0;pass<2;pass++){let imp=false;for(let s=0;s<p;s++){const keep=masks[s];let bo=keep;for(const o of opts){if(o===keep)continue;masks[s]=o;const v=exact(masks);if(v<cur-1e-9){cur=v;bo=o;imp=true}}masks[s]=bo}if(!imp)break}
   return masks;
 }
+/* Dynaaminen ohjelmointi: paras stinttien pituus ja renkaanvaihto (kaikki neljä) jokaiseen pittiin.
+   Minimoi pittiajan, rengaskuluman ja bensan painon vihreässä kisassa. Turva-autot arvioidaan jälkikäteen skenaarioilla ja Monte Carlolla.
+   o.fuel0 ja o.age0: kesken kisan nykyinen bensa ja renkaiden ikä. Palauttaa {Ls: stintit ennen kutakin pittiä, ms: renkaat pitti pitiltä, last} tai null. */
+function dpPlan(N,o={}){
+  N=Math.max(1,Math.round(N));const f=I.f,res=I.res,use=D.use,FS=!!I.fsr,mp=Math.max(0,o.mp??I.mp),a0=Math.max(0,Math.round(o.age0||0));
+  const sv=F.save?0.85:1,Lmax=Math.max(1,Math.floor(use/(f*sv)+1e-9));   // bensansäästöllä stintti voi venyä (enintään 15 % säästö)
+  const Ksum=D.K*I.sh.reduce((x,y)=>x+y,0),wc=4*Math.max(...I.sh),A=N+a0+2,C=new Float64Array(A+2);for(let a=0;a<=A;a++)C[a+1]=C[a]+shp(a);
+  const ok=(a,L)=>wc*shp(a+L)<=D.lim+1e-6,tc=(a,L)=>Ksum*(C[a+L]-C[a]);
+  // stintin bensan paino ja säästön hidastus, kun stintti alkaa st litralla
+  const fuelCost=(st,L)=>{const av=Math.max(0,st-res)/f,rate=L>av?(st-res)/L:f;let x=0;for(let j=0;j<L;j++)x+=Math.max(0,st-(j+.5)*rate);return D.wpl*x+(L>av?L*slow(L-av):0)};
+  const FW=[0];for(let L=1;L<=Lmax;L++)FW[L]=fuelCost(FS?I.tank:Math.min(I.tank,L*f+res),L);
+  const lit=L=>Math.min(L*f,use),pitFS=L=>I.pl+svc(lit(L),15);   // täysi pitti: tankataan stintin kulutus takaisin täyteen
+  const P=mp+1,ix=(p,n,a)=>(p*(N+1)+n)*(A+1)+a,Q=new Float64Array(P*(N+1)*(A+1)).fill(Infinity),CH=new Int32Array(Q.length).fill(-1);
+  // Q(p,n,a): pitissä kierroksella n, renkaiden ikä a, pittejä tehty p (katto mp). Valitaan renkaat m ja seuraavan stintin pituus L.
+  for(let n=N-1;n>=1;n--)for(let p=P-1;p>=0;p--)for(let a=0;a<=Math.min(A-1,n+a0);a++){
+    let best=Infinity,ch=-1;
+    for(const m of FS?[1]:[0,1]){const a1=m?0:a;
+      for(let L=1;L<=Lmax&&n+L<=N;L++){if(!ok(a1,L))break;
+        const end=n+L===N?(p>=mp?0:Infinity):(FS?pitFS(L):0)+Q[ix(Math.min(p+1,mp),n+L,Math.min(A-1,a1+L))];if(end===Infinity)continue;
+        const c=(FS?0:I.pl+svc(lit(L),m?15:0))+tc(a1,L)+FW[L]+end;if(c<best){best=c;ch=m*10000+L}}}
+    Q[ix(p,n,a)]=best;CH[ix(p,n,a)]=ch}
+  // ensimmäinen stintti: aloitustankki (tai kesken kisan nykyinen bensa)
+  const L0max=o.fuel0!=null?Math.floor(Math.max(0,o.fuel0-res)/(f*sv)+1e-9):Lmax;let best=Infinity,L0=-1;
+  for(let L=1;L<=Math.min(L0max,N);L++){if(!ok(a0,L))break;
+    const fw=o.fuel0!=null?fuelCost(o.fuel0,L):FW[L],end=L===N?(mp<=0?0:Infinity):(FS?pitFS(L):0)+Q[ix(Math.min(1,mp),L,Math.min(A-1,a0+L))];
+    const c=tc(a0,L)+fw+end;if(c<best){best=c;L0=L}}
+  if(L0<0)return null;
+  const Ls=[],ms=[];let n=L0,p=Math.min(1,mp),a=a0+L0;if(n<N)Ls.push(L0);
+  while(n<N){const ch=CH[ix(p,n,Math.min(A-1,a))];if(ch<0)return null;const m=Math.floor(ch/10000),L=ch%10000;ms.push(m?15:0);if(m)a=0;
+    if(n+L<N)Ls.push(L);n+=L;a+=L;p=Math.min(p+1,mp)}
+  return{Ls,ms,last:N-Ls.reduce((x,y)=>x+y,0),cost:best,first:L0};
+}
+/* Aikarajoitteinen kisa: kierrosmäärä riippuu häviöistä, joten haetaan N (aika miinus häviöt) ja kokeillaan naapurit. */
+function dpLay(){
+  if(!(D.use>0)||!(I.f>0))return null;const {T}=scn(0);let N=Math.ceil(T/I.lap),d=dpPlan(N);
+  for(let it=0;it<6&&d;it++){const N2=Math.max(1,Math.round((T-d.cost)/I.lap));if(N2===N)break;N=N2;d=dpPlan(N)}
+  let out=null,any=null;
+  for(const n of [N-1,N,N+1]){if(n<1)continue;const q=n===N?d:dpPlan(n);if(!q)continue;
+    const lay={Ls:q.Ls,fm:I.fsr?"full":"need",start:I.fsr?"full":"need"},r=plan(lay,q.ms,0),x={lay,ms:q.ms,r};
+    if(!any||r.tot<any.r.tot)any=x;if((r.fin>=0.5||!q.Ls.length)&&!r.bad&&(!out||r.tot<out.r.tot))out=x}
+  return out||any}
 function fullLay(N,k,masks,minP=I.mp){
   const {ex,sc}=scn(k),ext=s=>sc(s)?Math.floor(ex+Math.max(0,D.use-N*I.f)/I.f+1e-9):0;
   for(let p=0;p<80;p++){const Ls=[];for(let s=1;s<=p;s++)Ls.push(N+ext(s));
@@ -478,6 +522,7 @@ function evenLay(p,k,masks,fm,start){
   return {Ls,fm,start};
 }
 function runTac(d,k){
+  if(d.kind==="dp"){let r=plan(d.lay,d.ms,k);if(F.corner&&!I.fsr){const ms=tyreOpt(r),r2=plan(d.lay,ms,k);if(r2.tot<r.tot&&!r2.bad)r=r2}return r}
   const mk=ms=>d.kind==="full"?fullLay(D.tlr,k,ms):evenLay(d.p,k,ms,d.fm,d.start);
   if(d.fixed!=null){const ms=Array(80).fill(d.fixed),lay=mk(ms);return plan(lay,ms,k)}
   let lay=mk(null),r=plan(lay,null,k),ms=null;
@@ -486,6 +531,7 @@ function runTac(d,k){
   return r;
 }
 function nameOf(d,r){
+  if(d.kind==="dp")return `Optimoitu (DP): ${r.np} ${r.np===1?"pitti":"pittiä"}, vaihtelevat stintit ja renkaat`;
   if(d.fixed!=null)return d.kind==="full"?"Perus: täydet tankit, kaikki renkaat joka pitillä":"Perus: tasaiset stintit, täydet tankkaukset, kaikki renkaat joka pitillä";
   if(I.fsr&&!d.save)return r.np===0?"Ei pittejä":"Täysi pitti joka kerta (luokan sääntö)";
   if(d.kind==="full")return r.np===0?"Ei pittejä":`Täydet tankit + ${r.fin<=15?"splash":"lyhyt loppustintti"}`;
@@ -508,6 +554,7 @@ function build(){
   defs.push({kind:"even",p:pE,fm:"need",start:"full"},{kind:"even",p:pE,fm:"need",start:"need"});
   if(F.save)for(let p=pNat-1;p>=pNat-2;p--)if(p>=I.mp&&p>=0)defs.push({kind:"even",p,fm:"full",start:"full",save:true});
   if(I.fsr){const keep=defs.filter(d=>d.kind==="full"||d.save);if(!keep.some(d=>!d.save))keep.unshift({kind:"even",p:pE,fm:"full",start:"full"});defs.splice(0,defs.length,...keep)}
+  {const dp=dpLay();if(dp&&dp.r.np>=I.mp)defs.push({kind:"dp",lay:dp.lay,ms:dp.ms})}
   const T=defs.map(mkT).filter(x=>{const r=x.r[0];if(x.save)return r.tg>=0.85*I.f;return F.save||r.save<0.05});
   BASE=mkT(pNat>=I.mp?{kind:"full",fixed:15}:{kind:"even",p:pE,fm:"full",start:"full",fixed:15});
   const seen=new Set();TACS=T.filter(x=>{if(seen.has(x.name))return false;seen.add(x.name);return true});
@@ -644,6 +691,11 @@ function drvSum(){
   $("drvlist").innerHTML=Object.keys(tot).map(n=>`<option value="${esc(n)}">`).join("");
 }
 function renderLive(){
+  {const d=I.ll>0&&I.fl>=0?dpPlan(I.ll,{fuel0:I.fl,age0:I.tyl,mp:I.mp}):null;
+   if(!d){set("o_dp","–");set("o_dpn","Ei toteuttavaa suunnitelmaa (tarkista bensa, renkaat ja kuluman raja).")}
+   else if(!d.Ls.length){set("o_dp","ei pittejä");set("o_dpn",`Bensa ja renkaat riittävät maaliin${d.first>(I.fl-I.res)/I.f?" bensaa säästäen":""}.`)}
+   else{set("o_dp",`pitti ${d.first} krs päästä`);
+     $("o_dpn").textContent=`Dynaaminen ohjelmointi: ${d.Ls.length} ${d.Ls.length===1?"pitti":"pittiä"} maaliin. Stintit ${[...d.Ls,d.last].join(" + ")} krs. Renkaat: ${d.ms.map((m,i)=>`pitti ${i+1} ${m?"vaihto":"ei"}`).join(", ")}.`}}
   const L=I.ll,Fu=I.fl,f=I.f,use=D.use,a=Math.max(0,Fu-I.res)/f;
   set("o_la",fx(a,2)+" → "+Math.floor(a));
   const need=L*f+I.res-Fu,mand=Math.max(0,I.mp);
@@ -790,6 +842,7 @@ function liveAuto(){
   const lap=LD.avgLap||I.lap,left=LD.lapsRemainEx!=null?LD.lapsRemainEx:(LD.timeRemain!=null&&lap>0?Math.ceil(LD.timeRemain/lap):null);
   if(left!=null)$("ll").value=String(left);
   if(LD.fuel!=null)$("fl").value=LD.fuel.toFixed(1);
+  if(LD.tireAge!=null)$("tyl").value=String(Math.max(0,LD.tireAge));
   calc();
 }
 
