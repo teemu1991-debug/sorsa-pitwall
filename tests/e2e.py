@@ -221,6 +221,11 @@ async def main():
             e1r = (await pw.evaluate(ROWS()))[-1]['end']
             check('LF RF' in lbl, 'M taktiikan rengasvalinta (mitkä renkaat) näkyy stint planissa', lbl.replace('\n', ' '))
             req('PATCH', f'/e/{K}/d/config/plan/cars/125', {'tmask': None}); await pw.wait_for_timeout(500)
+        req('PATCH', f'/e/{K}/d/config/plan/cars/125/over', {'a500': {'d': 'Henry Salmén', 'el': 30000}}); await pw.wait_for_timeout(900)
+        orp = await pw.evaluate("()=>[...document.querySelectorAll('#plans .bad')].map(e=>e.innerText).find(t=>/ei osu enää/.test(t))||''")
+        await pw.click('#plans [data-orphan="125"]'); await pw.wait_for_timeout(900)
+        gone = not (req('GET', f'/e/{K}/d/config/plan/cars/125/over') or {}).get('a500')
+        check('Henry' in orp and gone and not await pw.evaluate("()=>[...document.querySelectorAll('#plans .bad')].some(e=>/ei osu enää/.test(e.innerText))"), 'M osumaton käsin valittu kuski varoitetaan ja valinnan voi poistaa', orp[:90])
         # D: harjoitus käynnissä → koko kisa
         now = time.time()
         req('PUT', f'/e/{K}/d/session', {'ts': now, 'remain': 1100, 'len': 1800, 'type': 'Practice', 'tod': 50400})

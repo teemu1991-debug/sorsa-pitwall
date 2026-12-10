@@ -155,7 +155,9 @@
        ylimääräinen pysähdys ei siirrä valintoja väärille stinteille. Vanhat numeroon sidotut valinnat (ilman el) toimivat numerolla. */
     function anchorer(ov) {
       const A = Object.entries(ov || {}).filter(([, o]) => o && o.el != null && (o.d || o.s)).map(([k, o]) => ({ k, ...o })), used = new Set();
-      return (el, dur, f) => { let best = null; for (const a of A) { if (!a[f] || used.has(a.k + f)) continue; const dd = Math.abs(a.el - el); if (dd <= Math.max(900, dur / 2) && (!best || dd < best.dd)) best = { a, dd } } if (best) { used.add(best.a.k + f); return best.a } return null };
+      const fn = (el, dur, f) => { let best = null; for (const a of A) { if (!a[f] || used.has(a.k + f)) continue; const dd = Math.abs(a.el - el); if (dd <= Math.max(900, dur / 2) && (!best || dd < best.dd)) best = { a, dd } } if (best) { used.add(best.a.k + f); return best.a } return null };
+      fn.left = f => A.filter(a => a[f] && !used.has(a.k + f));   // valinnat, jotka eivät osuneet mihinkään stinttiin
+      return fn;
     }
     /* Pitit kentän pysähdyksistä autolle, jolla ei ole omaa Bridgeä (esim. tiimin toinen auto): kierros ja kellonaika, ei renkaita eikä bensaa. */
     function fieldStints(num) { const st = Object.values(St().stops?.[num] || {}).filter(x => x && x.lap > 0).sort((a, b) => a.lap - b.lap), out = []; let prev = 0;
@@ -223,7 +225,8 @@
         const litT = !live && pl && laps === pl && q.lit?.[n - 1] != null ? Math.max(0, Math.min(cp.tank, +q.lit[n - 1])) : null;   // taktiikan tankkaus (sama kuin Plannerissa), kun stintti on taktiikan mukainen
         t = en + pitTime(num, fixed ? cp.tank - left : litT ?? Math.max(0, need - left), tmask); n++; first = false;   // tankkaus: täysi pitti = tankki täyteen, muuten seuraavan stintin tarve
       }
-      return { rows: [...past, ...rows], tot, r, order, sl, lt };
+      const orphan = pick.left('d').filter(a => a.el > (pre ? -60 : T.elapsed0));   // tulevat käsin valitut kuskit, joiden kellonaikaan ei enää osu stinttiä
+      return { rows: [...past, ...rows], tot, r, order, sl, lt, orphan };
     }
     /* Seuraava kuski suunnitelmasta (Sorsa Driver): nykyistä stinttiä seuraava stintti. */
     function nextDriver(num) { try { const rows = buildPlan(num).rows, i = rows.findIndex(x => x.cur), nx = i >= 0 ? rows[i + 1] : rows.find(x => !x.past); return nx ? { d: nx.d, tod: nx.tod, n: nx.n } : null } catch (e) { return null } }
@@ -283,6 +286,7 @@
         ${unk.length ? `<div class="bad" style="font-size:13px">Kuski ${unk.map(esc).join(', ')} ei ole Asetusten kuskilistassa: korjaa nimi Asetuksiin, jotta kierto ja ajorajat laskevat oikein.</div>` : ''}
         ${similarNames(num).map(([a, b]) => `<div class="bad" style="font-size:13px">Kuskilistassa lähes samat nimet: ${esc(a)} ja ${esc(b)}. Kirjoitusvirhe?</div>`).join('')}
         ${mp && pits < mp ? `<div class="bad" style="font-size:13px">Suunnitelmassa ${pits} pittiä, sääntöjen mukaan vähintään ${mp}.</div>` : ''}
+        ${plans[num].orphan.map(a => `<div class="bad" style="font-size:13px">Käsin valittu kuski ${esc(a.d)} (alku ${klo(T0.start + a.el)}${irl(T0.start + a.el) ? `, irl ${irl(T0.start + a.el)}` : ''}) ei osu enää mihinkään stinttiin, koska suunnitelma siirtyi. Valitse kuski uudelleen oikeaan stinttiin${o.editable ? ` tai <button class="ghost" data-orphan="${esc(num)}" data-k="${esc(a.k)}" style="min-height:26px;padding:1px 8px;font-size:12px">poista valinta</button>` : ''}.</div>`).join('')}
         ${(dv => dv ? `<div class="warn" style="font-size:13px;margin-top:2px">Pitti ${dv.n}: stintti ${dv.laps} krs, suunnitelmassa ${dv.pl} krs (${dv.laps > dv.pl ? '+' : ''}${dv.laps - dv.pl}). Loppukisa ei ole enää optimaalinen${o.editable ? ': Laske loppu uudelleen laskee sen nykytilasta' : ''}.</div>` : '')(T0.pre ? null : planDev(num))}
         ${o.editable && !T0.pre && window.SorsaModels?.dpStints ? `<div style="margin:2px 0"><button class="ghost" data-reopt="${esc(num)}" style="min-height:30px;padding:2px 10px;font-size:13px" title="Korvaa loppukisan stintit optimilla nykytilasta (esim. turva-auton tai ylimääräisen pysähdyksen jälkeen)">Laske loppu uudelleen</button></div>` : ''}
         <div class="mute" style="font-size:13px">Täysi tankki ${Math.round(dur / 60)} min (${sl} krs)${q.quali ? ` · Quali ${chip(q.quali)}` : ''}${T0.pre ? ` · ennen kisaa: alku ${klo(T0.start)}${irl(T0.start) ? ` (irl ${irl(T0.start)})` : ''}${startTod() == null ? ' (aseta kisan alku Asetuksista)' : ''}` : ''}</div>${optLine(num)}

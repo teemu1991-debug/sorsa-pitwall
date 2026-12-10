@@ -566,6 +566,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-reop
   Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>pastStints(num).length){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
   await savePlan(P)});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-plan] select[data-f]');if(f)setOver(f)});
+/* osumaton käsin valittu kuski pois */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-orphan]');if(!b)return;const num=b.dataset.orphan,P=JSON.parse(JSON.stringify(S.config?.plan||{})),ov=P.cars?.[num]?.over;
+  if(ov&&ov[b.dataset.k]){delete ov[b.dataset.k].d;if(!ov[b.dataset.k].s&&ov[b.dataset.k].t==null)delete ov[b.dataset.k];savePlan(P)}});
 document.addEventListener('click',e=>{const f=e.target.closest('[data-plan] button[data-f="t"]');if(f)setOver(f)});
 /* Käsin tehdyt valinnat: renkaat stintin numerolla (kuuluvat taktiikkaan), kuski ja spotteri suunniteltuun alkuaikaan (el, sekuntia kisan alusta),
    jotta ylimääräinen pysähdys ei siirrä niitä väärille stinteille. */
