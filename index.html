@@ -212,11 +212,11 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .psum .bad{color:var(--bad);font-weight:600}
 .tacp summary{cursor:pointer;list-style:none}.tacp summary::-webkit-details-marker{display:none}.tacp summary h2{display:inline}.tacp summary h2::before{content:"▸ ";color:var(--mute)}.tacp details[open] summary h2::before{content:"▾ "}
 #tacFrame{display:block;width:100%;height:600px;border:0;margin-top:8px;background:transparent}
-.pvban{position:sticky;top:var(--toph,0px);z-index:20;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--panel2);border:2px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:14px}
+.pvban{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(1180px,calc(100% - 24px));box-sizing:border-box;box-shadow:0 6px 28px #000b;z-index:40;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--panel2);border:2px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:14px}
 .pvban .pvbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:nowrap}.pvban .w{flex-basis:100%;font-size:13px}.pvban .ok{color:var(--ok)}.pvban .bad{color:var(--bad)}
 .pvplan{outline:2px dashed var(--acc);outline-offset:-2px}
-@media (max-width:700px){.pvban{position:fixed;left:8px;right:8px;bottom:8px;top:auto;margin:0;box-shadow:0 4px 24px #000a}#vPlan.pvon{padding-bottom:150px}}
-.pvtag{display:inline-block;background:var(--acc);color:#111;font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+#vPlan.pvon{padding-bottom:120px}@media (max-width:700px){.pvban{bottom:8px;width:calc(100% - 16px)}#vPlan.pvon{padding-bottom:170px}}
+.pvtag{display:block;width:fit-content;background:var(--acc);color:#111;font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:4px;padding:2px 8px;margin:0 0 8px}
 </style>
 <main id="vPlan" hidden>
 <section class="panel tacp" id="tacPanel" aria-label="Taktiikka">
@@ -471,12 +471,14 @@ function renderWear(){
 /* ---------- ajosuunnitelma ---------- */
 let view='race';
 function setView(v){view=v;document.querySelectorAll('#views button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===v)));
+  try{history.replaceState(null,'',(v==='plan'?'?view=plan':location.pathname)+location.hash)}catch(e){}   // päivitys pysyy samassa näkymässä
+  document.querySelectorAll('#snav a').forEach((a,i)=>{const pl=/[?]view=plan/.test(a.getAttribute('href')||'');if(pl||i===0){if((v==='plan')===pl)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}});
   $('vRace').hidden=view!=='race';$('vPlan').hidden=view!=='plan';if(view==='plan'){fillPlanCfg();renderPlan();tacInit()}}
 document.getElementById('views').onclick=e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)};
 /* ---------- taktiikka stint planin yläpuolella ----------
    Plannerin laskuri upotettuna (planner/?embed=1): auton arvot, mallit, taktiikkalista ja vertailu. Valittu taktiikka näkyy alla
    stint planissa esikatseluna (samat laskut kuin käytössä olevalle), ja Ota käyttöön tallentaa sen kisaan. */
-let PVM=null,PVS=null,PVMSG='',PVCONF=false,PVDISM='',TACCAR='';
+let PVM=null,PVS=null,PVMSG='',PVCONF=false,PVDISM='',TACCAR='',PVBAD='';
 window.SorsaPW={state:()=>S,f:null,sub(f){this.f=f}};   // upotettu Planner saa kisan datan tästä (ei toista striimiä)
 const PLV=SorsaPlan.make(()=>PVS||S);
 function tacInit(num){const d=$('tacDet'),f=$('tacFrame');if(!d)return;
@@ -492,26 +494,26 @@ function tacInfo(){const el=$('tacInfo');if(!el)return;const cars=S.config?.cars
   el.textContent=Object.keys(cars).map(n=>{const q=P[n]||{};return`#${n}: ${q.stints?.length?(q.src||'taktiikka').replace(/^Sorsa Planner: /,''):'ei taktiikkaa'}`}).join(' · ')}
 function pvState(){const m=PVM;if(!m||!S.config?.cars?.[m.num])return null;const num=m.num,pl=S.config.planner?.[num]||{};
   const car={...S.config.cars[num],...m.car},q=JSON.parse(JSON.stringify(S.config.plan?.cars?.[num]||{}));
-  Object.assign(q,{stints:m.stints,tyres:m.tyres,src:'Esikatselu: '+m.name,drivers:null});Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});
+  Object.assign(q,{stints:m.stints,tyres:m.tyres,tmask:m.tmask||null,lit:m.lit||null,src:'Esikatselu: '+m.name,drivers:null});Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});
   return{...S,config:{...S.config,cars:{...S.config.cars,[num]:car},plan:{...(S.config.plan||{}),cars:{...(S.config.plan?.cars||{}),[num]:q}},planner:{...(S.config.planner||{}),[num]:{...pl,v:{...(pl.v||{}),wl:m.wl}}}}}}
-function pvBan(){const b=$('pvBan');$('vPlan').classList.toggle('pvon',!!(PVM||PVMSG));if(!PVM){b.hidden=!PVMSG;b.innerHTML=PVMSG?`<span class="w">${PVMSG}</span>`:'';return}
+function pvBan(){const b=$('pvBan'),t=PVMSG||(PVBAD?`<span class="bad">${PVBAD}</span>`:'');$('vPlan').classList.toggle('pvon',!!(PVM||t));if(!PVM){b.hidden=!t;b.innerHTML=t?`<span class="w">${t}</span>`:'';return}
   const c=S.config?.cars?.[PVM.num]||{};b.hidden=false;
   b.innerHTML=`<b>Esikatselu #${esc(PVM.num)}${c.crew?' '+esc(c.crew):''}: ${esc(PVM.name)}</b><span>${PVM.carOnly?'<span class="mute">laskurin auton arvot eroavat kisan arvoista</span> · ':''}${pvSum()}</span><span class="pvbtns"><button class="ghost" data-pv="table">Taulukko ↓</button><button class="swap" data-pv="apply">${PVCONF?'Vahvista':'Ota käyttöön'}</button><button class="ghost" data-pv="reset">Peru</button></span>${PVMSG?`<span class="w">${PVMSG}</span>`:''}`}
 /* esikatselun tiivistelmä palkissa ja vertailu käytössä olevaan, ettei taulukkoa tarvitse vierittää esiin */
 function pvSum(){if(!PVS)return '';try{const f=r=>({p:r.filter(x=>!x.isLast).length,t:r.filter(x=>!x.isLast&&x.tyre).length,end:r.length?klo(r[r.length-1].end):'–'}),a=f(PLV.buildPlan(PVM.num).rows),n=f(buildPlan(PVM.num).rows);
   return `${a.p} pittiä, renkaat ${a.t} kertaa, maali ${a.end} <span class="mute">· nyt ${n.p} pittiä, renkaat ${n.t}, maali ${n.end}</span>`}catch(e){return ''}}
-{const th=()=>document.documentElement.style.setProperty('--toph',(document.querySelector('header.top')?.offsetHeight||0)+'px');addEventListener('resize',th);th();setTimeout(th,1500)}
 function pvClear(){PVM=null;PVS=null;PVCONF=false;pvBan();renderPlan(true)}
 window.addEventListener('message',e=>{const f=$('tacFrame');if(e.origin!==location.origin||!f||e.source!==f.contentWindow||!e.data||!e.data.sorsa)return;const m=e.data;
   if(m.type==='height')f.style.height=Math.max(320,Math.min(m.h,20000))+'px';
   else if(m.type==='car'){TACCAR=m.num;if(PVM&&PVM.num!==m.num){PVMSG='';pvClear()}}
-  else if(m.type==='preview'){const sig=JSON.stringify([m.num,m.stints,m.tyres,m.car,m.wl]);
+  else if(m.type==='preview'&&m.invalid){PVBAD=`Taktiikka-paneeli #${esc(m.num||'')}: laskenta odottaa arvoja (${esc(m.invalid)}), joten taktiikkaa ei voi ottaa käyttöön.`;PVMSG='';pvClear()}
+  else if(m.type==='preview'){const hadBad=!!PVBAD;PVBAD='';const sig=JSON.stringify([m.num,m.stints,m.tyres,m.car,m.wl]);
     if(sig!==PVDISM)PVDISM='';   // perutun esikatselun ohitus vain, kunnes valinta muuttuu
-    if(m.same||sig===PVDISM){if(PVM){PVMSG='';pvClear()}return}
+    if(m.same||sig===PVDISM){if(PVM){PVMSG='';pvClear()}else if(hadBad)pvBan();return}
     if(PVM&&PVM.sig===sig)return;if(PVM&&PVM.num!==m.num)PVMSG='';PVM={...m,sig};PVCONF=false;renderPlan(true)}
   else if(m.type==='msg'){PVCONF=!!m.confirm;const ok=/class="ok"/.test(m.html||'');
     if(ok){PVMSG='';alert0(String(m.html).replace(/<[^>]+>/g,''))}else PVMSG=String(m.html||'');pvBan()}});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b){if(b.dataset.pv==='table'){const t=$('plans');scrollTo({top:t.getBoundingClientRect().top+scrollY-(document.querySelector('header.top')?.offsetHeight||0)-($('pvBan').offsetHeight||0)-16,behavior:'smooth'})}else if(b.dataset.pv==='apply')tacPost({type:'apply'});else{PVDISM=PVM?.sig||'';PVMSG='';tacPost({type:'reset'});pvClear()}return}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(b){if(b.dataset.pv==='table'){const t=$('plans');scrollTo({top:t.getBoundingClientRect().top+scrollY-(document.querySelector('header.top')?.offsetHeight||0)-12,behavior:'smooth'})}else if(b.dataset.pv==='apply')tacPost({type:'apply'});else{PVDISM=PVM?.sig||'';PVMSG='';tacPost({type:'reset'});pvClear()}return}
   const t=e.target.closest('a[data-tac]');if(t){e.preventDefault();$('cfg')?.open&&$('cfg').close();tacOpen(t.dataset.tac)}});
 const list=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
 function fillPlanCfg(){
@@ -535,9 +537,14 @@ function renderPlan(force){
   if(nums.join()!==PCFGCARS){PCFGCARS=nums.join();fillPlanCfg()}   // uusi auto: asetuslaatikko heti näkyviin
   PVS=pvState();tacInfo();if(PVM)pvBan();
   // esikatselussa koko taulukko esikatselun tilasta (muut autot ennallaan) eikä muokattavissa, kunnes taktiikka otetaan käyttöön tai perutaan
-  const html=PVS?`<section class="panel pvplan" data-pvnum="${esc(PVM.num)}"><div class="pvtag">ESIKATSELU #${esc(PVM.num)}</div>${PLV.html(nums,{editable:false})}</section>`:`<section class="panel">${PL.html(nums,{editable:true,unplan:true})}</section>`;
-  if(html===PLANHTML&&!force)return;PLANHTML=html;PLANWAIT=false;$('plans').innerHTML=html;
+  const html=PVS?`<section class="panel pvplan" data-pvnum="${esc(PVM.num)}"><div class="pvtag">ESIKATSELU #${esc(PVM.num)}${nums.length>1?' · muut autot ennallaan':''}</div>${PLV.html(nums,{editable:false})}</section>`:`<section class="panel">${PL.html(nums,{editable:true,unplan:true})}</section>`;
+  if(html===PLANHTML&&!force)return;PLANHTML=html;PLANWAIT=false;$('plans').innerHTML=html;confShow();
 }
+/* Kaksivaiheiset napit (Laske loppu uudelleen, Poista taktiikka): vahvistustila säilyy, vaikka live-data piirtää taulukon uudelleen */
+const CONF={},CONFT={reopt:['Laske loppu uudelleen','Vahvista: korvaa loppukisan stintit'],unplan:['Poista taktiikka','Vahvista poisto']};
+function confShow(){const now=Date.now();document.querySelectorAll('#plans [data-reopt],#plans [data-unplan]').forEach(b=>{const t=b.dataset.reopt!=null?'reopt':'unplan',on=CONF[t+':'+b.dataset[t]]>now;
+  b.dataset.ok=on?'1':'';b.textContent=CONFT[t][on?1:0];b.classList.toggle('bad',on&&t==='unplan')})}
+function confArm(k){if(CONF[k]>Date.now()){delete CONF[k];return true}CONF[k]=Date.now()+6000;confShow();setTimeout(confShow,6050);return false}
 document.addEventListener('focusout',e=>{if(PLANWAIT&&e.target.closest?.('#plans select,#plans input'))setTimeout(()=>renderPlan(),50)});
 /* Lyhyt ilmoitus ruudun alareunaan (ei estä käyttöä) */
 function alert0(t){let d=$('note0');if(!d){d=document.createElement('div');d.id='note0';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--warn);padding:10px 14px;border-radius:8px;z-index:60;max-width:90vw;font-size:14px';document.body.appendChild(d)}d.textContent=t;d.hidden=false;clearTimeout(d._t);d._t=setTimeout(()=>d.hidden=true,7000)}
@@ -548,14 +555,14 @@ document.addEventListener('change',e=>{const el=e.target.closest('#plans input.l
   if(v>max){el.value=max;el.setCustomValidity?.('');alert0(`Stintti ${n}: ${v} krs ei riitä bensalla (enintään ${max} krs säästäen). Asetettu ${max}.`)}
   const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{},rows=buildPlan(num).rows;
   const st=(q.stints||[]).slice();for(let i=0;i<n-1;i++)if(!(st[i]>0))st[i]=Math.round(rows.find(r=>r.n===i+1)?.laps||cp.sl);   // aiemmat stintit suunnitelman mukaan
-  st[n-1]=Math.min(v,max);q.stints=st;q.tyres=q.tyres||rows.filter(r=>!r.isLast).map(r=>!!r.tyre);if(!/käsin/.test(q.src||''))q.src=(q.src?q.src.replace(/^Sorsa Planner: /,'')+', ':'')+'muokattu käsin';
+  st[n-1]=Math.min(v,max);q.stints=st;q.lit=null;q.tyres=q.tyres||rows.filter(r=>!r.isLast).map(r=>!!r.tyre);if(!/käsin/.test(q.src||''))q.src=(q.src?q.src.replace(/^Sorsa Planner: /,'')+', ':'')+'muokattu käsin';
   savePlan(P)});
 /* Laske loppu uudelleen: optimi nykytilasta suunnitelmaksi (kaksivaiheinen, ettei painu vahingossa) */
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-reopt]');if(!b)return;
-  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Vahvista: korvaa loppukisan stintit';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Laske loppu uudelleen'}},5000);return}
+  if(!confArm('reopt:'+b.dataset.reopt))return;
   const num=b.dataset.reopt,r=PL.reoptPlan(num);if(!r){alert0('Optimia ei voi laskea: bensa- tai kierrostieto puuttuu.');return}
   const P=JSON.parse(JSON.stringify(S.config?.plan||{}));P.cars=P.cars||{};const q=P.cars[num]=P.cars[num]||{};
-  q.stints=r.stints;q.tyres=r.tyres;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;
+  q.stints=r.stints;q.tyres=r.tyres;q.tmask=null;q.lit=null;q.src='Optimi loppukisaan '+klo(timing(num).tod0).replace('klo ','klo ');q.drivers=null;
   Object.entries(q.over||{}).forEach(([k,o])=>{if(o&&/^\d+$/.test(k)&&+k>pastStints(num).length){delete o.t;if(!Object.keys(o).length)delete q.over[k]}});   // tulevien stinttien rengasvalinnat optimista
   await savePlan(P)});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-plan] select[data-f]');if(f)setOver(f)});
@@ -912,8 +919,8 @@ $('repCsvL').onclick=()=>{const out=[['auto','kierros','aika_s','kuski','bensa_l
 $('repCsvP').onclick=()=>{const out=[['auto','kierros','pitlane_s','paikallaan_s','menetys_s','renkaat','bensaa_l','stintin_krs','stintin_mediaani_s']];Object.keys(S.config?.cars||{}).forEach(num=>{const r=report(num);r.stops.forEach(s=>{const p=r.pits.find(x=>x.lap===s.lap||x.lap===s.lap-1)||{};out.push([num,s.lap,s.pitroad,s.stall,s.loss,(p.lap!=null?changedAt(num,p):[]).join(' '),p.fuelAdded,p.stintLaps,p.avgLap])})});download(repName('pitit'),csv(out))};
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-unplan]');if(!b)return;
-  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Vahvista poisto';b.classList.add('bad');setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Poista taktiikka';b.classList.remove('bad')}},4000);return}   // kaksivaiheinen: ei vahingossa
-  const num=b.dataset.unplan,P=S.config?.plan||{},q=JSON.parse(JSON.stringify(P.cars?.[num]||{}));delete q.stints;delete q.drivers;delete q.src;delete q.tyres;
+  if(!confArm('unplan:'+b.dataset.unplan))return;   // kaksivaiheinen: ei vahingossa
+  const num=b.dataset.unplan,P=S.config?.plan||{},q=JSON.parse(JSON.stringify(P.cars?.[num]||{}));delete q.stints;delete q.drivers;delete q.src;delete q.tyres;delete q.tmask;delete q.lit;
   Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});   // taktiikan rengasvalinnat pois, kuskivalinnat säilyvät
   await savePlan({...P,cars:{...(P.cars||{}),[num]:q}})});
 let msgCar=null;

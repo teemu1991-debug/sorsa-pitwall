@@ -24,8 +24,8 @@ PROD_DB = b'https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app
 
 
 def same(got, st):
-    """Stintit samat; maalikierros saa pyöristyä yhdellä (Planner pyöristää, stint plan ajaa alkaneen kierroksen loppuun)."""
-    return len(got) == len(st) and got[:-1] == st[:-1] and abs(got[-1] - st[-1]) <= 1
+    """Stintit samat maalikierrosta myöten (sama pittiaika ja tankkaus kuin laskurissa; maalissa alkanut kierros ajetaan loppuun)."""
+    return got == st
 
 
 def check(ok, name, info=''):
@@ -124,7 +124,7 @@ async def main():
         check(v['tab'] == 'taktiikka' and await pl.evaluate("()=>getComputedStyle(document.querySelector('header.top')).display==='none'&&getComputedStyle(document.querySelector('#tabs [data-t=kisa]')).display==='none'"), 'K upotettuna Taktiikka-välilehti auki, oma yläpalkki ja Kisa-välilehti piilossa')
         check(await pw.evaluate("()=>document.getElementById('pvBan').hidden&&!!document.querySelector('#plans input.lapin')"), 'K avattaessa ei esikatselua ennen kuin taktiikka valitaan (stint plan muokattavissa)')
         await pl.evaluate("()=>pick(TACS[0].key)"); await pw.wait_for_timeout(500)
-        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{key:x.key,st:q.st.map(s=>Math.round(s.l)),m:q.pits.map(p=>!!p.m),name:x.name}}")
+        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{key:x.key,st:q.st.map((s,i,a)=>i<a.length-1?Math.round(s.l):Math.ceil(s.l-1e-9)),m:q.pits.map(p=>!!p.m),name:x.name}}")
         pv = await pw.evaluate(ROWS())
         ban = await pw.evaluate("()=>{const b=document.getElementById('pvBan');return b.hidden?'':b.innerText}")
         check(same([r['laps'] for r in pv], tac['st']) and tac['name'] in ban and await pw.evaluate("()=>!!document.querySelector('#plans .pvplan')"), 'A valittu taktiikka näkyy stint planissa esikatseluna', f"{[r['laps'] for r in pv]} vs {tac['st']} / {ban[:60]}")
@@ -134,14 +134,14 @@ async def main():
         check(not lk, 'A kisasta tulevat kentät ovat laskurissa lukittuja (ei syötetä kahteen paikkaan)', str(lk))
         check(await pw.evaluate("()=>!document.getElementById('pcRate')"), 'A Asetuksissa ei ole erillisiä pittiarvoja (syötetään Taktiikka-paneelissa)')
         bad = []
-        for key, st in await pl.evaluate("()=>TACS.map(x=>[x.key,x.r[0].st.map(s=>Math.round(s.l))])"):
+        for key, st in await pl.evaluate("()=>TACS.map(x=>[x.key,x.r[0].st.map((s,i,a)=>i<a.length-1?Math.round(s.l):Math.ceil(s.l-1e-9))])"):
             await pl.evaluate(f"()=>pick({json.dumps(key)})"); await pw.wait_for_timeout(250)
             got = [r['laps'] for r in await pw.evaluate(ROWS())]
             if not same(got, st):
                 bad.append(f'{key}: {got} vs {st}')
         check(not bad, 'A esikatselu = taktiikan stintit kaikilla taktiikoilla (viimeinen stintti ei pilkkoudu)', '; '.join(bad[:2]))
         await pl.evaluate("k=>pick(k)", tac.get('key') or await pl.evaluate("()=>TACS[0].key")); await pw.wait_for_timeout(400)
-        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{st:q.st.map(s=>Math.round(s.l)),m:q.pits.map(p=>!!p.m),name:x.name}}")
+        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{st:q.st.map((s,i,a)=>i<a.length-1?Math.round(s.l):Math.ceil(s.l-1e-9)),m:q.pits.map(p=>!!p.m),name:x.name}}")
         pv = await pw.evaluate(ROWS())
         await pw.click('#pvBan [data-pv="apply"]'); await pw.wait_for_timeout(1500)
         msg = await pl.inner_text('#xferMsg')
@@ -163,6 +163,12 @@ async def main():
         shown = await pw.evaluate("()=>!document.getElementById('pvBan').hidden")
         await pw.click('#pvBan [data-pv="reset"]'); await pw.wait_for_timeout(700)
         check(shown and await pw.evaluate("()=>document.getElementById('pvBan').hidden&&!document.querySelector('#plans .pvplan')") and await pl.evaluate("()=>selT().kind==='sp'"), 'K Peru poistaa esikatselun ja laskuri palaa käytössä olevaan taktiikkaan')
+        # puuttuva auton arvo (esim. GT3-esiasetus ilman tankkia): ei esikatselua eikä käyttöönottoa
+        await pl.evaluate("()=>{const e=$('tank');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}"); await pw.wait_for_timeout(700)
+        bad = await pw.evaluate("()=>{const b=document.getElementById('pvBan');return b.hidden?'':b.innerText}")
+        check(await pl.evaluate("()=>$('xferBtn').disabled&&!!BADIN") and 'tankin koko' in bad and await pw.evaluate("()=>!document.querySelector('#plans .pvplan')"), 'M puuttuva tankki estää esikatselun ja käyttöönoton', bad[:90])
+        await pl.evaluate("()=>{const e=$('tank');e.value='75';e.dispatchEvent(new Event('input',{bubbles:true}))}"); await pw.wait_for_timeout(700)
+        check(await pl.evaluate("()=>!$('xferBtn').disabled&&!BADIN") and await pw.evaluate("()=>document.getElementById('pvBan').hidden"), 'M arvon korjaus palauttaa laskennan (ei esikatselua, koska käytössä oleva taktiikka on valittuna)')
         # Asetusten muutokset näkyvät avoimessa laskurissa heti
         req('PATCH', f'/e/{K}/d/config/rules', {'incidentLimit': 65})
         await pw.wait_for_timeout(1200)
@@ -200,6 +206,17 @@ async def main():
         check(after[i0 + 1]['d'] == who and after[i0 + 1]['man'] and not after[i0]['man'], 'C ylimääräinen pysähdys ei siirrä kuskivalintaa väärään stinttiin',
               f"ennen stintti {i0 + 1}, jälkeen {[r['d'][:6] + ('*' if r['man'] else '') for r in after[:i0 + 3]]}")
         req('PATCH', f'/e/{K}/d/config/plan/cars/125', {'stints': st})
+        await pw.wait_for_timeout(700)
+        ty = req('GET', f'/e/{K}/d/config/plan/cars/125/tyres') or []
+        ti = next((i for i, t in enumerate(ty) if t), None)
+        if ti is not None:
+            e0r = (await pw.evaluate(ROWS()))[-1]['end']
+            mk = [0] * len(ty); mk[ti] = 3
+            req('PATCH', f'/e/{K}/d/config/plan/cars/125', {'tmask': mk}); await pw.wait_for_timeout(900)
+            lbl = await pw.inner_text(f'#plans button.rb[data-n="{ti + 1}"]')
+            e1r = (await pw.evaluate(ROWS()))[-1]['end']
+            check('LF RF' in lbl, 'M taktiikan rengasvalinta (mitkä renkaat) näkyy stint planissa', lbl.replace('\n', ' '))
+            req('PATCH', f'/e/{K}/d/config/plan/cars/125', {'tmask': None}); await pw.wait_for_timeout(500)
         # D: harjoitus käynnissä → koko kisa
         now = time.time()
         req('PUT', f'/e/{K}/d/session', {'ts': now, 'remain': 1100, 'len': 1800, 'type': 'Practice', 'tod': 50400})
@@ -231,6 +248,9 @@ async def main():
         await pw.evaluate("()=>document.getElementById('cfgBtn').click()"); await pw.wait_for_timeout(400)
         await pw.click('#cfgCars a[data-tac="126"]'); await pw.wait_for_timeout(1500)
         check(await pw.evaluate("()=>!document.getElementById('cfg').open&&!document.getElementById('vPlan').hidden&&document.getElementById('tacDet').open") and await pl.evaluate("()=>$('xferCar').value") == '126', 'K Asetusten linkki avaa Taktiikka-paneelin auton kohdalta', await pl.evaluate("()=>$('xferCar').value"))
+        await pw.wait_for_timeout(600)
+        at = await pl.inner_text('#activeTac')
+        check('täydet tankit' in at and 'valittu taktiikka on käytössä' not in at, 'M auton vaihdon jälkeen käytössä oleva -tila on uuden auton', at[:90])
         await pl.evaluate("()=>{$('xferCar').value='125';loadCar('125')}"); await pw.wait_for_timeout(800)
         req('PUT', f'/e/{K}/d/config/cars/126', None); await pw.wait_for_timeout(500)
         # F: puhelimessa stint plan kortteina, sivu ei leviä
@@ -270,7 +290,10 @@ async def main():
         fut = [r for r in rows if r['laps'] and not r['last']]
         check(rows and all(r['laps'] >= 3 for r in rows if not r['last']), 'E ei lyhyitä välistinttejä', str([r['laps'] for r in rows]))
         # I: Laske loppu uudelleen (kaksivaiheinen) → optimi nykytilasta suunnitelmaksi
-        await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(200); await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(1000)
+        await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(200)
+        req('PATCH', f'/e/{K2}/d/cars/54', {'ts': time.time(), 'fuel': 20.5}); await pw.wait_for_timeout(900)   # live-päivitys piirtää taulukon uudelleen
+        check('Vahvista' in await pw.inner_text('#plans [data-reopt="54"]'), 'M Laske loppu uudelleen -vahvistus säilyy live-päivityksessä')
+        await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(1000)
         q = req('GET', f'/e/{K2}/d/config/plan/cars/54') or {}
         rows2 = await pw.evaluate(ROWS())
         check(str(q.get('src', '')).startswith('Optimi loppukisaan') and len(q.get('stints') or []) >= 2 and len(rows2) >= 3, 'I Laske loppu uudelleen tallentaa optimin suunnitelmaksi', f"{q.get('src')} {q.get('stints')} / {[r['laps'] for r in rows2]}")

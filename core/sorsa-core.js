@@ -11,6 +11,8 @@
     return m && KEY_RE.test(m[1]) ? m[1] : '';
   }
   const KEY = keyFrom(location.hash);
+  /* kisan linkin vaihto samassa välilehdessä (osoiteriville liitetty uusi #k=): ladataan sivu uudelleen, ettei uusi osoite näytä vanhaa kisaa */
+  addEventListener('hashchange', () => { if (keyFrom(location.hash) !== KEY) location.reload() });
   /* d = Pitwallin data, s = osuusajat (Coach), p = ajavan auton live-data (Planner). Polku 's:sec' osoittaa s-osaan. */
   const url = (path, key) => { const m = String(path || '').match(/^([sp]):(.*)$/); const part = m ? m[1] : 'd', p = m ? m[2] : path; return `${DB}/e/${key || KEY}/${part}${p ? '/' + p : ''}.json` };
 

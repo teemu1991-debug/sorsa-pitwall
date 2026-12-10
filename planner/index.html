@@ -124,7 +124,7 @@ ul.plain{margin:6px 0;padding-left:18px}
 <div class="trkbar"><label for="trk">Rata ja auto</label><select class="in" id="trk"><option value="ra">Road Atlanta · LMP2</option><option value="bcn">Barcelona Historic · LMP2 (IEC 6 h)</option><option value="il">Interlagos · LMP2</option><option value="se">Sebring International · LMP2 · 6 h</option><option value="mi">Miami GP · 4 h (arvio)</option><option value="co">COTA GP · 6 h (arvio)</option><option value="ba">Barber · 4 h (arvio)</option><option value="mx">Mexico GP · 4 h (arvio)</option><option value="okc">Okayama · Renault Clio</option><option value="nc">Nürburgring Combined (24h) · GT3</option><option value="oma">Omat arvot</option></select><p class="note" id="trkNote"></p></div>
 <div class="ibtbar carbar" id="xferBar" hidden><label for="xferCar"><b>Auto</b></label><select class="in" id="xferCar" aria-label="Auto: arvot, mallit ja taktiikka"></select><button type="button" id="xferBtn">Ota käyttöön kisassa</button><span class="sub" id="activeTac"></span><span class="sub" id="xferMsg" style="flex-basis:100%"></span></div>
 <div class="ibtbar" id="ibtBar"><label class="ghost lnk" for="ibtFile" tabindex="0" role="button">Opeta IBT-tiedostosta…</label><input type="file" id="ibtFile" accept=".ibt" hidden><button type="button" id="learnBtn" hidden>Opeta tämän kisan datasta</button><select class="in" id="libSel" hidden aria-label="Tiimin kirjasto"></select><button type="button" id="impBtn" class="ghost" hidden>Tuo toisesta kisasta…</button><span id="ibtOut" class="sub" aria-live="polite">Vedä iRacingin .ibt-tiedosto sivulle: kierrosaika, kulutus, tankki, pit lane loss ja tankkausnopeus lasketaan koneellasi.</span></div>
-<style>html.embed header.top,html.embed .sbar,html.embed #intro,html.embed #liveBar,html.embed #tabs button[data-t="kisa"],html.embed [data-tab="kisa"],html.embed #midNote,html.embed #pvBox,html.embed #schBox,html.embed #incRow,html.embed #drvsum{display:none!important}html.embed #pvNote{display:block!important}html.embed body{background:transparent}html.embed main{padding-top:0;max-width:none}.in:disabled{opacity:.6;border-left-color:var(--line);cursor:not-allowed}.carbar{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.carbar #xferBtn{border-color:var(--acc);font-weight:600}.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
+<style>html.embed header.top,html.embed .sbar,html.embed #intro,html.embed #liveBar,html.embed #tabs button[data-t="kisa"],html.embed [data-tab="kisa"],html.embed #midNote,html.embed #pvBox,html.embed #schBox,html.embed #incRow,html.embed #drvsum{display:none!important}html.embed #pvNote{display:block!important}html.embed body{background:transparent;overflow-x:hidden}html.embed main{padding:0 2px 8px;max-width:none}.in:disabled{opacity:.6;border-left-color:var(--line);cursor:not-allowed}.carbar{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.carbar #xferBtn{border-color:var(--acc);font-weight:600}.carbar #xferBtn:disabled{opacity:.45;border-color:var(--line);cursor:not-allowed}.ibtbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.ibtbar .ghost{cursor:pointer}.ibtbar .in{width:auto}.ibtbar button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:6px;padding:6px 12px;min-height:36px;cursor:pointer}body.drop{outline:4px dashed var(--acc);outline-offset:-8px}</style>
 <div id="liveBar" class="chip hide" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center" aria-live="polite"></div>
 <div class="sum" id="sum"></div>
 <nav class="tabs" id="tabs"><button data-t="perus">Lähtötiedot</button><button data-t="renkaat">Renkaat ja ajo</button><button data-t="taktiikka">Taktiikka</button><button data-t="kisa">Kisa</button><button data-t="testi">Testiajo</button></nav>
@@ -370,7 +370,7 @@ const FDEF={sc:true,traf:true,save:true,corner:false,mand:false,cal:false,drv:tr
 let F={...FDEF},I={},D={},TACS=[],BASE=null,ALL=[],names={},tselKey="",SCHD=[],SPLAY=null;
 /* kisatila (Planner avattu kisan linkistä): ks. kisatila-osio lopussa */
 const RACE=!!(window.Sorsa&&Sorsa.KEY),EMBED=document.documentElement.classList.contains("embed");
-let RS=null,RACEV=null,XCONF="",PROFREADY=false,PROFT=null,SPSIG="",PVS=null;
+let RS=null,RACEV=null,XCONF="",PROFREADY=false,PROFT=null,SPSIG="",PVS=null,BADIN="";   // BADIN: puuttuvat arvot (laskenta ei ole voimassa)
 const PLP=window.SorsaPlan?SorsaPlan.make(()=>PVS||RS||{}):null;
 const curCar=()=>RACE&&$("xferCar")?$("xferCar").value:"";
 /* Upotettuna Pitwallin Stint plan -näkymään: valittu taktiikka näytetään Pitwallin taulukossa esikatseluna, auto valitaan Pitwallissa. */
@@ -667,7 +667,7 @@ function traf(a,b){const o=[];TCLS().forEach(c=>{const iv=I.lap/Math.abs(c.d),k=
 function renderSch(){
   const sel=$("tsel");
   sel.innerHTML=ALL.map(x=>`<option value="${esc(x.key)}">${esc(x.name)}${x===TACS[0]?" (paras)":""}</option>`).join("");sel.value=tselKey;
-  if(RACE&&EMBED){postPreview();activeInfo();return}
+  if(RACE&&EMBED){$("pvNote").innerHTML=PLP&&RS&&!PLP.preRace()?'<span class="bad">Kisa on käynnissä: taktiikat lasketaan kisan alusta, joten ajettujen stinttien jälkeen ne eivät välttämättä sovi nykytilaan.</span> Loppukisan optimi: stint planin Laske loppu uudelleen.':'Valittu taktiikka näkyy alla stint planissa esikatseluna. Ota käyttöön tallentaa sen kisaan (stintit, renkaat ja auton arvot).';postPreview();activeInfo();return}
   if(RACE&&PLP){$("pvBox").hidden=false;$("schBox").hidden=true;$("incRow").hidden=true;set("drvsum","");renderPV();activeInfo();return}   // kisatila: Pitwallin stint planin esikatselu
   const x=selT(),k=F.sc?+V("ssel")||0:0,q=x.r[k],{sc}=scn(k),T=I.race*60;
   $("schH").innerHTML=`<tr><th>#</th>${F.drv?'<th style="text-align:left">Kuski</th>':""}<th>Alku</th><th>Loppu</th><th>Kierrokset</th>${F.save?"<th>Kulutus</th>":""}<th style="text-align:left">Pitti stintin lopussa</th>${F.traf?"<th>Ruuhkat</th>":""}${F.drv?"<th>Inc-raja</th>":""}</tr>`;
@@ -757,7 +757,11 @@ $("reset").addEventListener("click",()=>{Object.entries(DEFAULTS).forEach(([id,v
 function calc(){
   I=read();const e=[];
   if(!(I.lap>0))e.push("keskikierrosaika (m:ss.mmm)");if(!(I.f>0))e.push("bensankulutus");if(!(I.tank>I.res))e.push("tankin koko");if(!(I.race>0))e.push("kisan pituus");if(!(I.rate>0))e.push("tankkausnopeus");
-  $("err").classList.toggle("hide",!e.length);if(e.length){$("err").textContent="Tarkista: "+e.join(", ")+".";return}
+  $("err").classList.toggle("hide",!e.length);BADIN=e.join(", ");
+  if(e.length){$("err").textContent="Tarkista: "+BADIN+".";   // vanhoja tuloksia ei jätetä näkyviin, eikä puutteellista taktiikkaa voi ottaa käyttöön
+    $("sum").innerHTML="";$("rec").innerHTML=`<h2>Suositus</h2><p class="bad">Laskenta odottaa arvoja: ${esc(BADIN)}. Valitse Rata ja auto -esiasetus, syötä arvot Lähtötietoihin tai opeta kisan datasta.</p>`;["tl","tlLeg","tlDet","tac","tacH","tacNote","tsel"].forEach(id=>{if($(id))$(id).innerHTML=""});
+    if(RACE){$("xferBtn").disabled=true;toPW({type:"preview",invalid:BADIN,num:curCar()});if($("activeTac"))activeInfo()}save();return}
+  if(RACE&&$("xferBtn").disabled&&curCar())$("xferBtn").disabled=false;
   derive();build();render();save();
 }
 let calcT=null;const calcSoon=()=>{clearTimeout(calcT);calcT=setTimeout(calc,120)};
@@ -918,7 +922,7 @@ function saveProf(){const num=curCar();if(!num||!PROFREADY)return;clearTimeout(P
   PROFT=setTimeout(()=>Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().filter(id=>id!=="race"&&id!=="clock").map(id=>[id,$(id).value])),F,trk:$("trk").value,tsel:tselKey,ts:Date.now()/1000}).catch(()=>{}),1200)}
 async function xferInit(){if(RACE){$("midSec").hidden=true;$("midNote").hidden=false;$("liveAutoL").hidden=true;$("intro").textContent="Endurance-kisan taktiikat iRacingiin. Kisan linkistä avattuna arvot tallentuvat kisaan auton mukaan: auton arvot ja säännöt tulevat Pitwallin asetuksista, ja valittu taktiikka otetaan käyttöön Pitwallin stint planiin.";$("setdef").hidden=true}
   if(!RACE){$("xferBar").hidden=false;["xferCar","xferBtn"].forEach(i=>$(i).disabled=true);$("xferCar").innerHTML="<option>Ei kisaa</option>";
-    $("xferMsg").textContent="Erillinen laskuri ilman kisaa. Kisan taktiikka suunnitellaan Pitwallin Stint plan -näkymässä (Taktiikka-paneeli), jossa auton arvot ja taktiikka tallentuvat kisaan.";return}
+    $("xferMsg").innerHTML='Erillinen laskuri ilman kisaa. Kisan taktiikka suunnitellaan Pitwallin Stint plan -näkymässä (Taktiikka-paneeli), jossa auton arvot ja taktiikka tallentuvat kisaan: <a href="../">avaa tai luo kisa Pitwallissa</a>.';return}
   // upotettuna Pitwallin data suoraan Pitwallilta (sama sivusto), ettei kisan dataa striimata kahdesti
   let pw=null;try{pw=EMBED&&parent!==window&&parent.SorsaPW}catch(e){}
   if(pw){pw.sub(st=>{RS=st;onRace()});if(pw.state()?.config){RS=pw.state();onRace()}}
@@ -933,12 +937,13 @@ function onRace(){clearTimeout(RACET);RACET=setTimeout(()=>{const cars=RS?.confi
     let pick=new URLSearchParams(location.search).get("auto")||"";if(!ks.includes(pick)){try{pick=localStorage.getItem(KEY+"-xfercar")||""}catch(e){}}
     $("xferCar").value=!first&&ks.includes(prev)?prev:ks.includes(pick)?pick:ks[0];if(first||$("xferCar").value!==prev)loadCar($("xferCar").value)}
   const num=curCar(),c=cars[num]||{};ROSTER=(c.drivers||[]).filter(Boolean);
-  {const cfg=RS.config||{},rs=JSON.stringify([num,cfg.raceLen,cfg.start,cfg.rules,c.cls]);if(PROFREADY&&rs!==RULESIG){const ch=!!RULESIG;RULESIG=rs;if(ch){applyRace(cfg,num);applyF();calc();return}}else if(!PROFREADY)RULESIG=rs}   // Pitwallin asetukset muuttuivat
+  let need=false;
+  {const cfg=RS.config||{},rs=JSON.stringify([num,cfg.raceLen,cfg.start,cfg.rules,c.cls]);if(PROFREADY&&rs!==RULESIG){const ch=!!RULESIG;RULESIG=rs;if(ch){applyRace(cfg,num);applyF();need=true}}else if(!PROFREADY)RULESIG=rs}   // Pitwallin asetukset muuttuivat
   // käytössä oleva taktiikka (stintit ja renkaat, Pitwallissa käsin tehdyt rengasvalinnat mukaan)
   const q=RS.config?.plan?.cars?.[num]||{},ty=(q.tyres||[]).map(Boolean);Object.entries(q.over||{}).forEach(([n,o])=>{if(o&&o.t!=null&&/^\d+$/.test(n))ty[+n-1]=!!o.t});
-  const ls=(q.stints||[]).map(Number).filter(x=>x>0),ssig=JSON.stringify([num,ls,ty]);
-  if(ssig!==SPSIG){if(EMBED&&PVSAME)PVINIT=true;SPSIG=ssig;SPLAY=ls.length?{Ls:ls,ms:ls.map((_,i)=>ty[i]===true?15:ty[i]===false?0:null),src:q.src||""}:null;if(PROFREADY)calc()}
-  else if(PROFREADY&&EMBED)postPreview();else if(PROFREADY&&!$("pvBox").hidden)renderPV();
+  const ls=(q.stints||[]).map(Number).filter(x=>x>0),ssig=JSON.stringify([num,ls,ty,q.tmask||null]);
+  if(ssig!==SPSIG){if(EMBED&&PVSAME)PVINIT=true;if(SPSIG&&EMBED&&Date.now()-XFERTS>5000)$("xferMsg").textContent="";SPSIG=ssig;SPLAY=ls.length?{Ls:ls,ms:ls.map((_,i)=>{const o=q.over?.[i+1];return o&&o.t!=null?(o.t?15:0):ty[i]===true?(+(q.tmask?.[i])||15):ty[i]===false?0:null}),src:q.src||""}:null;if(PROFREADY)need=true}
+  if(need)calc();else if(PROFREADY&&EMBED)postPreview();else if(PROFREADY&&!$("pvBox").hidden)renderPV();
   activeInfo()},300)}
 /* Kisan pituus, alku ja säännöt Pitwallin asetuksista (lukittuina). Kutsutaan avattaessa ja aina, kun asetukset muuttuvat. */
 function applyRace(cfg,num){const c=cfg.cars?.[num]||{};
@@ -968,54 +973,58 @@ async function loadCar(num){if(!num||!RACE)return;PROFREADY=false;PVINIT=true;le
   const c0=cfg.cars?.[num]||{},mp0=PLP&&RS?PLP.modelProf(num):{},c={...c0},from=[];let fromModel="";
   if(!(c0.lap>0&&c0.fpl>0)&&(mp0.lap||mp0.fpl)){for(const k of ["lap","fpl","tank","rate","tt","loss","to","sim"])if(c[k]==null&&mp0[k]!=null)c[k]=mp0[k];fromModel=mp0.name||""}
   const setV=(id,v,t)=>{if(v==null||v===""||!isFinite(+v)||+v<=0)return;$(id).value=t?t(+v):String(+v);from.push(id)};
+  if(c.tank==null&&RS?.cars?.[num]?.tank>0)c.tank=RS.cars[num].tank;   // tankki iRacingista (Bridge), jos kisan asetuksissa ei ole
+  if(!(p&&p.v))[["lap","lap"],["f","fpl"],["tank","tank"]].forEach(([id,k])=>{if(!(+c[k]>0))$(id).value=""});   // uusi auto ilman arvoja: ei edellisen auton lukuja
   setV("lap",c.lap,x=>lt(x));setV("f",c.fpl);setV("tank",c.tank);setV("rate",c.rate);setV("tr",c.tt);setV("pl",c.loss??(p?null:cfg.pitcal?.loss));if(c.to!=null)$("to").value=String(+c.to);if(c.sim!=null)$("sim").value=c.sim?"Kyllä":"Ei";
   applyRace(cfg,num);
   if(!(p&&p.trk))$("trk").value="oma";
-  if($("trk").value==="oma"){set("trkNote",fromModel?`Auton #${num} arvot automallin ${fromModel} profiilista (ota käyttöön tallentaaksesi autolle).`:from.length?`Auton #${num} arvot kisan asetuksista.`:`Autolla #${num} ei vielä ole arvoja kisassa: syötä ne Lähtötietoihin tai opeta kisan datasta.`)}
+  if($("trk").value==="oma"){set("trkNote",fromModel?`Auton #${num} arvot automallin ${fromModel} profiilista (ota käyttöön tallentaaksesi autolle).`:+c.lap>0&&+c.fpl>0?`Auton #${num} arvot kisan asetuksista.`:`Autolla #${num} ei vielä ole arvoja kisassa: syötä ne Lähtötietoihin tai opeta kisan datasta.`)}
   RACEV={tank:c0.tank??null,lap:c.lap??null,fpl:c.fpl??null,rate:c.rate??null,tt:c.tt??null,loss:c.loss??null};
   try{localStorage.setItem(KEY+"-xfercar",num)}catch(e){}
-  applyF();PROFREADY=true;onRace();calc();if(FB&&!EMBED)liveConnectFB();toPW({type:"car",num});
-  $("xferMsg").textContent=p&&p.v?`Auton #${num} profiili ja kisan asetukset ladattu.`:from.length?`Auton #${num} arvot kisan asetuksista. Tarkista mallit (kuluma, säästö) ja valitse taktiikka.`:`Autolla #${num} ei vielä ole arvoja: syötä ne tai opeta kisan datasta, ja ota käyttöön.`}
+  applyF();PROFREADY=true;RULESIG="";onRace();calc();if(FB&&!EMBED)liveConnectFB();toPW({type:"car",num});
+  $("xferMsg").textContent=p&&p.v?`Auton #${num} profiili ja kisan asetukset ladattu.`:!(+c.lap>0&&+c.fpl>0&&+c.tank>0)?`Autolla #${num} ei vielä ole kaikkia arvoja: valitse Rata ja auto -esiasetus, syötä ne Lähtötietoihin tai opeta kisan datasta.`:from.length?`Auton #${num} arvot kisan asetuksista. Tarkista mallit (kuluma, säästö) ja valitse taktiikka.`:`Autolla #${num} ei vielä ole arvoja: syötä ne tai opeta kisan datasta, ja ota käyttöön.`}
 $("xferCar").onchange=()=>loadCar($("xferCar").value);
 /* Käytössä oleva taktiikka ja tallentamattomat auton arvot yläpalkissa */
 function carNow(){return{tank:I.tank,lap:+I.lap.toFixed(3),fpl:+I.f.toFixed(3),rate:I.rate,tt:I.tr,loss:I.pl,to:I.to,sim:I.sim?1:0}}
-function selPlan(){const x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k];if(!q)return null;return{x,stints:q.st.slice(0,-1).map(s=>Math.round(s.l)),tyres:q.pits.map(p=>!!p.m)}}
+function selPlan(){const x=selT(),k=F.sc?+V("ssel")||0:0,q=x&&x.r[k];if(!q)return null;return{x,stints:q.st.slice(0,-1).map(s=>Math.round(s.l)),tyres:q.pits.map(p=>!!p.m),tmask:q.pits.map(p=>p.m|0),lit:q.pits.map(p=>+(+p.lit).toFixed(2))}}   // tmask: mitkä renkaat (1=VE 2=OE 4=VT 8=OT), lit: tankkaus pitissä (sama pittiaika stint planissa)
 function activeInfo(){if(!RACE||!RS||!$("activeTac"))return;const num=curCar(),q=RS.config?.plan?.cars?.[num]||{},sp=selPlan(),c=RS.config?.cars?.[num]||{};
-  const same=sp&&q.stints&&JSON.stringify(q.stints.map(Number))===JSON.stringify(sp.stints)&&JSON.stringify((q.tyres||[]).map(Boolean))===JSON.stringify(sp.tyres);
+  const same=!BADIN&&sp&&q.stints&&(sp.x.kind==="sp"||JSON.stringify(q.stints.map(Number))===JSON.stringify(sp.stints)&&JSON.stringify((q.tyres||[]).map(Boolean))===JSON.stringify(sp.tyres));
   const cn=carNow(),dirty=Object.entries(cn).some(([k,v])=>c[k]!=null&&isFinite(v)&&Math.abs(+c[k]-v)>(k==="lap"?0.05:k==="fpl"?0.005:0.05)),miss=!(c.lap>0&&c.fpl>0);
-  $("activeTac").innerHTML=`Kisassa käytössä: ${q.stints?.length?esc((q.src||"").replace(/^Sorsa Planner: /,"")||"taktiikka")+(/pitti/.test(q.src||"")?"":` (${q.stints.length} pittiä)`):"täydet tankit, ei taktiikkaa"}${same?' · <span class="ok">valittu taktiikka on käytössä</span>':''}${dirty?' · <span class="bad">auton arvoja muutettu, ei vielä kisassa</span>':miss?' · <span class="bad">auton arvot puuttuvat kisasta</span>':''}${sp&&!same?` · valittu: ${esc(sp.x.name)}`:''}`}
+  $("activeTac").innerHTML=`Kisassa käytössä: ${q.stints?.length?esc((q.src||"").replace(/^Sorsa Planner: /,"")||"taktiikka")+(/pitti/.test(q.src||"")?"":` (${q.stints.length} pittiä)`):"täydet tankit, ei taktiikkaa"}${same?' · <span class="ok">valittu taktiikka on käytössä</span>':''}${dirty?' · <span class="bad">auton arvoja muutettu, ei vielä kisassa</span>':miss?' · <span class="bad">auton arvot puuttuvat kisasta</span>':''}${BADIN?` · <span class="bad">laskenta odottaa: ${esc(BADIN)}</span>`:EMBED&&PVHOLD?' · valitse taktiikka listasta, niin se näkyy stint planissa esikatseluna':sp&&!same?` · valittu: ${esc(sp.x.name)}`:''}`}
 /* Auton vaihtuessa valitaan ensin kisassa käytössä oleva taktiikka, jottei Pitwall näytä esikatselua ennen kuin käyttäjä valitsee toisen. */
-let PVINIT=true,PVSAME=true,PVHOLD=false;   // PVHOLD: kisassa ei ole taktiikkaa, esikatselu vasta kun käyttäjä valitsee tai muuttaa jotain
+let PVINIT=true,PVSAME=true,PVHOLD=false,XFERTS=0;   // PVHOLD: kisassa ei ole taktiikkaa, esikatselu vasta kun käyttäjä valitsee tai muuttaa jotain
 if(EMBED)["input","change"].forEach(t=>document.addEventListener(t,e=>{if(e.isTrusted&&PVHOLD){PVHOLD=false;setTimeout(postPreview,0)}},true));
-function postPreview(){const num=curCar(),sp=selPlan();if(!num||!sp||!RS)return;const q=RS.config?.plan?.cars?.[num]||{};
+function postPreview(){if(BADIN)return;const num=curCar(),sp=selPlan();if(!num||!sp||!RS)return;const q=RS.config?.plan?.cars?.[num]||{};
   if(PVINIT){let ready=false;try{ready=!!SPSIG&&JSON.parse(SPSIG)[0]===num}catch(e){}if(!ready)return;PVINIT=false;const a=ALL.find(x=>x.kind==="sp");if(a&&tselKey!==a.key){pick(a.key);return}PVHOLD=!a}
   if(PVHOLD)return;
-  const same=sp.x.kind==="sp"||!!q.stints&&JSON.stringify(q.stints.map(Number))===JSON.stringify(sp.stints)&&JSON.stringify((q.tyres||[]).map(Boolean))===JSON.stringify(sp.tyres);
+  const same=sp.x.kind==="sp"||!!q.stints&&JSON.stringify(q.stints.map(Number))===JSON.stringify(sp.stints)&&JSON.stringify((q.tyres||[]).map(Boolean))===JSON.stringify(sp.tyres)&&(!q.tmask||JSON.stringify(q.tmask.map(Number))===JSON.stringify(sp.tmask));
   const c=RS.config?.cars?.[num]||{},cn=carNow(),dirty=Object.entries(cn).some(([k,v])=>c[k]!=null&&isFinite(v)&&Math.abs(+c[k]-v)>(k==="lap"?0.05:k==="fpl"?0.005:0.05));
-  PVSAME=same;toPW({type:"preview",num,stints:sp.stints,tyres:sp.tyres,car:cn,name:sp.x.name,same:same&&!dirty,carOnly:same&&dirty,wl:String(I.wl)})}
+  PVSAME=same;toPW({type:"preview",num,stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,car:cn,name:sp.x.name,same:same&&!dirty,carOnly:same&&dirty,wl:String(I.wl)})}
 /* Aikataulun esikatselu: Pitwallin stint plan valitulla taktiikalla ja tämän sivun auton arvoilla, ennen käyttöönottoa */
 function pvState(){const num=curCar();if(!RS||!RS.config?.cars?.[num])return null;const sp=selPlan();if(!sp)return null;
   const car={...RS.config.cars[num],...carNow()},q=JSON.parse(JSON.stringify(RS.config.plan?.cars?.[num]||{}));
-  Object.assign(q,{stints:sp.stints,tyres:sp.tyres,src:"Sorsa Planner: "+sp.x.name,drivers:null});Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});
+  Object.assign(q,{stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,src:"Sorsa Planner: "+sp.x.name,drivers:null});Object.values(q.over||{}).forEach(o=>{if(o)delete o.t});
   return{...RS,config:{...RS.config,cars:{...RS.config.cars,[num]:car},plan:{...(RS.config.plan||{}),cars:{...(RS.config.plan?.cars||{}),[num]:q}},planner:{...(RS.config.planner||{}),[num]:{v:{wl:String(I.wl)}}}}}}
 function renderPV(){if(!PLP)return;PVS=pvState();if(!PVS){$("pvBox").innerHTML='<p class="sub">Odotetaan kisan tietoja…</p>';return}
   try{$("pvBox").innerHTML=(PLP.preRace()?"":`<p class="bad" style="margin:0 0 6px;font-size:13px">Kisa on käynnissä: taktiikan stintit lasketaan kisan alusta, joten ajettujen stinttien jälkeen ne eivät välttämättä sovi nykytilaan. Loppukisan optimi: Pitwallin stint plan → Laske loppu uudelleen.</p>`)+`<p class="sub" style="margin:0 0 6px">Esikatselu: näin Pitwallin stint plan näyttää tällä taktiikalla. Kuskit ja spotterit valitaan Pitwallin stint planissa (kierto Asetusten kuskilistasta).</p>`+PLP.html([curCar()],{editable:false})}catch(e){$("pvBox").textContent="Esikatselu epäonnistui: "+e.message}finally{PVS=null}}
 $("xferBtn").onclick=async()=>{
+  if(BADIN){$("xferMsg").innerHTML=`<span class="bad">Täytä ensin: ${esc(BADIN)}.</span>`;toPW({type:"msg",html:$("xferMsg").innerHTML});return}
   const num=curCar(),sp=selPlan();if(!num||!sp)return;const car=carNow();
   try{
     // auton arvot ennen tallennusta: muutokset kisan asetuksiin näytetään ja vahvistetaan
     const cur=await Sorsa.get("config/cars/"+num)||{},L={tank:["tankki"," l",1],lap:["kierrosaika","",3],fpl:["kulutus"," l/krs",2],rate:["tankkaus"," l/s",2],tt:["renkaanvaihto"," s/rengas",1],loss:["pit lane loss"," s",1],to:["renkaiden lisäaika"," s",1],sim:["renkaat ja tankkaus yhtä aikaa","",0]};
     const diff=Object.entries(car).filter(([kk,v])=>cur[kk]!=null&&Math.abs(+cur[kk]-v)>(kk==="lap"?0.05:kk==="fpl"?0.005:0.05)).map(([kk,v])=>`${L[kk][0]} ${kk==="lap"?lt(+cur[kk]):fx(+cur[kk],L[kk][2])} → ${kk==="lap"?lt(v):fx(v,L[kk][2])}${L[kk][1]}`);
-    const sig=num+"|"+diff.join(";");
-    if(diff.length&&XCONF!==sig){XCONF=sig;$("xferBtn").textContent="Vahvista";$("xferMsg").innerHTML=`<span class="bad">Ottaa käyttöön taktiikan ${esc(sp.x.name)} ja muuttaa auton #${esc(num)} arvoja kisassa: ${esc(diff.join(", "))}.</span> Paina Vahvista, tai palauta kisan arvot valitsemalla auto uudelleen.`;return}
+    const osrc=(RS?.config?.plan?.cars?.[num]||{}).src||"",repl=sp.x.kind!=="sp"&&/käsin|Optimi/.test(osrc),sig=num+"|"+diff.join(";")+(repl?"|r":""),parts=[];
+    if(diff.length)parts.push(`muuttaa auton #${esc(num)} arvoja kisassa: ${esc(diff.join(", "))}`);if(repl)parts.push(`korvaa nykyisen suunnitelman (${esc(osrc.replace(/^Sorsa Planner: /,""))})`);
+    if(parts.length&&XCONF!==sig){XCONF=sig;$("xferBtn").textContent="Vahvista";$("xferMsg").innerHTML=`<span class="bad">Ottaa käyttöön taktiikan ${esc(sp.x.name)} ja ${parts.join(" sekä ")}.</span> Paina Vahvista${diff.length?", tai palauta kisan arvot valitsemalla auto uudelleen (Peru)":""}.`;return}
     XCONF="";$("xferBtn").textContent="Ota käyttöön kisassa";
     await Sorsa.patch("config/cars/"+num,car);
     {const mn=PLP&&RS?PLP.modelOf(num):"",mk=PLP?PLP.modelKey(mn):"";if(mk)await Sorsa.put("config/models/"+mk,{...car,name:mn,ts:Date.now()/1000})}   // automallin profiili muille saman mallin autoille
     clearTimeout(PROFT);await Sorsa.put("config/planner/"+num,{v:Object.fromEntries(ids().filter(id=>id!=="race"&&id!=="clock").map(id=>[id,$(id).value])),F,trk:$("trk").value,tsel:tselKey,ts:Date.now()/1000});
     const old=await Sorsa.get("config/plan/cars/"+num)||{},ov=old.over||{},kept=[];let tyr=0;
     Object.entries(ov).forEach(([n,o])=>{if(!o)return;if(o.t!=null){tyr++;delete o.t}if(o.d)kept.push(n);if(!Object.keys(o).length||(o.el!=null&&!o.d&&!o.s))delete ov[n]});   // uusi taktiikka: rengasvalinnat nollataan, kuskivalinnat säilyvät
-    await Sorsa.patch("config/plan/cars/"+num,{stints:sp.stints,tyres:sp.tyres,drivers:null,order:null,snap:null,over:Object.keys(ov).length?ov:null,src:sp.x.kind==="sp"&&SPLAY?.src?SPLAY.src:"Sorsa Planner: "+sp.x.name,ts:Date.now()/1000});
-    RACEV={...car};
+    await Sorsa.patch("config/plan/cars/"+num,{stints:sp.stints,tyres:sp.tyres,tmask:sp.tmask,lit:sp.lit,drivers:null,order:null,snap:null,over:Object.keys(ov).length?ov:null,src:sp.x.kind==="sp"&&SPLAY?.src?SPLAY.src:"Sorsa Planner: "+sp.x.name,ts:Date.now()/1000});
+    RACEV={...car};XFERTS=Date.now();
     $("xferMsg").innerHTML=`<span class="ok">Käytössä kisassa #${esc(num)}: ${esc(sp.x.name)}, ${sp.stints.length+1} stinttiä.</span>${kept.length?` Pitwallissa käsin valitut kuskit säilyivät (${kept.length}).`:""}${tyr?` Käsin valitut renkaat (${tyr}) nollattiin: renkaat tulevat taktiikasta.`:""}`;
   }catch(e){$("xferMsg").innerHTML='<span class="bad">Tallennus epäonnistui: '+esc(e.message||e)+'</span>'}
   finally{toPW({type:"msg",html:$("xferMsg").innerHTML,confirm:$("xferBtn").textContent==="Vahvista"})}   // tulos ja vahvistuspyyntö Pitwallin esikatselun palkkiin
@@ -1024,8 +1033,8 @@ $("xferBtn").onclick=async()=>{
 window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||!e.data.sorsa)return;const m=e.data;
   if(m.type==="car"&&m.num&&m.num!==curCar()&&[...$("xferCar").options].some(o=>o.value===m.num)){$("xferCar").value=m.num;loadCar(m.num)}
   else if(m.type==="apply")$("xferBtn").click();
-  else if(m.type==="reset"){const a=ALL.find(x=>x.kind==="sp");if(a)pick(a.key)}});
-if(EMBED&&window.ResizeObserver){let lh=0;new ResizeObserver(()=>{const h=Math.ceil(document.documentElement.scrollHeight);if(Math.abs(h-lh)>4){lh=h;toPW({type:"height",h})}}).observe(document.body)}
+  else if(m.type==="reset"){if(curCar())loadCar(curCar())}});   // Peru: kisan arvot ja käytössä oleva taktiikka takaisin
+if(EMBED&&window.ResizeObserver){let lh=0;const m=document.querySelector("main");new ResizeObserver(()=>{const h=Math.ceil(m.getBoundingClientRect().bottom+scrollY+12);if(Math.abs(h-lh)>4){lh=h;toPW({type:"height",h})}}).observe(m)}   // sisällön korkeus (ei kehyksen), jotta kehys myös kutistuu
 xferInit();
 if(EMBED){const sec=$("tsel").closest("section");sec.dataset.tab="taktiikka";sec.querySelector("h2").textContent="Esikatselu stint planissa";$("rec").before(sec)}   // upotettuna: taktiikan valinta Taktiikka-välilehden ylimmäksi
 let t0=EMBED?"taktiikka":"perus";try{t0=localStorage.getItem(KEY+(EMBED?"-tabe":"-tab"))||t0}catch(e){}if(EMBED&&t0==="kisa")t0="taktiikka";showTab(TABS.includes(t0)?t0:"perus");
