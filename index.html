@@ -265,8 +265,8 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
   <div class="cfgsec"><h3>Kisa</h3>
     <div class="grid2"><label class="fld">Kisan nimi<input id="cfgName" placeholder="esim. Rengas Turku 24h 2027"></label>
     <label class="fld">Kisatyyppi<select id="cfgType"><option value="lan">LAN (fyysiset kuskinvaihdot)</option><option value="online">Online (iRacingin driver swap)</option></select></label>
-    <label class="fld">Kisan pituus (h:min)<input id="cfgLen" inputmode="numeric" placeholder="esim. 24:00 tai 4:00"></label><label class="fld">Kisan alku (kello radalla)<input id="cfgStart" inputmode="numeric" placeholder="esim. 13:00"></label></div>
-    <p class="mute" style="font-size:13px;margin:4px 0 0">Kun kisa on käynnissä, pituus tulee iRacingista. Tätä käytetään ennen kisaa ja jos iRacing ei kerro pituutta. Kisan alku (radan kello) asettaa stint planin kellonajat ennen kisaa.</p>
+    <label class="fld">Kisan pituus (h:min)<input id="cfgLen" inputmode="numeric" placeholder="esim. 24:00 tai 4:00"></label><label class="fld">Kisan alku (kello radalla)<input id="cfgStart" inputmode="numeric" placeholder="esim. 13:00"></label><label class="fld">Kisan alku (oikea aika)<input id="cfgStartReal" inputmode="numeric" placeholder="esim. 12:00"></label></div>
+    <p class="mute" style="font-size:13px;margin:4px 0 0">Kun kisa on käynnissä, pituus tulee iRacingista. Tätä käytetään ennen kisaa ja jos iRacing ei kerro pituutta. Kisan alku (radan kello) asettaa stint planin kellonajat ennen kisaa, ja oikea alkuaika näyttää niiden rinnalla oikean kellonajan (irl). Kisan aikana irl-aika tulee iRacingista.</p>
   </div>
   <div class="cfgsec"><h3>Autot</h3><div id="cfgCars"></div><button class="ghost" id="addCar">+ Lisää auto</button></div>
   <div class="cfgsec"><h3>Luokat</h3>
@@ -970,7 +970,7 @@ const limRow=l=>`<div class="rrow lim"><label>Kuskeja (0 = muut)<input name="drv
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b&&b.closest('#cfg'))b.parentElement.remove()});
 function fillCfg(cfg){
   const r=Sorsa.rulesOf(cfg);
-  $('cfgName').value=cfg?.name||'';$('cfgType').value=cfg?.type||'lan';$('cfgLen').value=cfg?.raceLen?hm(cfg.raceLen):'';$('cfgStart').value=cfg?.start||'';
+  $('cfgName').value=cfg?.name||'';$('cfgType').value=cfg?.type||'lan';$('cfgLen').value=cfg?.raceLen?hm(cfg.raceLen):'';$('cfgStart').value=cfg?.start||'';$('cfgStartReal').value=cfg?.startReal||'';
   $('cfgCars').innerHTML=Object.entries(cfg?.cars||{}).map(([n,c])=>carRow(n,c)).join('')||carRow('',{});
   $('cfgCars').insertAdjacentHTML('beforeend',`<datalist id="dl-models">${modelNames().map(m=>`<option value="${esc(m)}">`).join('')}</datalist>`);
   $('clsSrc').value=r.classes?.source||'iracing';$('clsRows').innerHTML=(r.classes?.list||[]).map(clsRow).join('');
@@ -987,7 +987,7 @@ function readCfg(){
   const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&N(a[1])!=null).map(a=>[a[0],N(a[1])]);
   const old=Sorsa.rulesOf(S.config);
   const rules={...old,classes:{source:$('clsSrc').value,list},drivers:{unit:$('limUnit').value,limits},incidentLimit:intOrNull($('incLim').value),fastRepairs:intOrNull($('frLim').value),safetyCar:$('scOn').value==='true',swapNote:$('swapNote').value.trim(),swapMode:$('swMode').value||undefined,coach:{usLimit:N($('usLim').value)??1.10,pushDelta:N($('pushD').value)??0.25}};
-  return{...(S.config||{}),name:$('cfgName').value.trim(),type:$('cfgType').value,raceLen:parseHM($('cfgLen').value),start:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStart').value.trim()),cars,rules,forecast,pitcal:S.config?.pitcal||{}};
+  return{...(S.config||{}),name:$('cfgName').value.trim(),type:$('cfgType').value,raceLen:parseHM($('cfgLen').value),start:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStart').value.trim()),startReal:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStartReal').value.trim()),cars,rules,forecast,pitcal:S.config?.pitcal||{}};
 }
 $('cfgBtn').onclick=()=>{fillCfg(S.config||{});$('cfg').showModal()};
 $('addCar').onclick=()=>$('cfgCars').insertAdjacentHTML('beforeend',carRow('',{}));
@@ -995,7 +995,7 @@ $('addCls').onclick=()=>$('clsRows').insertAdjacentHTML('beforeend',clsRow({}));
 $('addLim').onclick=()=>$('limRows').insertAdjacentHTML('beforeend',limRow({drivers:0}));
 $('cfgCancel').onclick=()=>$('cfg').close();
 $('cfgSave').onclick=async()=>{const old=S.config||{},nc=readCfg();S.config=nc;$('cfg').close();render();if(!KEY)return;
-  const top={};['name','type','raceLen','start','rules','forecast','pitcal'].forEach(k=>{if(JSON.stringify(old[k]??null)!==JSON.stringify(nc[k]??null))top[k]=nc[k]??null});
+  const top={};['name','type','raceLen','start','startReal','rules','forecast','pitcal'].forEach(k=>{if(JSON.stringify(old[k]??null)!==JSON.stringify(nc[k]??null))top[k]=nc[k]??null});
   try{if(Object.keys(top).length)await Sorsa.patch('config',top);
     for(const[num,c]of Object.entries(nc.cars||{})){const o=old.cars?.[num]||{},f={crew:c.crew,cls:c.cls||null,drivers:c.drivers,model:c.model||null};if(JSON.stringify([o.crew,o.cls||null,o.drivers,o.model||null])!==JSON.stringify([f.crew,f.cls,f.drivers,f.model]))await Sorsa.patch('config/cars/'+num,f)}
     for(const num of Object.keys(old.cars||{}))if(!(num in (nc.cars||{})))await Sorsa.put('config/cars/'+num,null);

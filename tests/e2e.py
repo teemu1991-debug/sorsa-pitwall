@@ -131,6 +131,10 @@ async def main():
         check('muutettu' not in await pl.inner_text('#activeTac'), 'A avattaessa ei väitetä auton arvoja muutetuiksi')
         check(await pw.evaluate("()=>!document.querySelector('#plans input.lapin,#plans select[data-f]')"), 'A esikatselu ei ole muokattavissa (vain käytössä oleva suunnitelma)')
         lk = await pl.evaluate("()=>['race','clock','mp','fsr','inc','cn3'].filter(id=>!$(id).disabled)")
+        req('PATCH', f'/e/{K}/d/config', {'startReal': '12:30'}); await pw.wait_for_timeout(800)
+        st1 = (await pw.evaluate("()=>[...document.querySelectorAll('#plans table.uni tbody tr td:nth-child(5)')].map(t=>t.innerText)"))[:1]
+        check(st1 and 'irl 12.30' in st1[0], 'A Asetusten oikea alkuaika näyttää irl-ajat ennen kisaa', str(st1))
+        req('PATCH', f'/e/{K}/d/config', {'startReal': None}); await pw.wait_for_timeout(500)
         check(not lk, 'A kisasta tulevat kentät ovat laskurissa lukittuja (ei syötetä kahteen paikkaan)', str(lk))
         check(await pw.evaluate("()=>!document.getElementById('pcRate')"), 'A Asetuksissa ei ole erillisiä pittiarvoja (syötetään Taktiikka-paneelissa)')
         bad = []
@@ -289,6 +293,8 @@ async def main():
         rows = await pw.evaluate(ROWS())
         fut = [r for r in rows if r['laps'] and not r['last']]
         check(rows and all(r['laps'] >= 3 for r in rows if not r['last']), 'E ei lyhyitä välistinttejä', str([r['laps'] for r in rows]))
+        tx = await pw.evaluate("()=>{const r=document.querySelector('#plans table.uni tbody td.cur')?.closest('tr');return r?r.innerText:''}")
+        check('irl' in tx and 'jäljellä' in tx and 'ajettu' in tx, 'E kisan aikana simuajan rinnalla oikea kellonaika (irl), ajossa olevalla stintillä jäljellä ja ajettu', tx.replace('\n', ' ')[:120])
         # I: Laske loppu uudelleen (kaksivaiheinen) → optimi nykytilasta suunnitelmaksi
         await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(200)
         req('PATCH', f'/e/{K2}/d/cars/54', {'ts': time.time(), 'fuel': 20.5}); await pw.wait_for_timeout(900)   # live-päivitys piirtää taulukon uudelleen

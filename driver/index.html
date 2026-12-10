@@ -165,7 +165,7 @@ function render(){
     <div class="sub"><b>${c.fuel!=null?Sorsa.dec(c.fuel,1)+' l':'–'}</b> · ${fpl?Sorsa.dec(fpl,2)+' l/krs':'kulutus ei vielä tiedossa'}${pitLap?` · pitti viimeistään kierroksella <b>${pitLap}</b>`:''}</div>
     ${tank&&c.fuel!=null?`<div class="bar"><div style="width:${Math.min(100,c.fuel/tank*100)}%;background:${fl<=2?'var(--bad)':fl<=5?'var(--warn)':'var(--ok)'}"></div></div>`:''}</div>
   <div class="t"><h2>Stintti</h2><div class="big">${me?.stint??c.stint??'–'}<small>krs</small></div>
-    <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>`:''}</div></div>
+    <div class="sub">${isFinite(stintEnd)?`Stintti päättyy ~<b>${Math.max(0,stintEnd)}</b> krs päästä (${why})`:'Ei rajaa'}${pwTxt}${next?` · seuraavaksi <b>${esc(next)}</b>${nx.tod!=null?` ${DPL.klo(nx.tod)}${DPL.irl(nx.tod)?` (irl ${DPL.irl(nx.tod)})`:''}`:''}`:''}</div></div>
   <div class="t"><h2>Kuskin ajot</h2><div class="big ${consLeft!=null&&consLeft<=3?'warn':''}">${cons}<small>${consLeft!=null?'/ '+lim.lc:'krs'}</small></div>
     <div class="sub">${consLeft!=null?`Peräkkäin jäljellä <b>${consLeft}</b> krs`:'Ei peräkkäisrajaa'}${totLeft!=null?` · yhteensä jäljellä <b>${totLeft}</b> krs`:''}</div></div>
   <div class="gaps">${gapBox('Edellä',a,ga,'a',-1)}${gapBox('Takana',b,gb,'b',1)}</div>
