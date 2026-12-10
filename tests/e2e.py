@@ -307,6 +307,10 @@ async def main():
         await pw.evaluate("()=>document.getElementById('repBtn').click()"); await pw.wait_for_timeout(500)
         rep = await pw.inner_text('#repBody')
         check('24,7' in rep or '24.7' in rep, 'E kisaraportissa pitin tankkaus', rep[-200:].replace('\n', ' '))
+        # tiimin toinen auto ilman omaa Bridgeä: pitit ja nykyinen stintti kenttädatasta
+        req('PATCH', f'/e/{K2}/d/config/cars', {'44': {'crew': 'Purple4 Las Palmas', 'drivers': ['Jan Ülle', 'B Kuski'], 'tank': 60, 'lap': 104.4, 'fpl': 1.09}}); await pw.wait_for_timeout(900)
+        fs = await pw.evaluate("()=>{const p=PL.pastStints('44'),r=PL.buildPlan('44').rows.find(x=>x.cur);return{past:p.map(x=>x.laps),done:r&&r.done,laps:r&&r.laps}}")
+        check(fs['past'] == [50, 13] and fs['done'] == 17 and fs['laps'] <= 55 - 17 + 1, 'E toisen auton (ei omaa Bridgeä) pitit ja stintti kenttädatasta', json.dumps(fs))
         check(not e3, 'E Pitwall: ei JS-virheitä', '; '.join(e3[:2]))
         await b.close()
     print(f'\n{len(FAILS)} virhettä' if FAILS else '\nKaikki e2e-testit OK')

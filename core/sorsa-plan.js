@@ -157,9 +157,17 @@
       const A = Object.entries(ov || {}).filter(([, o]) => o && o.el != null && (o.d || o.s)).map(([k, o]) => ({ k, ...o })), used = new Set();
       return (el, dur, f) => { let best = null; for (const a of A) { if (!a[f] || used.has(a.k + f)) continue; const dd = Math.abs(a.el - el); if (dd <= Math.max(900, dur / 2) && (!best || dd < best.dd)) best = { a, dd } } if (best) { used.add(best.a.k + f); return best.a } return null };
     }
+    /* Pitit kentän pysähdyksistä autolle, jolla ei ole omaa Bridgeä (esim. tiimin toinen auto): kierros ja kellonaika, ei renkaita eikä bensaa. */
+    function fieldStints(num) { const st = Object.values(St().stops?.[num] || {}).filter(x => x && x.lap > 0).sort((a, b) => a.lap - b.lap), out = []; let prev = 0;
+      for (const x of st) { if (x.lap - prev < 2) continue; out.push({ lap: x.lap, stintStart: prev, stintLaps: x.lap - prev, tod: x.tod ?? null, field: true }); prev = x.lap }
+      return out }
+    /* Auton tila: oman Bridgen data, tai kenttädatasta (kierrokset, nykyisen stintin pituus), jos autolla ei ole omaa Bridgeä. */
+    function carNowOf(num) { const S = St(); if (S.cars?.[num]) return S.cars[num]; const r = (S.field?.rows || []).find(x => String(x.num) === String(num)); return r ? { laps: r.laps, stint: r.stint, field: true } : {} }
     function pastStints(num) {
       if (preRace()) return [];
-      const S = St(), T = timing(num), ov = S.config?.plan?.cars?.[num]?.over || {}, E = Object.values(S.pits?.[num] || {}).filter(e => e && e.stintLaps > 0).sort((a, b) => a.lap - b.lap), pick = anchorer(ov);
+      const S = St(), T = timing(num), ov = S.config?.plan?.cars?.[num]?.over || {}, pick = anchorer(ov);
+      let E = Object.values(S.pits?.[num] || {}).filter(e => e && e.stintLaps > 0).sort((a, b) => a.lap - b.lap);
+      if (!E.length) E = fieldStints(num);   // autolla ei omaa Bridgeä: pitit kentän pysähdyksistä (johtava Bridge kirjaa kaikki autot)
       let prevEnd = T.start;
       return E.map((e, i) => { const by = lapsByDriver(num, e.stintStart, e.lap), d = Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] || '–', n = i + 1;
         const st = prevEnd, en = e.tod != null ? e.tod : null; prevEnd = en;
@@ -170,7 +178,7 @@
        pituutta noudatetaan, jos bensa riittää enintään 15 % säästäen. Pieni vaje (enintään 2 krs) lopussa näytetään säästötavoitteena, ei pittinä.
        Kuskikierto: Asetusten kuskilista, stinttejä per vuoro, ajorajat; käsin valitut kuskit voittavat. */
     function buildPlan(num) {
-      const S = St(), cfg = S.config.cars[num], T = timing(num), pre = T.pre, c = pre ? {} : (S.cars[num] || {}), P = S.config?.plan || {}, q = P.cars?.[num] || {}, ov = q.over || {};
+      const S = St(), cfg = S.config.cars[num], T = timing(num), pre = T.pre, c = pre ? {} : carNowOf(num), P = S.config?.plan || {}, q = P.cars?.[num] || {}, ov = q.over || {};
       const r = rotation(num), order = roster(num), per = q.per || 2, { lt, sl } = T, cp = carP(num), fpl = cp.fpl, tl = tyreLimit(num), pick = anchorer(ov);
       const past = pastStints(num), lastEnd = past.length ? past[past.length - 1].end : T.start, raceEnd = T.tod0 + Math.max(0, T.remain);
       let lap = c.laps || 0;
@@ -180,7 +188,7 @@
       const rows = []; let n = past.length + 1, first = true, t = T.tod0;
       const canDo = (d, l) => (!isFinite(r.lc) || ((d === cur ? cons : 0) + l <= r.lc)) && (!isFinite(r.lt) || ((tot[d] || 0) + l <= r.lt));
       while (rows.length < 80) {
-        const live = first && !pre && c.fuel != null, fuelNow = live ? c.fuel : cp.tank, fuelLaps = Math.max(0, Math.floor(fuelNow / fpl + 1e-9)), saveLaps = Math.max(1, Math.floor(fuelNow / (fpl * 0.85) + 1e-9));
+        const live = first && !pre && (c.fuel != null || !!c.field), fuelNow = !live ? cp.tank : c.fuel != null ? c.fuel : Math.max(0, cp.tank - (c.stint || 0) * fpl), fuelLaps = Math.max(0, Math.floor(fuelNow / fpl + 1e-9)), saveLaps = Math.max(1, Math.floor(fuelNow / (fpl * 0.85) + 1e-9));
         const toEnd = Math.max(1, Math.ceil((raceEnd - t) / lt - 1e-9));   // kierroksia maaliin: maaliviiva ylitetään ajan loputtua
         const pl = +(q.stints?.[n - 1]) || 0, plRem = pl && live ? Math.max(1, pl - (c.stint || 0)) : pl;   // taktiikan stintin pituus (nykyisestä stintistä jäljellä oleva osa)
         const tacLast = !pl && q.stints?.length && n - 1 >= q.stints.length;   // taktiikan viimeinen stintti (loput): maaliin, jos bensa riittää säästäen
