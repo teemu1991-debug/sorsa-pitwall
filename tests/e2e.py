@@ -68,7 +68,7 @@ def race(key, tpl, extra=None):
 def ROWS(sel='#plans'):
     return """()=>[...document.querySelectorAll('SEL table.uni tbody tr')].map(r=>{const td=[...r.querySelectorAll('td')];if(!td.length)return null;
   const b=td[6].querySelector('.rb'),sl=td[0].querySelector('select');return{d:(sl?(sl.value||sl.options[0].textContent):td[0].innerText).replace(' (auto)','').trim(),man:td[0].classList.contains('man'),
-  laps:parseInt(td[3].innerText),end:td[5].innerText.trim(),r:b?b.getAttribute('aria-pressed')==='true':false,last:/maali/.test(td[6].innerText)}}).filter(Boolean)""".replace('SEL', sel)
+  laps:td[3].querySelector('input')?+td[3].querySelector('input').value:parseInt(td[3].innerText),end:td[5].innerText.trim(),r:b?b.getAttribute('aria-pressed')==='true':false,last:/maali/.test(td[6].innerText)}}).filter(Boolean)""".replace('SEL', sel)
 
 
 async def open_page(b, path, w=1440, h=900):
@@ -167,6 +167,25 @@ async def main():
         check(len(rows) >= 8 and 220 <= tot <= 240, 'D harjoituksen aikana suunnitelma kattaa koko kisan', f'{len(rows)} stinttiä, {tot} krs')
         for pg, e, n in ((pw, e1, 'Pitwall'), (pl, e2, 'Planner')):
             check(not e, f'A–D {n}: ei JS-virheitä', '; '.join(e[:2]))
+        # H: stintin pituus suoraan stint planissa (bensa tarkistetaan)
+        await pw.fill('#plans input.lapin[data-n="2"]', '20'); await pw.press('#plans input.lapin[data-n="2"]', 'Enter'); await pw.wait_for_timeout(300)
+        await pw.evaluate("()=>document.activeElement.blur()"); await pw.wait_for_timeout(700)
+        st2 = req('GET', f'/e/{K}/d/config/plan/cars/125/stints') or []
+        rows = await pw.evaluate(ROWS())
+        check(len(st2) > 1 and st2[1] == 20 and rows[1]['laps'] == 20, 'H stintin pituuden muutos stint planissa', f"{st2[:4]} / {[r['laps'] for r in rows[:4]]}")
+        await pw.fill('#plans input.lapin[data-n="3"]', '60'); await pw.press('#plans input.lapin[data-n="3"]', 'Enter'); await pw.wait_for_timeout(300)
+        await pw.evaluate("()=>document.activeElement.blur()"); await pw.wait_for_timeout(700)
+        st3 = req('GET', f'/e/{K}/d/config/plan/cars/125/stints') or []
+        check(len(st3) > 2 and 24 <= st3[2] <= 28 and 'ei riitä' in (await pw.evaluate("()=>document.getElementById('note0')?.textContent||''")), 'H liian pitkä stintti rajataan bensan mukaan ja siitä ilmoitetaan', str(st3[:4]))
+        # J: automallin profiili autolle, jolla ei ole omia arvoja
+        req('PATCH', f'/e/{K}/d/config/cars', {'126': {'crew': 'Testi', 'drivers': ['A Kuski', 'B Kuski'], 'model': 'Dallara P217'}})
+        req('PUT', f'/e/{K}/d/config/models/dallara-p217', {'name': 'Dallara P217', 'lap': 92, 'fpl': 3.1, 'tank': 75, 'rate': 1.85})
+        await pw.wait_for_timeout(900)
+        cp = await pw.evaluate("()=>{const c=PL.carP('126');return{lt:c.lt,fpl:c.fpl,miss:c.miss}}")
+        check(cp['lt'] == 92 and abs(cp['fpl'] - 3.1) < 1e-6 and not cp['miss'], 'J automallin profiili antaa arvot autolle ilman omia arvoja', json.dumps(cp))
+        tr = await pl.evaluate("()=>[V('cn3'),V('cng')]")
+        check('Hypercar' in tr and 'GT3 PRO' in tr, 'J Plannerin liikenneluokat Pitwallin luokista', str(tr))
+        req('PUT', f'/e/{K}/d/config/cars/126', None); await pw.wait_for_timeout(500)
         # F: puhelimessa stint plan kortteina, sivu ei leviä
         ph, e4 = await open_page(b, '#k=' + K, 390, 844)
         await ph.click('[data-view="plan"]'); await ph.wait_for_timeout(700)
@@ -203,6 +222,12 @@ async def main():
         rows = await pw.evaluate(ROWS())
         fut = [r for r in rows if r['laps'] and not r['last']]
         check(rows and all(r['laps'] >= 3 for r in rows if not r['last']), 'E ei lyhyitä välistinttejä', str([r['laps'] for r in rows]))
+        # I: Laske loppu uudelleen (kaksivaiheinen) → optimi nykytilasta suunnitelmaksi
+        await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(200); await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(1000)
+        q = req('GET', f'/e/{K2}/d/config/plan/cars/54') or {}
+        rows2 = await pw.evaluate(ROWS())
+        check(str(q.get('src', '')).startswith('Optimi loppukisaan') and len(q.get('stints') or []) >= 2 and len(rows2) >= 3, 'I Laske loppu uudelleen tallentaa optimin suunnitelmaksi', f"{q.get('src')} {q.get('stints')} / {[r['laps'] for r in rows2]}")
+        await pw.click('[data-view="race"]'); await pw.wait_for_timeout(300)
         await pw.evaluate("()=>document.getElementById('repBtn').click()"); await pw.wait_for_timeout(500)
         rep = await pw.inner_text('#repBody')
         check('24,7' in rep or '24.7' in rep, 'E kisaraportissa pitin tankkaus', rep[-200:].replace('\n', ' '))

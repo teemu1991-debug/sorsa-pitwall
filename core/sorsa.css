@@ -115,3 +115,4 @@ table.uni{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%;
 .pcard .rb{min-height:30px;min-width:34px;border-radius:5px;border:1px solid var(--line);background:none;color:var(--mute);font-size:12px;font-weight:700}
 .pcard .rb[aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:#111}
 @media (max-width:700px){.pwide{display:none}.pcards{display:block}}
+.uni input.lapin{width:3.6em;min-height:30px;padding:0 4px;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:inherit;font:inherit}
