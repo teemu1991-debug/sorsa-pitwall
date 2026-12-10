@@ -296,12 +296,16 @@ async def main():
         tx = await pw.evaluate("()=>{const r=document.querySelector('#plans table.uni tbody td.cur')?.closest('tr');return r?r.innerText:''}")
         check('irl' in tx and 'jäljellä' in tx and 'ajettu' in tx, 'E kisan aikana simuajan rinnalla oikea kellonaika (irl), ajossa olevalla stintillä jäljellä ja ajettu', tx.replace('\n', ' ')[:120])
         # I: Laske loppu uudelleen (kaksivaiheinen) → optimi nykytilasta suunnitelmaksi
+        req('PATCH', f'/e/{K2}/d/config/plan/cars/54', {'stints': [41, 30, 30], 'src': 'Sorsa Planner: testi'}); await pw.wait_for_timeout(900)
+        hint = await pw.evaluate("()=>[...document.querySelectorAll('#plans .warn')].map(e=>e.innerText).find(t=>/suunnitelmassa/.test(t))||''")
+        check('Pitti 2' in hint and '+5' in hint, 'M suunnitelmasta poikennut pitti näytetään ja ohjataan Laske loppu uudelleen -toimintoon', hint[:100])
         await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(200)
         req('PATCH', f'/e/{K2}/d/cars/54', {'ts': time.time(), 'fuel': 20.5}); await pw.wait_for_timeout(900)   # live-päivitys piirtää taulukon uudelleen
         check('Vahvista' in await pw.inner_text('#plans [data-reopt="54"]'), 'M Laske loppu uudelleen -vahvistus säilyy live-päivityksessä')
         await pw.click('#plans [data-reopt="54"]'); await pw.wait_for_timeout(1000)
         q = req('GET', f'/e/{K2}/d/config/plan/cars/54') or {}
         rows2 = await pw.evaluate(ROWS())
+        check(not await pw.evaluate("()=>[...document.querySelectorAll('#plans .warn')].some(e=>/suunnitelmassa/.test(e.innerText))"), 'M Laske loppu uudelleen poistaa poikkeamahuomautuksen')
         check(str(q.get('src', '')).startswith('Optimi loppukisaan') and len(q.get('stints') or []) >= 2 and len(rows2) >= 3, 'I Laske loppu uudelleen tallentaa optimin suunnitelmaksi', f"{q.get('src')} {q.get('stints')} / {[r['laps'] for r in rows2]}")
         await pw.click('[data-view="race"]'); await pw.wait_for_timeout(300)
         await pw.evaluate("()=>document.getElementById('repBtn').click()"); await pw.wait_for_timeout(500)

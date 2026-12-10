@@ -163,6 +163,10 @@
       return out }
     /* Auton tila: oman Bridgen data, tai kenttädatasta (kierrokset, nykyisen stintin pituus), jos autolla ei ole omaa Bridgeä. */
     function carNowOf(num) { const S = St(); if (S.cars?.[num]) return S.cars[num]; const r = (S.field?.rows || []).find(x => String(x.num) === String(num)); return r ? { laps: r.laps, stint: r.stint, field: true } : {} }
+    /* Viimeisin ajettu stintti, joka poikkesi taktiikasta yli 2 kierrosta (esim. turva-auto tai vaurio). Laske loppu uudelleen kirjaa ajetut stintit taktiikkaan, jolloin poikkeama poistuu. */
+    function planDev(num) { const q = St().config?.plan?.cars?.[num] || {}, P = pastStints(num); if (!q.stints?.length) return null;
+      for (let i = P.length - 1; i >= 0; i--) { const pl = +q.stints[i]; if (pl > 0 && Math.abs(P[i].laps - pl) > 2) return { n: P[i].n, laps: P[i].laps, pl } }
+      return null }
     function pastStints(num) {
       if (preRace()) return [];
       const S = St(), T = timing(num), ov = S.config?.plan?.cars?.[num]?.over || {}, pick = anchorer(ov);
@@ -279,6 +283,7 @@
         ${unk.length ? `<div class="bad" style="font-size:13px">Kuski ${unk.map(esc).join(', ')} ei ole Asetusten kuskilistassa: korjaa nimi Asetuksiin, jotta kierto ja ajorajat laskevat oikein.</div>` : ''}
         ${similarNames(num).map(([a, b]) => `<div class="bad" style="font-size:13px">Kuskilistassa lähes samat nimet: ${esc(a)} ja ${esc(b)}. Kirjoitusvirhe?</div>`).join('')}
         ${mp && pits < mp ? `<div class="bad" style="font-size:13px">Suunnitelmassa ${pits} pittiä, sääntöjen mukaan vähintään ${mp}.</div>` : ''}
+        ${(dv => dv ? `<div class="warn" style="font-size:13px;margin-top:2px">Pitti ${dv.n}: stintti ${dv.laps} krs, suunnitelmassa ${dv.pl} krs (${dv.laps > dv.pl ? '+' : ''}${dv.laps - dv.pl}). Loppukisa ei ole enää optimaalinen${o.editable ? ': Laske loppu uudelleen laskee sen nykytilasta' : ''}.</div>` : '')(T0.pre ? null : planDev(num))}
         ${o.editable && !T0.pre && window.SorsaModels?.dpStints ? `<div style="margin:2px 0"><button class="ghost" data-reopt="${esc(num)}" style="min-height:30px;padding:2px 10px;font-size:13px" title="Korvaa loppukisan stintit optimilla nykytilasta (esim. turva-auton tai ylimääräisen pysähdyksen jälkeen)">Laske loppu uudelleen</button></div>` : ''}
         <div class="mute" style="font-size:13px">Täysi tankki ${Math.round(dur / 60)} min (${sl} krs)${q.quali ? ` · Quali ${chip(q.quali)}` : ''}${T0.pre ? ` · ennen kisaa: alku ${klo(T0.start)}${irl(T0.start) ? ` (irl ${irl(T0.start)})` : ''}${startTod() == null ? ' (aseta kisan alku Asetuksista)' : ''}` : ''}</div>${optLine(num)}
         <div class="mute" style="font-size:13px;margin-top:2px">${q.stints?.length ? `Taktiikka: ${esc((q.src || 'Sorsa Planner').replace(/^Sorsa Planner: /, ''))}, stintit ${q.stints.join(' + ')} krs + loput${o.unplan ? ` <button class="ghost" data-unplan="${esc(num)}" style="min-height:28px;padding:2px 8px;font-size:12px">Poista taktiikka</button>` : ''}` : 'Taktiikka: täydet tankit (valitse taktiikka Taktiikka-paneelissa)'}</div>
