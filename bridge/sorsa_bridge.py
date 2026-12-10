@@ -1684,7 +1684,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_body(200, body, "application/json")
         if path.startswith("/core/"):                  # Sorsa-ydin Plannerille (vain tunnetut tiedostot)
             rel = path[len("/core/"):]
-            if re.fullmatch(r"(sorsa-core\.js|ibt\.js|sorsa\.css|tracks/\d+\.json)", rel):
+            if re.fullmatch(r"(sorsa-core\.js|sorsa-models\.js|sorsa-plan\.js|ibt\.js|sorsa\.css|tracks/\d+\.json)", rel):
                 for base in (os.path.join(BUNDLE, "core"), os.path.join(HERE, "..", "core"), os.path.join(HERE, "core")):
                     f = os.path.join(base, *rel.split("/"))
                     if os.path.exists(f):

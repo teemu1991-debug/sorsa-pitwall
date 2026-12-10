@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="../core/sorsa.css?v=3.10.1">
 <script src="../core/sorsa-core.js?v=3.10.1"></script>
-<script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. */
+<script>/* Kisan linkillä suunnittelu tehdään Pitwallin Stint plan -näkymässä, johon Planner on upotettu (?embed=1). Erillinen Planner-sivu on kisatonta käyttöä varten. Rigin Bridge (localhost) palvelee vain Planneria, joten siellä ei ohjata. */
 (function(){const emb=/[?&]embed=1/.test(location.search);if(emb){document.documentElement.classList.add("embed");return}
-  if(window.Sorsa&&Sorsa.KEY){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
+  if(window.Sorsa&&Sorsa.KEY&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){const a=new URLSearchParams(location.search).get("auto");location.replace("../?view=plan"+(a?"&auto="+encodeURIComponent(a):"")+location.hash)}})();</script>
 <script src="../core/sorsa-models.js?v=3.10.1"></script>
 <script src="../core/sorsa-plan.js?v=3.10.1"></script>
 <script src="../core/ibt.js?v=3.10.1"></script>
