@@ -255,7 +255,7 @@
       const head = nums.map(num => { const cfg = S.config.cars[num], q = S.config?.plan?.cars?.[num] || {}, { tot, r, sl, lt } = plans[num], dur = sl * lt, cp = carP(num), T0 = timing(num), unk = unknownDrivers(num);
         const pits = plans[num].rows.filter(x => !x.isLast).length, mp = mandPits(num);
         return `<div><h3>#${esc(num)} ${esc(cfg.crew)} <span class="cls">${esc(effCls(num))}</span></h3>
-        ${cp.miss.length ? `<div class="bad" style="font-size:13px">Auton arvot puuttuvat (${cp.miss.join(', ')}): avaa Planner ja ota auton arvot käyttöön. Nyt käytössä arvio kisan muista autoista tai oletus.</div>` : ''}
+        ${cp.miss.length ? `<div class="bad" style="font-size:13px">Auton arvot puuttuvat (${cp.miss.join(', ')}): syötä ne Taktiikka-paneelissa ja ota käyttöön. Nyt käytössä arvio kisan muista autoista tai oletus.</div>` : ''}
         ${unk.length ? `<div class="bad" style="font-size:13px">Kuski ${unk.map(esc).join(', ')} ei ole Asetusten kuskilistassa: korjaa nimi Asetuksiin, jotta kierto ja ajorajat laskevat oikein.</div>` : ''}
         ${similarNames(num).map(([a, b]) => `<div class="bad" style="font-size:13px">Kuskilistassa lähes samat nimet: ${esc(a)} ja ${esc(b)}. Kirjoitusvirhe?</div>`).join('')}
         ${mp && pits < mp ? `<div class="bad" style="font-size:13px">Suunnitelmassa ${pits} pittiä, sääntöjen mukaan vähintään ${mp}.</div>` : ''}

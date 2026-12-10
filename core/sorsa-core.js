@@ -179,7 +179,8 @@
   const PUBLIC = /\.github\.io$/.test(location.hostname) ? ROOT : HOME;
   const link = (path) => PUBLIC + path + (KEY ? '#k=' + KEY : '');
   /* Yhteinen näkymävalitsin kaikkiin näkymiin, aina samassa järjestyksessä. */
-  const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], ['planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Driver']];
+  /* Kisan linkillä Planner on Pitwallin Stint plan -näkymän Taktiikka-paneeli; ilman kisaa erillinen sivu. */
+  const VIEWS = [['', 'Pitwall'], ['coach/', 'Coach'], [KEY ? '?view=plan' : 'planner/', 'Planner'], ['standings/', 'Standings'], ['driver/', 'Driver']];
   /* Julkinen kisa katsojille: oma avain, jonne johtava Bridge kopioi vain ajanoton. Palauttaa julkisen avaimen. */
   async function createPublic(cfg) {
     if (!KEY) throw new Error('Ei kisaa');
