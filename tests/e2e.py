@@ -22,6 +22,11 @@ FAILS = []
 PROD_DB = b'https://sorsa-pitwall-default-rtdb.europe-west1.firebasedatabase.app'
 
 
+def same(got, st):
+    """Stintit samat; maalikierros saa pyöristyä yhdellä (Planner pyöristää, stint plan ajaa alkaneen kierroksen loppuun)."""
+    return len(got) == len(st) and got[:-1] == st[:-1] and abs(got[-1] - st[-1]) <= 1
+
+
 def check(ok, name, info=''):
     print(('OK   ' if ok else 'FAIL ') + name + (f'  ({info})' if info else ''))
     if not ok:
@@ -90,9 +95,19 @@ async def main():
         v = await pl.evaluate("()=>({lap:V('lap'),f:V('f'),tank:V('tank'),race:V('race'),dis:$('race').disabled})")
         check(v['lap'] == '1:31.000' and v['f'] == '3.09' and v['race'] == '360' and v['dis'], 'A Planner lataa kisan arvot', str(v))
         await pl.click('#tabs button[data-t="kisa"]'); await pl.wait_for_timeout(600)
-        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{st:q.st.map(s=>Math.round(s.l)),m:q.pits.map(p=>!!p.m),name:x.name}}")
+        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{key:x.key,st:q.st.map(s=>Math.round(s.l)),m:q.pits.map(p=>!!p.m),name:x.name}}")
         pv = await pl.evaluate(ROWS('#pvBox'))
-        check([r['laps'] for r in pv] == tac['st'], 'A Plannerin aikataulu on Pitwallin stint planin esikatselu', f"{[r['laps'] for r in pv]} vs {tac['st']}")
+        check(same([r['laps'] for r in pv], tac['st']), 'A Plannerin aikataulu on Pitwallin stint planin esikatselu', f"{[r['laps'] for r in pv]} vs {tac['st']}")
+        check('muutettu' not in await pl.inner_text('#activeTac'), 'A avattaessa ei väitetä auton arvoja muutetuiksi')
+        bad = []
+        for key, st in await pl.evaluate("()=>TACS.map(x=>[x.key,x.r[0].st.map(s=>Math.round(s.l))])"):
+            await pl.evaluate(f"()=>pick({json.dumps(key)})"); await pl.wait_for_timeout(150)
+            got = [r['laps'] for r in await pl.evaluate(ROWS('#pvBox'))]
+            if not same(got, st):
+                bad.append(f'{key}: {got} vs {st}')
+        check(not bad, 'A esikatselu = taktiikan stintit kaikilla taktiikoilla (viimeinen stintti ei pilkkoudu)', '; '.join(bad[:2]))
+        await pl.evaluate("k=>pick(k)", tac.get('key') or await pl.evaluate("()=>TACS[0].key")); await pl.wait_for_timeout(300)
+        tac = await pl.evaluate("()=>{const x=selT(),q=x.r[0];return{st:q.st.map(s=>Math.round(s.l)),m:q.pits.map(p=>!!p.m),name:x.name}}")
         await pl.click('#xferBtn'); await pl.wait_for_timeout(1200)
         msg = await pl.inner_text('#xferMsg')
         check('Käytössä kisassa' in msg, 'A Ota käyttöön ilman vahvistusta, kun arvot ovat samat', msg[:80])
@@ -100,14 +115,18 @@ async def main():
         check(d['raceLen'] == 21600 and d['cars']['125']['lap'] == 91, 'A käyttöönotto ei muuta kisan pituutta eikä auton arvoja', f"{d['raceLen']} {d['cars']['125'].get('lap')}")
         await pw.wait_for_timeout(800)
         rows = await pw.evaluate(ROWS())
-        check([r['laps'] for r in rows] == tac['st'], 'A stint plan = Plannerin taktiikka', f"{[r['laps'] for r in rows]} vs {tac['st']}")
+        check(same([r['laps'] for r in rows], tac['st']), 'A stint plan = Plannerin taktiikka', f"{[r['laps'] for r in rows]} vs {tac['st']}")
         check([r['r'] for r in rows[:-1]] == tac['m'], 'A renkaat siirtyvät', f"{[r['r'] for r in rows[:-1]]} vs {tac['m']}")
         check(rows and rows[-1]['last'] and rows[-1]['end'] in ('klo 20.00', 'klo 20.01', 'klo 20.02'), 'A kisa päättyy ajallaan (pitit mukana)', rows[-1]['end'] if rows else '')
         check([r['d'] for r in pv] == [r['d'] for r in rows], 'A esikatselun kuskit = Pitwallin kierto', f"{[r['d'][:5] for r in pv]} vs {[r['d'][:5] for r in rows]}")
         await pl.wait_for_timeout(600)
         act = await pl.inner_text('#activeTac')
         check('valittu taktiikka on käytössä' in act and await pl.evaluate("()=>ALL.some(x=>x.kind==='sp')"), 'A käytössä oleva taktiikka näkyy Plannerissa', act[:90])
-        # B: Asetuksissa muutettu tankki → vahvistus
+        # Asetusten muutokset näkyvät avoimessa Plannerissa heti
+        req('PATCH', f'/e/{K}/d/config/rules', {'incidentLimit': 65})
+        await pl.wait_for_timeout(1200)
+        check(await pl.evaluate("()=>V('inc')") == '65', 'A Asetusten muutos (inc-raja) näkyy avoimessa Plannerissa heti')
+                # B: Asetuksissa muutettu tankki → vahvistus
         req('PATCH', f'/e/{K}/d/config/cars/125', {'tank': 72})
         await pl.click('#xferBtn'); await pl.wait_for_timeout(800)
         msg = await pl.inner_text('#xferMsg')

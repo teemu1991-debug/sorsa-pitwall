@@ -220,7 +220,7 @@ function renderField(x){
 function renderMsg(){const m=S.msg?.[car],hd=document.querySelector('header.top'),el=$('hmsg'),now=Date.now()/1000,fresh=m&&m.t&&now-(m.ts||0)<300&&!(m.ack>=m.ts);
   const show=(txt,src,key,ack)=>{if(hd.dataset.ts!==key){hd.dataset.ts=key;hd.classList.remove('flash');void hd.offsetWidth;hd.classList.add('flash')}
     hd.classList.add('alert');el.innerHTML=`${esc(txt)}<small>${src}</small>${ack?'<button class="ack" id="ackBtn" type="button">OK</button>':''}`};
-  if(!fresh){const a=car?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){show(a.t.toUpperCase(),'Sorsa','a'+a.k,false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';el.innerHTML='';return}
+  if(!fresh){const a=car&&!stale()?Sorsa.alerts(S,car).find(x=>x.lv>=3):null;if(a){show(a.t.toUpperCase(),'Sorsa','a'+a.k,false);return}hd.classList.remove('alert','flash');hd.dataset.ts='';el.innerHTML='';return}
   const touch=true;   // sama kaikissa tiloissa: ratin Mark Event -nappi tai OK hiirellä
   show(m.t,`${m.auto?'Sorsa':'Pitwall'} ${new Date(m.ts*1000).toLocaleTimeString('fi-FI',{hour:'2-digit',minute:'2-digit'})} · kuittaus: Mark Event`,String(m.ts),touch);
   if(touch)$('ackBtn').onclick=()=>{m.ack=Date.now()/1000;renderMsg();if(Sorsa.KEY)Sorsa.put('msg/'+car+'/ack',m.ack).catch(()=>{})}}
@@ -234,6 +234,9 @@ $('car').onchange=e=>{car=e.target.value;try{localStorage.setItem('sorsa-kuski-a
 modeUI();$('modeBtn').onclick=()=>{FIELD=!FIELD;try{localStorage.setItem('sorsa-kuski-nakyma',FIELD?'kentta':'kojelauta')}catch(x){}modeUI();render()};
 addEventListener('resize',()=>{if(FIELD)render()});
 function status(ok,txt){live=ok;$('ldot').classList.toggle('on',ok);$('ltxt').textContent=txt||(ok?'Live':'Ei yhteyttä')}
+/* Bridge lakkasi lähettämästä (rigi sammui, toisto loppui): ei näytetä vanhaa dataa ajantasaisena */
+const stale=()=>{const ts=S.cars?.[car]?.ts;return !!(car&&ts&&Date.now()/1000-ts>30)};
+setInterval(()=>{if(!live)return;const ts=S.cars?.[car]?.ts;if(stale()){$('ldot').classList.remove('on');$('ltxt').textContent=`Ei tuoretta dataa (${Math.round((Date.now()/1000-ts)/60)} min)`}else{$('ldot').classList.add('on');$('ltxt').textContent='Live'}},5000);
 setInterval(()=>{const ss=S.session||{};if(ss.remain!=null)$('remain').textContent=Sorsa.hms(ss.remain-(live&&ss.ts?Date.now()/1000-ss.ts:0));renderMsg()},1000);
 if(Sorsa.KEY){let t=0,rem=0;Sorsa.stream('',st=>{S=st||{};if(!rem&&S.config?.name){Sorsa.remember(S.config.name);rem=1}clearTimeout(t);t=setTimeout(render,150)},status)}
 else{$('demoBar').hidden=false;status(false,'Demo');car=car||'54';
