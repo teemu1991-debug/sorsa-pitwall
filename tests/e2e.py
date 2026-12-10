@@ -262,6 +262,9 @@ async def main():
         check('täydet tankit' in at and 'valittu taktiikka on käytössä' not in at, 'M auton vaihdon jälkeen käytössä oleva -tila on uuden auton', at[:90])
         await pl.evaluate("()=>{$('xferCar').value='125';loadCar('125')}"); await pw.wait_for_timeout(800)
         req('PUT', f'/e/{K}/d/config/cars/126', None); await pw.wait_for_timeout(500)
+        await pw.click('[data-view="help"]'); await pw.wait_for_timeout(300)
+        check(await pw.evaluate("()=>!document.getElementById('vHelp').hidden&&document.getElementById('vPlan').hidden&&/Asenna Bridge/.test(document.getElementById('vHelp').innerText)&&/view=ohje/.test(location.search)"), 'K Ohje-välilehti näyttää käyttöohjeen')
+        await pw.click('[data-view="plan"]'); await pw.wait_for_timeout(300)
         # F: puhelimessa stint plan kortteina, sivu ei leviä
         ph, e4 = await open_page(b, '#k=' + K, 390, 844)
         await ph.click('[data-view="plan"]'); await ph.wait_for_timeout(700)

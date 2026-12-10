@@ -38,7 +38,7 @@
 </header>
 <style>
 </style>
-<nav class="views" id="views"><button data-view="race" aria-pressed="true">Kisa</button><button data-view="plan" aria-pressed="false">Stint plan</button></nav>
+<nav class="views" id="views"><button data-view="race" aria-pressed="true">Kisa</button><button data-view="plan" aria-pressed="false">Stint plan</button><button data-view="help" aria-pressed="false">Ohje</button></nav>
 <style>
 .alerts{display:flex;flex-wrap:wrap;gap:6px 10px;padding:8px max(2vw,16px);background:var(--panel2);border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
 .alerts span{border-radius:5px;padding:3px 9px}
@@ -218,6 +218,89 @@ tr.own td:first-child{box-shadow:inset 3px 0 var(--acc)}
 #vPlan.pvon{padding-bottom:120px}@media (max-width:700px){.pvban{bottom:8px;width:calc(100% - 16px)}#vPlan.pvon{padding-bottom:170px}}
 .pvtag{display:block;width:fit-content;background:var(--acc);color:#111;font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:4px;padding:2px 8px;margin:0 0 8px}
 </style>
+<main id="vHelp" hidden>
+<style>
+#vHelp .panel{max-width:860px;line-height:1.55;font-size:15px}
+#vHelp h2{margin:22px 0 8px}#vHelp h2:first-of-type{margin-top:4px}
+#vHelp ol,#vHelp ul{padding-left:22px;margin:6px 0}#vHelp li{margin:4px 0}
+#vHelp code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+#vHelp a{color:var(--d0)}#vHelp .key{border-left:3px solid var(--warn);padding:6px 10px;background:var(--panel2);border-radius:4px}
+</style>
+<section class="panel" aria-label="Ohje">
+<h2>Sorsa lyhyesti</h2>
+<p>Sorsa on iRacingin endurance-tiimikisojen työkalu:</p>
+<ul>
+<li><b>Pitwall:</b> tiimin päänäkymä. Kisa-välilehdellä on kenttä, pitit, renkaat ja hälytykset, Stint plan -välilehdellä taktiikka ja ajosuunnitelma.</li>
+<li><b>Sorsa Bridge:</b> rigille asennettava ohjelma, joka lukee iRacingia ja lähettää datan Pitwalliin.</li>
+<li><b>Sorsa Driver:</b> kuskin näyttö (tabletti tai erillinen näyttö).</li>
+<li><b>Standings:</b> tulostaulu TV:lle ja katsojille.</li>
+<li><b>Coach:</b> kuskien vertailu ja analyysi.</li>
+</ul>
+<p>Kaikki toimii selaimessa osoitteessa <b>thiimu.github.io/sorsa-pitwall</b>. Vain Bridge asennetaan.</p>
+
+<h2>1. Luo kisa (tiimin vetäjä)</h2>
+<ol>
+<li>Valitse aloitusikkunasta <i>Luo uusi kisa</i> ja pohja (esim. IEC tai RT24h), niin säännöt tulevat valmiiksi.</li>
+<li>Täytä <i>Kisa-valikko &gt; Asetukset</i>: autot ja kuskit (kuskilistan järjestys on kiertojärjestys) sekä automalli, säännöt (luokat, pakolliset pitit, ajorajat), kisan pituus sekä kisan alku radan kellolla ja oikeana aikana.</li>
+<li>Avaa <i>Kisa-valikko &gt; Jaa kisa</i>. Lähetä linkki tiimille ja skannaa QR-koodit kuskin tablettiin ja TV:hen.</li>
+</ol>
+<p class="key"><b>Linkki on tiimin avain:</b> sillä voi myös muuttaa asetuksia, joten jaa se vain tiimille.</p>
+
+<h2>2. Asenna Bridge jokaiselle rigille</h2>
+<ol>
+<li>Lataa <b>SorsaBridge.exe</b> osoitteesta <a href="https://github.com/thiimu/sorsa-pitwall/releases/latest" target="_blank" rel="noopener">github.com/thiimu/sorsa-pitwall/releases/latest</a> omaan kansioon. Valinnainen SorsaOverlay.exe samaan kansioon käynnistyy Bridgen mukana.</li>
+<li>Käynnistä exe. Jos Windows varoittaa, valitse <i>Lisätietoja → Suorita silti</i>.</li>
+<li>Liitä kisalinkki ja paina Enter. Ikkunassa lukee <b>lähetys päällä</b>, ja kone näkyy <i>Jaa kisa</i> -ikkunassa.</li>
+<li>Bridge muistaa kisan. Kisan vaihto: paina Enter 5 sekunnin sisällä käynnistyksestä ja liitä uusi linkki. Päivitys: korvaa exe uudella, asetukset säilyvät.</li>
+</ol>
+
+<h2>3. Suunnittele strategia (Stint plan)</h2>
+<ol>
+<li><b>Auton arvot:</b> avaa Stint plan -välilehden Taktiikka-paneeli ja valitse auto. Syötä kierrosaika, kulutus, tankki, tankkausnopeus, renkaanvaihto ja pit lane loss, valitse radan esiasetus tai opeta arvot IBT-tiedostosta tai kisan datasta. Jos arvoja puuttuu, laskuri ei laske.</li>
+<li><b>Taktiikka:</b> valitse taktiikka listasta. Se näkyy heti stint planissa esikatseluna (katkoviivareunus), ja ruudun alareunan palkki vertaa sitä käytössä olevaan (pitit, rengasvaihdot, maaliaika).</li>
+<li><i>Ota käyttöön</i> tallentaa taktiikan ja auton arvot kisaan, <i>Peru</i> palaa käytössä olevaan. Jos kisan arvot muuttuisivat, Sorsa kysyy vahvistuksen.</li>
+<li><b>Muokkaa stint planissa:</b> kuski ja spotteri (käsin valittu kuski pysyy samassa kellonajassa, vaikka pittejä tulisi lisää), renkaat R-napista ja stintin pituus Krs-solusta (bensan riittävyys tarkistetaan).</li>
+</ol>
+<p>Ajat näkyvät simun kellona (radan kello) ja sen alla oikeana kellonaikana (irl). Ajossa olevalla stintillä Krs näyttää jäljellä olevat ja ajetut kierrokset. Saman automallin autot saavat toistensa arvot, kunnes niille syötetään omat.</p>
+
+<h2>4. Kisan aikana</h2>
+<ul>
+<li><b>Kuskinvaihdot:</b> LAN-kisassa kirjaa vaihto auton <i>Kuskinvaihto</i>-painikkeella. Online-kisassa Bridge kirjaa vaihdot itse, ja painikkeella voi korjata niitä.</li>
+<li><b>Stint plan</b> seuraa toteutuneita pittejä. Jos stintti poikkeaa suunnitelmasta (esim. turva-auto), näkyviin tulee huomautus, ja <i>Laske loppu uudelleen</i> laskee loppukisan optimin nykytilasta. Punainen rivi kertoo, jos käsin valittu kuski ei enää osu mihinkään stinttiin.</li>
+<li><b>Viestit kuskille:</b> auton kortin <i>Viesti kuskille</i> näkyy isona Sorsa Driverissa. Kuski kuittaa viestin ratin napilla, kun iRacingin ohjainasetuksissa Mark Event In Telemetry on sidottu nappiin.</li>
+<li><b>Kuskin palaute:</b> Sorsa Driverin napit (auto puskee, renkaat loppu, vaurio…) näkyvät hälytysrivillä.</li>
+<li><b>Äänet:</b> <i>Kisa-valikko &gt; Äänet ja ilmoitukset</i>. Pitwall piippaa, kun pitti on tällä kierroksella, kilpailija pittaa tai kuski lähettää palautetta.</li>
+</ul>
+
+<h2>5. Näytöt</h2>
+<ul>
+<li><b>Sorsa Driver:</b> <i>Kojelauta</i> näyttää oman auton (stintti, bensa, pitti-ikkuna, seuraava kuski), <i>Kenttä</i> koko kentän erilliselle näytölle. Tila valitaan yläpalkista.</li>
+<li><b>Standings:</b> TV-tila TV-napista tai F-näppäimellä, Esc poistuu. Linkkiin voi lisätä <code>?tv=1</code>, <code>?tiivis=1</code>, <code>?rullaus=vapaa</code> tai <code>?kierto=10</code>.</li>
+<li><b>Järjestäjän näyttö:</b> <i>Standings → Jaa</i> antaa julkisen QR-koodin, jossa on vain ajanotto.</li>
+<li><b>Coach:</b> kuskianalyysi, vertailuauto ja PUSH/HOLD/EASE-merkki.</li>
+</ul>
+
+<h2>6. Kisan jälkeen</h2>
+<ul>
+<li><i>Raportti</i>-painike näyttää kuskit, stintit ja pitit ja lataa ne CSV-tiedostoina.</li>
+<li>Seuraavaan kisaan autojen arvot ja mallit tulevat mukaan valinnalla <i>Kopioi tästä kisasta</i> (Uusi kisa) tai Taktiikka-paneelin <i>Tuo toisesta kisasta</i>.</li>
+</ul>
+
+<h2>Testaa ilman iRacingia</h2>
+<ol>
+<li>Luo testikisa ja kopioi sen linkki.</li>
+<li>Raahaa rigin lokit-kansiosta <code>iracing_….jsonl</code> SorsaBridge.exen päälle ja liitä testikisan linkki.</li>
+<li>Bridge toistaa kisan 10x nopeudella, ja kaikki näkymät toimivat sen datalla.</li>
+</ol>
+
+<h2>Hyvä tietää</h2>
+<ul>
+<li>Tankin koko tulee iRacingista auton mukaan, kun Bridge on käynnissä. GT3-autojen tankki vaihtelee BoP:n mukaan.</li>
+<li>Jos tiimin autolla ei ole omaa Bridgeä, sen pitit ja stintit tulevat kenttädatasta, mutta renkaat ja bensa eivät.</li>
+<li>Laskuria voi käyttää myös ilman kisaa erillisenä <a href="planner/">Planner-sivuna</a>. Rigillä se toimii osoitteessa localhost:8765, kun Bridge on käynnissä.</li>
+</ul>
+</section>
+</main>
 <main id="vPlan" hidden>
 <section class="panel tacp" id="tacPanel" aria-label="Taktiikka">
   <details id="tacDet"><summary><h2>Taktiikka <span class="mute" id="tacInfo" style="font:400 13px Barlow,sans-serif"></span></h2></summary>
@@ -302,7 +385,7 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
 
 <dialog id="startDlg" class="start">
   <h2>Sorsa</h2>
-  <p class="mute" style="margin:0;font-size:14px">Valitse kisa ja mitä teet: näkymä aukeaa oikeaan tehtävään.</p>
+  <p class="mute" style="margin:0;font-size:14px">Valitse kisa ja mitä teet: näkymä aukeaa oikeaan tehtävään. Ensimmäistä kertaa? <a href="?view=ohje" id="helpLink">Lue ohje</a>.</p>
   <div id="recentBox" hidden><h3 style="margin:12px 0 6px;font-size:16px">Viimeksi avatut kisat</h3><div id="recentList"></div></div>
   <div class="opt">
     <label class="fld">Liitä kisan linkki tai avain<input id="joinKey" placeholder="https://…#k=havu-rt24h-k7q2m9…" autocomplete="off"></label>
@@ -471,9 +554,9 @@ function renderWear(){
 /* ---------- ajosuunnitelma ---------- */
 let view='race';
 function setView(v){view=v;document.querySelectorAll('#views button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===v)));
-  try{history.replaceState(null,'',(v==='plan'?'?view=plan':location.pathname)+location.hash)}catch(e){}   // päivitys pysyy samassa näkymässä
+  try{history.replaceState(null,'',(v==='plan'?'?view=plan':v==='help'?'?view=ohje':location.pathname)+location.hash)}catch(e){}   // päivitys pysyy samassa näkymässä
   document.querySelectorAll('#snav a').forEach((a,i)=>{const pl=/[?]view=plan/.test(a.getAttribute('href')||'');if(pl||i===0){if((v==='plan')===pl)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}});
-  $('vRace').hidden=view!=='race';$('vPlan').hidden=view!=='plan';if(view==='plan'){fillPlanCfg();renderPlan();tacInit()}}
+  $('vRace').hidden=view!=='race';$('vPlan').hidden=view!=='plan';$('vHelp').hidden=view!=='help';if(view==='plan'){fillPlanCfg();renderPlan();tacInit()}}
 document.getElementById('views').onclick=e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)};
 /* ---------- taktiikka stint planin yläpuolella ----------
    Plannerin laskuri upotettuna (planner/?embed=1): auton arvot, mallit, taktiikkalista ja vertailu. Valittu taktiikka näkyy alla
@@ -1043,6 +1126,7 @@ $('autoMsgBtn').onclick=()=>{AUTOMSG=!AUTOMSG;try{localStorage.setItem('pw-autom
 function soundLbl(){$('soundBtn').textContent='Äänet ja ilmoitukset: '+(SOUND?'päällä':'pois')}soundLbl();
 $('soundBtn').onclick=()=>{SOUND=!SOUND;try{localStorage.setItem('pw-sound',SOUND?'1':'0')}catch(e){}soundLbl();if(SOUND){beep();try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}};
 $('joinBtn').onclick=()=>{const k=Sorsa.keyFrom($('joinKey').value);if(!k){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkistä ei löytynyt kisan avainta.';return}location.hash='k='+k;location.reload()};
+$('helpLink').onclick=e=>{e.preventDefault();$('startDlg').close();setView('help')};
 $('startDemo').onclick=()=>{location.hash='demo';location.reload()};
 const shareUrl=()=>location.origin+location.pathname+'#k='+KEY;
 function renderBridges(){const now=Date.now()/1000,B=Object.values(S.bridges||{}).filter(b=>b&&b.ts).sort((a,b)=>b.ts-a.ts);
@@ -1082,7 +1166,7 @@ if(KEY){
   if(/k=/.test(location.hash)){$('joinMsg').className='msg bad';$('joinMsg').textContent='Linkki on vanhaa muotoa tai virheellinen. Avaa kisa uudella linkillä tai luo uusi kisa.'}
   renderRecent();$('startDlg').showModal();
 }
-{const u=new URLSearchParams(location.search);if(u.get('view')==='plan'){if(u.get('auto'))TACCAR=u.get('auto');setView('plan')}}
+{const u=new URLSearchParams(location.search);if(u.get('view')==='plan'){if(u.get('auto'))TACCAR=u.get('auto');setView('plan')}else if(u.get('view')==='ohje')setView('help')}
 setInterval(()=>{const ss=S.session||{},now=Date.now()/1000;$('remain').textContent=fmtHMS(ss.remain!=null?ss.remain-(now-(ss.ts||now)):NaN)},1000);
 }
 </script>
