@@ -722,7 +722,7 @@ const TRACKS={
 const OMA="Omat syötetyt arvot. Valitse rata palauttaaksesi sen arvot.";
 function applyTrack(id){
   const T=TRACKS[id];set("trkNote",T?T.note:OMA);if(!T)return;
-  Object.entries(T.v).forEach(([k,v])=>{if($(k))$(k).value=v});
+  Object.entries(T.v).forEach(([k,v])=>{if($(k)&&!$(k).disabled)$(k).value=v});   // kisasta tulevat (lukitut) kentät eivät muutu
   if(T.v.tank==null)$("tank").value="";   // pohja ei aseta tankkia (vaihtelee autoittain): ei jätetä edellisen auton arvoa
   if(!T.v.sLF)CID.forEach(id=>$(id).value="25");
   for(let i=0;i<4;i++){const w=T.wear[i]||["",""];$("wa"+i).value=w[0];$("wp"+i).value=w[1]}
@@ -846,7 +846,7 @@ if(!RACE)load();applyF();set("trkNote",(TRACKS[$("trk").value]||{}).note||OMA);c
 let IBT=null;
 function ibtNote(r){const st=r.stops.length?` · ${r.stops.length} pittiä`:'';return`IBT: ${r.track||'?'} · ${r.car||'?'} · ${r.nClean} puhdasta krs${st}`}
 function ibtVals(r){const v={};if(r.lap)v.lap=lt(r.lap);if(r.fuel)v.f=r.fuel.toFixed(2);if(r.tank)v.tank=String(r.tank);if(r.pitLoss)v.pl=String(Math.round(r.pitLoss*10)/10);if(r.rate)v.rate=String(r.rate);return v}
-function useVals(v,note){Object.entries(v).forEach(([k,x])=>{if($(k))$(k).value=x});$("trk").value="oma";set("trkNote",note);calc()}
+function useVals(v,note){Object.entries(v).forEach(([k,x])=>{if($(k)&&!$(k).disabled)$(k).value=x});$("trk").value="oma";set("trkNote",note);calc()}
 async function ibtFile(f){
   if(!f||!/\.ibt$/i.test(f.name)){$("ibtOut").textContent="Valitse iRacingin .ibt-tiedosto.";return}
   $("ibtOut").textContent="Luetaan "+f.name+"…";
@@ -940,6 +940,11 @@ function applyRace(cfg,num){const c=cfg.cars?.[num]||{};
   const fsr=Sorsa.mandatoryStop(rules,cls);$("fsr").value=fsr?"1":"0";if(fsr)F.mand=true;
   $("mp").value=String(+ci.mp>0?ci.mp:0);if(+ci.mp>0)F.mand=true;
   if(rules.incidentLimit>0)$("inc").value=String(rules.incidentLimit);
+  F.sc=!!rules.safetyCar;   // turva-autot vain, jos kisan säännöissä on turva-auto
+  const lock=(id,why)=>{$(id).disabled=true;$(id).title=why};
+  lock("mp","Pakolliset pitit: Pitwallin asetukset → luokat");lock("fsr","Täysi pitti: Pitwallin asetukset → luokat");lock("inc","Incident-raja: Pitwallin asetukset");
+  ["cn3","cng","cn4"].forEach(id=>lock(id,"Luokat: Pitwallin asetukset (ero sekunteina syötetään tässä)"));
+  {const fb=document.querySelector('#feat button[data-feat="sc"]');if(fb){fb.disabled=true;fb.title="Turva-auto: Pitwallin asetukset → säännöt"}}
   // liikenne: muut luokat Pitwallin säännöistä, ero kentän kierrosajoista (mediaani), kun dataa on
   const others=Sorsa.classNames(rules).filter(x=>x&&x!==cls).slice(0,3);if(others.length){const rows=RS?.field?.rows||[],lapOf=k=>{const v=rows.filter(r=>(Sorsa.classOf(rules,r.num,r.cls)||r.cls)===k).map(r=>r.avg3||r.best).filter(x=>x>0);return v.length?Sorsa.med(v):null},own=lapOf(cls);
     [["cn3","d3"],["cng","dg"],["cn4","d4"]].forEach(([n,d],i)=>{const k=others[i];if(!k){if($(n).value&&!others.includes($(n).value)){$(d).value="0"}return}$(n).value=k;const o=lapOf(k);if(own&&o)$(d).value=(o-own).toFixed(1)})}}
@@ -949,7 +954,7 @@ let RULESIG="";
 async function loadCar(num){if(!num||!RACE)return;PROFREADY=false;let p=null;
   try{p=await Sorsa.get("config/planner/"+num)}catch(e){}
   const cfg=RS?.config||await Sorsa.get("config").catch(()=>null)||{};
-  if(p&&p.v){Object.entries(p.v).forEach(([k,x])=>{if($(k)&&k!=="trk")$(k).value=x});if(p.F)F={...FDEF,...p.F};if(p.trk&&$("trk").querySelector(`option[value="${p.trk}"]`))$("trk").value=p.trk;if(p.tsel)tselKey=p.tsel}
+  if(p&&p.v){Object.entries(p.v).forEach(([k,x])=>{if($(k)&&k!=="trk"&&!$(k).disabled)$(k).value=x});if(p.F)F={...FDEF,...p.F};if(p.trk&&$("trk").querySelector(`option[value="${p.trk}"]`))$("trk").value=p.trk;if(p.tsel)tselKey=p.tsel}
   names={};XCONF="";$("xferBtn").textContent="Ota käyttöön kisassa";
   const c0=cfg.cars?.[num]||{},mp0=PLP&&RS?PLP.modelProf(num):{},c={...c0},from=[];let fromModel="";
   if(!(c0.lap>0&&c0.fpl>0)&&(mp0.lap||mp0.fpl)){for(const k of ["lap","fpl","tank","rate","tt","loss","to","sim"])if(c[k]==null&&mp0[k]!=null)c[k]=mp0[k];fromModel=mp0.name||""}

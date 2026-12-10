@@ -272,9 +272,8 @@ input,select{font:inherit;font-size:16px;background:var(--panel2);color:var(--in
     <label class="fld">Kuskinvaihtojen kirjaus<select id="swMode"><option value="">kisatyypin mukaan</option><option value="manual">käsin Pitwallista</option><option value="auto">automaattisesti iRacingista</option></select></label></div>
     <label class="fld" style="margin-top:8px">Muistutus kuskinvaihtoon<input id="swapNote" placeholder="esim. Muista ilmoittaa vaihto myös RacePalmiin."></label>
   </div>
-  <div class="cfgsec"><h3>Pittien kalibrointi</h3>
-    <p class="mute" style="font-size:13px;margin:0 0 6px">Oletukset autoille, joilla ei ole omia arvoja Plannerissa. Kun omia pittejä on ajettu, tankkausnopeus ja pit lane loss mitataan niistä.</p>
-    <div class="cfgcar" style="margin-top:0"><label>Tankkausnopeus (l/s)<input id="pcRate" inputmode="decimal" placeholder="2.0"></label><label>Aika per rengas (s)<input id="pcTt" inputmode="decimal" placeholder="5.5"></label><label>Pitin vakioaika (s)<input id="pcC" inputmode="decimal" placeholder="2"></label><label>Pit lane loss (s)<input id="pcLoss" inputmode="decimal" placeholder="mitataan piteistä"></label><label>Renkaat ja tankkaus<select id="pcSim"><option value="">peräkkäin</option><option value="1">samaan aikaan</option></select></label></div>
+  <div class="cfgsec"><h3>Pittiarvot</h3>
+    <p class="mute" style="font-size:13px;margin:0">Pit lane loss, tankkausnopeus ja renkaanvaihto syötetään Plannerissa auton tai automallin mukaan (auton rivin linkki). Kisan aikana omista piteistä mitatut arvot korvaavat ne.</p>
   </div>
   <div class="cfgsec"><h3>Sorsa Coach</h3>
     <div class="grid2"><label class="fld">Understeer-raja (EASE)<input id="usLim" inputmode="decimal" placeholder="1,10"></label>
@@ -914,7 +913,6 @@ function fillCfg(cfg){
   $('clsSrc').value=r.classes?.source||'iracing';$('clsRows').innerHTML=(r.classes?.list||[]).map(clsRow).join('');
   $('limUnit').value=r.drivers?.unit||'laps';$('limRows').innerHTML=(r.drivers?.limits||[]).map(limRow).join('');
   $('incLim').value=r.incidentLimit??'';$('frLim').value=r.fastRepairs??'';$('scOn').value=String(!!r.safetyCar);$('swapNote').value=r.swapNote||'';$('swMode').value=(cfg?.rules||{}).swapMode||'';
-  const pc=cfg?.pitcal||{};$('pcRate').value=pc.rate??'';$('pcTt').value=pc.tt??'';$('pcC').value=pc.c??'';$('pcLoss').value=pc.loss??'';$('pcSim').value=pc.sim?'1':'';
   $('usLim').value=Sorsa.dec(r.coach.usLimit);$('pushD').value=Sorsa.dec(r.coach.pushDelta);
   $('cfgFc').value=(cfg?.forecast||[]).map(x=>x.join(' ')).join('\n');$('cfgMsg').textContent='';
 }
@@ -926,7 +924,7 @@ function readCfg(){
   const forecast=$('cfgFc').value.split('\n').map(l=>l.trim().split(/[\s;]+/)).filter(a=>a.length>=2&&/^\d{1,2}:\d{2}$/.test(a[0])&&N(a[1])!=null).map(a=>[a[0],N(a[1])]);
   const old=Sorsa.rulesOf(S.config);
   const rules={...old,classes:{source:$('clsSrc').value,list},drivers:{unit:$('limUnit').value,limits},incidentLimit:intOrNull($('incLim').value),fastRepairs:intOrNull($('frLim').value),safetyCar:$('scOn').value==='true',swapNote:$('swapNote').value.trim(),swapMode:$('swMode').value||undefined,coach:{usLimit:N($('usLim').value)??1.10,pushDelta:N($('pushD').value)??0.25}};
-  return{...(S.config||{}),name:$('cfgName').value.trim(),type:$('cfgType').value,raceLen:parseHM($('cfgLen').value),start:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStart').value.trim()),cars,rules,forecast,pitcal:{rate:N($('pcRate').value),tt:N($('pcTt').value),c:N($('pcC').value),loss:N($('pcLoss').value),sim:$('pcSim').value==='1'}};
+  return{...(S.config||{}),name:$('cfgName').value.trim(),type:$('cfgType').value,raceLen:parseHM($('cfgLen').value),start:(v=>/^\d{1,2}[:.]\d{2}$/.test(v)?v.replace('.',':').padStart(5,'0'):null)($('cfgStart').value.trim()),cars,rules,forecast,pitcal:S.config?.pitcal||{}};
 }
 $('cfgBtn').onclick=()=>{fillCfg(S.config||{});$('cfg').showModal()};
 $('addCar').onclick=()=>$('cfgCars').insertAdjacentHTML('beforeend',carRow('',{}));

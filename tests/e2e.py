@@ -99,6 +99,9 @@ async def main():
         pv = await pl.evaluate(ROWS('#pvBox'))
         check(same([r['laps'] for r in pv], tac['st']), 'A Plannerin aikataulu on Pitwallin stint planin esikatselu', f"{[r['laps'] for r in pv]} vs {tac['st']}")
         check('muutettu' not in await pl.inner_text('#activeTac'), 'A avattaessa ei väitetä auton arvoja muutetuiksi')
+        lk = await pl.evaluate("()=>['race','clock','mp','fsr','inc','cn3'].filter(id=>!$(id).disabled)")
+        check(not lk, 'A kisasta tulevat kentät ovat Plannerissa lukittuja (ei syötetä kahteen paikkaan)', str(lk))
+        check(await pw.evaluate("()=>!document.getElementById('pcRate')"), 'A Asetuksissa ei ole erillisiä pittiarvoja (syötetään Plannerissa)')
         bad = []
         for key, st in await pl.evaluate("()=>TACS.map(x=>[x.key,x.r[0].st.map(s=>Math.round(s.l))])"):
             await pl.evaluate(f"()=>pick({json.dumps(key)})"); await pl.wait_for_timeout(150)
